@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -14,24 +14,38 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
-  api:
+    
+  migrate:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: ./apps/api/Dockerfile
+      target: migrate
     profiles: ["app", "full"]
-    ports:
-      - "${PORT:-3000}:3000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      PORT: 3000
     depends_on:
       db:
         condition: service_healthy
 
+  api:
+    build:
+      context: .
+      dockerfile: ./apps/api/Dockerfile
+    profiles: ["app", "full"]
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+  
   ai:
     build:
-      context: services/ai
+      context: ./services/ai
     profiles: ["app", "full"]
 
 volumes:
