@@ -20,9 +20,14 @@ FROM builder AS migrate
 CMD ["npm", "run", "db:migrate:deploy", "--workspace", "@wildlife-monitor/api"]
 
 # Prune dev dependencies
-FROM builder AS pruner
+FROM node:24-alpine AS prod-deps
 
-RUN npm prune --omit=dev --workspace @wildlife-monitor/api --include-workspace-root=false
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY apps/api/package.json ./apps/api/
+
+RUN npm ci --omit=dev --omit=optional --workspace @wildlife-monitor/api --include-workspace-root=false
 
 # Production
 FROM node:24-alpine AS runner
@@ -32,7 +37,7 @@ ENV NODE_ENV=production
 
 USER node
 
-COPY --chown=node:node --from=pruner /app/node_modules /app/node_modules
+COPY --chown=node:node --from=prod-deps /app/node_modules /app/node_modules
 COPY --chown=node:node apps/api/package.json ./
 COPY --chown=node:node --from=builder /app/apps/api/dist ./dist
 
