@@ -45,6 +45,41 @@ services:
       retries: 5
       start_period: 30s
 
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
+      RUSTFS_REGION: ${S3_REGION:?Set S3_REGION in .env}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - rustfs:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    
+  storage-init:
+    image: amazon/aws-cli:2.42.5
+    environment:
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
+      AWS_DEFAULT_REGION: ${S3_REGION:?Set S3_REGION in .env}
+      AWS_ENDPOINT_URL: http://rustfs:9000
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        if ! aws s3api head-bucket --bucket captures; then
+          aws s3 mb s3://captures
+        fi
+    depends_on:
+      rustfs:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -74,3 +109,4 @@ services:
 volumes:
   postgres_data:
   rabbitmq:
+  rustfs:
