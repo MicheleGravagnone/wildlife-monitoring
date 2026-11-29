@@ -11,8 +11,9 @@ The domain separates physical **sensors**, fixed **deployments**, and classified
 - Request validation and Swagger UI.
 - Vitest unit tests and database-backed HTTP end-to-end tests.
 - A React web frontend built against the full API contract in [docs/openapi.yaml](docs/openapi.yaml), running on a mock API until the backend implements it.
+- A Docker Compose stack with PostgreSQL, RabbitMQ, and RustFS (S3-compatible object storage). One-off containers apply database migrations and create the storage bucket.
 
-Authentication, public response filtering, and asynchronous RabbitMQ pipeline integration are planned. Current routes expose full database records. See [API contract and status](docs/api-contract.md) and [domain model](docs/domain-model.md) for more details.
+Authentication, public response filtering, and the asynchronous RabbitMQ capture pipeline are planned. RabbitMQ and object storage run locally, but the API doesn't use them yet. Current routes expose full database records. See [API contract and status](docs/api-contract.md) and [domain model](docs/domain-model.md) for more details.
 
 ## Architecture
 
@@ -28,28 +29,48 @@ UI wireframes for the public overview and the logged-in live map are in [docs/wi
 
 ## Run locally
 
-Prerequisites: Node.js 24, npm, and Docker Compose. The API runs on your machine and connects to PostgreSQL in Docker through `localhost:5432`.
+Prerequisites: Node.js 24, npm, and Docker Compose. The API runs on your machine and connects to the services in Docker through `localhost`.
 
 ```sh
 npm ci
 cp .env.example .env
-docker compose up -d --wait db
+docker compose up -d --wait
 npm run db:generate
 npm run db:migrate:deploy
 npm run start:dev
 ```
 
+`docker compose up` without a profile starts PostgreSQL, RabbitMQ, and RustFS, and runs `storage-init` to create the `captures` bucket. `--wait` returns once they are healthy.
+
 Alternatively, to run the entire backend containerized:
 
 ```sh
-docker compose --profile app up --build
+docker compose --profile app up -d --build
 ```
 
-This also starts the AI worker (`services/ai`), currently a placeholder that logs a heartbeat. It publishes no ports; follow it with `docker compose logs -f ai`.
+This adds the API, the AI worker, and a one-off `migrate` container. `migrate` applies pending Prisma migrations once PostgreSQL is healthy, and the API starts only after it succeeds, so no manual migration step is needed. The AI worker (`services/ai`) is still a placeholder that logs a heartbeat. It receives `RABBITMQ_URL` but doesn't connect yet, and it publishes no ports. Follow it with `docker compose logs -f ai`.
 
-The `.env.example` values match the Compose database. The API is available at <http://localhost:3000>; Swagger UI is at <http://localhost:3000/api/docs>. Resource routes are versioned under `/api/v1`: `/api/v1/sensors`, `/api/v1/deployments`, and `/api/v1/detections`. To stop PostgreSQL, run `docker compose down`; its data remains in the Compose volume.
+### Local services
 
-If port 5432 is already in use, change the published port in `compose.yaml` and the port in `DATABASE_URL` in `.env` to match. For local schema development, run `npm run db:migrate -- --name <migration-name>` to create and apply a migration. `npm run db:generate` regenerates the Prisma Client when needed; generated code lives in `apps/api/src/generated/prisma/` and is ignored by Git.
+| Service        | Profile | Purpose                                                 | Address                                                                                              |
+| -------------- | ------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `db`           |         | PostgreSQL                                              | `localhost:5432`                                                                                     |
+| `rabbitmq`     |         | Message broker with management UI                       | AMQP `localhost:5672`, UI <http://localhost:15672> (`RABBITMQ_USER` / `RABBITMQ_PASS`)               |
+| `rustfs`       |         | S3-compatible object storage, standing in for Amazon S3 | S3 API `localhost:9000`, console <http://localhost:9001> (`RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`) |
+| `storage-init` |         | One-off: creates the `captures` bucket if it is missing | none                                                                                                 |
+| `migrate`      | `app`   | One-off: applies pending Prisma migrations              | none                                                                                                 |
+| `api`          | `app`   | NestJS API                                              | <http://localhost:3000>                                                                              |
+| `ai`           | `app`   | AI inference worker                                     | none                                                                                                 |
+
+Published ports are bound to `127.0.0.1`, so the services are reachable only from your machine. The `full` profile currently starts the same services as `app`.
+
+The API is available at <http://localhost:3000>; Swagger UI is at <http://localhost:3000/api/docs>. Resource routes are versioned under `/api/v1`: `/api/v1/sensors`, `/api/v1/deployments`, and `/api/v1/detections`.
+
+To stop the stack, run `docker compose --profile app down`. Data remains in the named volumes. `docker compose down -v` also deletes the volumes and their data. PostgreSQL, RabbitMQ, and RustFS apply the credentials in `.env` only when their volume is first created. After changing a password, remove the volumes or change it inside the running service.
+
+`.env` holds values for processes on your machine, such as `localhost` addresses in `DATABASE_URL` and `AWS_ENDPOINT_URL`. Containers reach each other by service name instead (`db`, `rabbitmq`, `rustfs`), so `compose.yaml` sets those addresses directly. `S3_REGION` is shared by RustFS and the AWS CLI so that bucket creation matches the server's region.
+
+If a port is already in use, change the published port in `compose.yaml` and, for PostgreSQL, the port in `DATABASE_URL` in `.env` to match. For local schema development, run `npm run db:migrate -- --name <migration-name>` to create and apply a migration. `npm run db:generate` regenerates the Prisma Client when needed; generated code lives in `apps/api/src/generated/prisma/` and is ignored by Git.
 
 ## Web frontend
 
@@ -102,7 +123,7 @@ apps/
     prisma/               Schema and versioned migrations
     test/                 HTTP tests and shared test support
     examples/             HTTP requests for manual exploration
-    Dockerfile            Built from the repository root
+    Dockerfile            Built from the repository root; builder, migrate, prod-deps and runner stages
   web/                    React frontend (workspace @wildlife-monitor/web)
     src/
       api/                Types mirroring docs/openapi.yaml, fetch client, query hooks
@@ -112,8 +133,10 @@ apps/
       components/         Bubbles, drawers, dropdowns and other shared UI
       lib/                Species and park reference data, time and sun helpers
     public/assets/        Colour-graded photographs and their credits
+services/
+  ai/                     Python AI inference worker (placeholder) and its Dockerfile
 docs/                     Domain rules, API contracts, diagrams, and wireframes
-compose.yaml              Local services (PostgreSQL, containerized API)
+compose.yaml              Local stack: PostgreSQL, RabbitMQ, RustFS, migrations, API, AI worker
 ```
 
 Unit tests (`*.spec.ts`) live next to their implementation. `test/e2e/` contains HTTP tests grouped by feature; `test/support/` contains their shared setup. Feature modules depend on the Prisma module directly, without dependencies on unrelated feature modules. Prisma is the source of persistence model types; input DTOs define request validation. Explicit public response DTOs will be introduced with access controls.
@@ -144,7 +167,7 @@ Adjust the username, password, and port in `TEST_DATABASE_URL` if you changed th
 
 - Service credentials and user authentication.
 - Asynchronous capture ingestion and AI inference integration via RabbitMQ (AMQP).
-- Object storage (S3/MinIO) integration for raw photo storage and presigned image URLs.
+- Object storage integration in the API for raw photo storage and presigned image URLs (RustFS locally, Amazon S3 in production).
 - Public and authenticated response views and private image access.
 - Idempotent ingestion and cross-field domain validation.
 - Pagination.
