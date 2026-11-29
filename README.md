@@ -29,12 +29,34 @@ UI wireframes for the public overview and the logged-in live map are in [docs/wi
 
 ## Run locally
 
-Prerequisites: Node.js 24, npm, and Docker Compose. The API runs on your machine and connects to the services in Docker through `localhost`.
+Prerequisites: Node.js 24, npm, Docker Compose, GNU Make, and bash. The API runs on your machine and connects to the services in Docker through `localhost`.
 
 ```sh
-npm ci
+make setup
+make dev
+```
+
+`make setup` creates `.env` from `.env.example` if it doesn't exist and starts PostgreSQL, RabbitMQ, and RustFS. It waits until they are healthy, then installs dependencies, generates the Prisma Client, and applies migrations. It is safe to run again. If your `.env` lacks keys that `.env.example` defines, it lists them.
+
+`make dev` runs the API (<http://localhost:3000>) and the frontend (<http://localhost:5173>) with hot reload. Their output is prefixed with `[api]` and `[web]`, and Ctrl+C stops both. Run `make` on its own to list every target.
+
+| Target        | What it does                                                               |
+| ------------- | -------------------------------------------------------------------------- |
+| `make setup`  | First-time setup, as above                                                 |
+| `make dev`    | API and frontend with hot reload (`make dev-api` / `make dev-web` for one) |
+| `make up`     | Start the base services and wait until they are healthy                    |
+| `make stack`  | Build and start the full containerized stack                               |
+| `make status` | Every container with its state, health, and ports                          |
+| `make logs`   | Follow logs of all services, or one with `make logs s=api`                 |
+| `make down`   | Stop all containers; data in volumes is kept                               |
+| `make reset`  | Delete all local data (volumes) and run setup again, after confirmation    |
+
+Set `NO_COLOR=1` to turn off coloured output. Without Make, the equivalent commands are:
+
+```sh
 cp .env.example .env
 docker compose up -d --wait
+npm ci
 npm run db:generate
 npm run db:migrate:deploy
 npm run start:dev
@@ -42,7 +64,7 @@ npm run start:dev
 
 `docker compose up` without a profile starts PostgreSQL, RabbitMQ, and RustFS, and runs `storage-init` to create the `captures` bucket. `--wait` returns once they are healthy.
 
-Alternatively, to run the entire backend containerized:
+Alternatively, to run the entire backend containerized, use `make stack` or:
 
 ```sh
 docker compose --profile app up -d --build
@@ -66,7 +88,7 @@ Published ports are bound to `127.0.0.1`, so the services are reachable only fro
 
 The API is available at <http://localhost:3000>; Swagger UI is at <http://localhost:3000/api/docs>. Resource routes are versioned under `/api/v1`: `/api/v1/sensors`, `/api/v1/deployments`, and `/api/v1/detections`.
 
-To stop the stack, run `docker compose --profile app down`. Data remains in the named volumes. `docker compose down -v` also deletes the volumes and their data. PostgreSQL, RabbitMQ, and RustFS apply the credentials in `.env` only when their volume is first created. After changing a password, remove the volumes or change it inside the running service.
+To stop the stack, run `make down` (`docker compose --profile app down`). Data remains in the named volumes. `make reset` (or `docker compose down -v`) also deletes the volumes and their data. PostgreSQL, RabbitMQ, and RustFS apply the credentials in `.env` only when their volume is first created. After changing a password, remove the volumes or change it inside the running service.
 
 `.env` holds values for processes on your machine, such as `localhost` addresses in `DATABASE_URL` and `AWS_ENDPOINT_URL`. Containers reach each other by service name instead (`db`, `rabbitmq`, `rustfs`), so `compose.yaml` sets those addresses directly. `S3_REGION` is shared by RustFS and the AWS CLI so that bucket creation matches the server's region.
 
@@ -82,6 +104,8 @@ To run it locally, from the repository root:
 npm ci
 npm run dev:web
 ```
+
+Once dependencies are installed, `make dev-web` does the same. `make dev` runs the frontend together with the API.
 
 Open <http://localhost:5173>. The API and database don't need to be running: the frontend uses its built-in mock API (see below). Code changes reload in the browser as you save. When the real API is used, the dev server proxies `/api` to it on port 3000 (override with `API_PROXY_TARGET`).
 
@@ -137,6 +161,7 @@ services/
   ai/                     Python AI inference worker (placeholder) and its Dockerfile
 docs/                     Domain rules, API contracts, diagrams, and wireframes
 compose.yaml              Local stack: PostgreSQL, RabbitMQ, RustFS, migrations, API, AI worker
+Makefile                  Setup and day-to-day commands; run `make` to list them
 ```
 
 Unit tests (`*.spec.ts`) live next to their implementation. `test/e2e/` contains HTTP tests grouped by feature; `test/support/` contains their shared setup. Feature modules depend on the Prisma module directly, without dependencies on unrelated feature modules. Prisma is the source of persistence model types; input DTOs define request validation. Explicit public response DTOs will be introduced with access controls.

@@ -1,0 +1,109 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+.PHONY: help setup dev dev-api dev-web up down stack status logs env reset
+
+# Output helpers
+ifdef NO_COLOR
+  BOLD   :=
+  CYAN   :=
+  GREEN  :=
+  YELLOW :=
+  RED    :=
+  RESET  :=
+else
+  BOLD   := \033[1m
+  CYAN   := \033[36m
+  GREEN  := \033[32m
+  YELLOW := \033[33m
+  RED    := \033[31m
+  RESET  := \033[0m
+endif
+
+step = @printf '\n$(BOLD)$(CYAN)==> %s$(RESET)\n' '$(1)'
+ok   = @printf '$(GREEN)✔ %s$(RESET)\n' '$(1)'
+warn = @printf '$(YELLOW)! %s$(RESET)\n' '$(1)'
+
+STATUS = docker compose --profile app ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
+
+prefixed = @set -o pipefail; prefix=$$(printf '$(CYAN)[$(1)]$(RESET) '); \
+	FORCE_COLOR=1 $(2) 2>&1 | sed -u "s/^/$$prefix/"
+
+# Targets
+help: ## Show this list of targets
+	@printf 'Usage: $(BOLD)make <target>$(RESET)\n\n'
+	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN {FS = ":.*## "}; {printf "  $(CYAN)%-9s$(RESET) %s\n", $$1, $$2}'
+
+setup: env up ## First-time setup: .env, services, dependencies, Prisma client, migrations
+	$(call step,Installing npm dependencies)
+	@npm ci
+	$(call step,Generating the Prisma client)
+	@npm run db:generate
+	$(call step,Applying database migrations)
+	@npm run db:migrate:deploy
+	@echo
+	$(call ok,Setup complete)
+	@printf '  Next: $(BOLD)make dev$(RESET)\n'
+
+dev: ## Run the API and the frontend with hot reload (Ctrl+C stops both)
+	$(call step,Starting the API and the frontend)
+	@printf '  API        http://localhost:3000/api/v1\n'
+	@printf '  Swagger    http://localhost:3000/api/docs\n'
+	@printf '  Frontend   http://localhost:5173\n'
+	@printf '  Press Ctrl+C to stop both.\n'
+	@$(MAKE) --no-print-directory -j2 dev-api dev-web
+
+dev-api: up ## Run only the API with hot reload
+	$(call prefixed,api,npm run start:dev)
+
+dev-web: ## Run only the frontend (uses the mock API by default)
+	$(call prefixed,web,npm run dev:web)
+
+up: ## Start PostgreSQL, RabbitMQ and RustFS and wait until they are healthy
+	$(call step,Starting base services)
+	@docker compose up -d --wait
+	@$(STATUS)
+
+down: ## Stop all containers (data in volumes is kept)
+	$(call step,Stopping all containers)
+	@docker compose --profile app down
+	$(call ok,Stopped. Data in volumes is kept)
+
+stack: ## Build and start the full containerized stack
+	$(call step,Building images and starting the full stack)
+	@docker compose --profile app up --build -d --wait
+	@$(STATUS)
+	@echo
+	$(call ok,Stack is up)
+	@printf '  API          http://localhost:3000/api/v1\n'
+	@printf '  RabbitMQ UI  http://localhost:15672\n'
+	@printf '  RustFS       http://localhost:9001\n'
+
+status: ## Show every container with its state, health and ports
+	@$(STATUS)
+
+logs: ## Follow logs of all services, or one with s=<service> (e.g. make logs s=api)
+	@docker compose --profile app logs -f --tail 50 $(s)
+
+env: .env.example ## Create .env if missing, and report keys missing from it
+	$(call step,Checking .env)
+	@if [ -f .env ]; then \
+		printf '  .env already exists, leaving it untouched\n'; \
+	else \
+		cp .env.example .env && printf '$(GREEN)✔ Created .env from .env.example$(RESET)\n'; \
+	fi
+	@missing=$$(comm -23 <(grep -Eo '^[A-Z_]+' .env.example | sort -u) \
+	                     <(grep -Eo '^[A-Z_]+' .env | sort -u)); \
+	if [ -n "$$missing" ]; then \
+		printf '$(YELLOW)! .env is missing keys that .env.example defines:$(RESET)\n'; \
+		printf '    %s\n' $$missing; \
+	fi
+
+reset: ## Delete all local data (volumes) and run setup again
+	@printf '$(RED)$(BOLD)This deletes all local data:$(RESET) the PostgreSQL, RabbitMQ and RustFS volumes.\n'
+	@read -p "Type Yes to continue: " res; \
+		[ "$$res" = "Yes" ] || { printf '$(YELLOW)Aborted. Nothing was deleted.$(RESET)\n'; exit 1; }
+	$(call step,Removing containers and volumes)
+	@docker compose --profile app down -v
+	@$(MAKE) --no-print-directory setup
