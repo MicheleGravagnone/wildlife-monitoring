@@ -8,7 +8,9 @@ The API currently exposes unauthenticated `GET /<resource>`, `GET /<resource>/:i
 
 Responses currently serialize full Prisma records, including `imageKey` for detections. Dates serialize as ISO 8601 strings. Classification input and output use Prisma enum names: `IDENTIFIED`, `UNKNOWN`, and `NO_ANIMAL`; the lowercase values in the domain model are database mappings.
 
-Resource routes are versioned in the URI under `/api/v1` (for example `GET /api/v1/v1/sensors`); unprefixed paths return `404`. Swagger UI is served at `/api/docs`. There is no root greeting route.
+`GET /api/v1/health` is a public readiness check. It pings PostgreSQL and returns `200` with `{"status":"ok"}` when the database is reachable, or `503` with `{"status":"error"}` when it isn't. In both cases `details` lists each component as `up` or `down`. Failure messages are logged and never returned. Compose health checks use it to start dependent services only once the API can reach its database. Plain Docker does not restart unhealthy containers, so checking dependencies here doesn't cause restart loops during a database outage. An orchestrator that restarts on failed checks would need a separate liveness endpoint that checks only the process.
+
+Resource routes are versioned in the URI under `/api/v1` (for example `GET /api/v1/sensors`); unprefixed paths return `404`. Swagger UI is served at `/api/docs`. There is no root greeting route.
 
 ### Versioning policy
 
