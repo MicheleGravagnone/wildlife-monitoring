@@ -114,6 +114,6 @@ jobs:
           file: ${{ matrix.file }}
           target: ${{ matrix.target }}
           push: false
-          cache-from: type=gha, scope=${{ matrix.name }}
-          cache-to: type=gha, mode=max, scope=${{ matrix.name }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
