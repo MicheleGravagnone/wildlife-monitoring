@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, prisma]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -80,3 +80,40 @@ jobs:
         run: npm run db:migrate:deploy
       - name: Run HTTP tests
         run: npm run test:e2e
+  
+  images:
+    name: Build ${{ matrix.name }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            context: .
+            file: apps/api/Dockerfile
+          - name: migrate
+            context: .
+            file: apps/api/Dockerfile
+            target: migrate
+          - name: ai
+            context: services/ai
+            file: services/ai/Dockerfile
+          - name: web
+            context: .
+            file: apps/web/Dockerfile
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          push: false
+          cache-from: type=gha, scope=${{ matrix.name }}
+          cache-to: type=gha, mode=max, scope=${{ matrix.name }}
+
