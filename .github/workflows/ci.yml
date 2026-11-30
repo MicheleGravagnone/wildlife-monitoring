@@ -151,7 +151,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/wildlife-monitor-${{ matrix.name }}
           tags: |
-            type=sha,format=long
+            type=sha,format=long,prefix=
             type=ref,event=branch
       - name: Build and push image
         uses: docker/build-push-action@v7
