@@ -849,9 +849,15 @@ paths:
     get:
       tags: [system]
       operationId: getHealth
-      x-status: planned
-      summary: Liveness check
-      description: For load balancers and Compose health checks. Public.
+      x-status: implemented
+      summary: Readiness check
+      description: |
+        Reports whether the API can serve requests, by checking the components
+        it depends on. Currently checks `database` (PostgreSQL, `SELECT 1`).
+        Used by Compose health checks and load balancers. Public.
+
+        Responses name each component and its state only. Error messages,
+        hosts and ports are never included; they are logged server-side.
       security: []
       responses:
         '200':
@@ -859,11 +865,17 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: ok
+                details: { database: { status: up } }
         '503':
           description: At least one component is down.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+              example:
+                status: error
+                details: { database: { status: down } }
 
 components:
   securitySchemes:
@@ -1456,9 +1468,20 @@ components:
     # ------------------------------------------------------------ system
     Health:
       type: object
-      required: [status]
+      required: [status, details]
       properties:
-        status: { type: string, enum: [ok, degraded] }
+        status:
+          type: string
+          enum: [ok, error]
+          description: '`ok` with `200` when every component is up; `error` with `503` otherwise.'
+        details:
+          type: object
+          description: One entry per checked component, keyed by name (currently `database`).
+          additionalProperties:
+            type: object
+            required: [status]
+            properties:
+              status: { type: string, enum: [up, down] }
 
     QueueStatus:
       type: object
