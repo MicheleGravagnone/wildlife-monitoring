@@ -45,6 +45,21 @@ services:
       retries: 5
       start_period: 30s
 
+  rabbitmq-init:
+    image: curlimages/curl:8.23.0
+    environment:
+      RABBITMQ_MGMT_URL: http://rabbitmq:15672/api
+      RABBITMQ_ADMIN_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RABBITMQ_ADMIN_PASS: ${RABBITMQ_PASS:?Set RABBITMQ_PASS in .env}
+      RABBITMQ_API_PASS: ${RABBITMQ_API_PASS:?Set RABBITMQ_API_PASS in .env}
+      RABBITMQ_AI_PASS: ${RABBITMQ_AI_PASS:?Set RABBITMQ_AI_PASS in .env}
+    volumes:
+      - ./deploy/rabbitmq-init.sh:/rabbitmq-init.sh:ro
+    entrypoint: ["/bin/sh", "/rabbitmq-init.sh"]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   rustfs:
     image: rustfs/rustfs:1.0.7
     environment:
@@ -90,6 +105,7 @@ services:
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
+      RABBITMQ_URL: amqp://api:${RABBITMQ_API_PASS}@rabbitmq:5672
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/v1/health"]
       interval: 10s
@@ -101,16 +117,18 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-  
+      rabbitmq-init:
+        condition: service_completed_successfully
+
   ai:
     build:
       context: ./services/ai
     profiles: ["app", "full"]
     environment:
-      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672
+      RABBITMQ_URL: amqp://ai:${RABBITMQ_AI_PASS}@rabbitmq:5672
     depends_on:
-      rabbitmq:
-        condition: service_healthy
+      rabbitmq-init:
+        condition: service_completed_successfully
 
 volumes:
   postgres_data:
