@@ -60,9 +60,16 @@ dev-api: up ## Run only the API with hot reload
 dev-web: ## Run only the frontend (uses the mock API by default)
 	$(call prefixed,web,npm run dev:web)
 
-up: ## Start PostgreSQL, RabbitMQ and RustFS and wait until they are healthy
+# One-off containers run with `compose run`, not as part of `up --wait`: `--wait` reports a
+# one-off that exits while it is watching as a failure, even with exit code 0, and never checks
+# one that exits after it returns. `run` returns the container's real exit code.
+up: ## Start PostgreSQL, RabbitMQ and RustFS, then create the RabbitMQ topology and the bucket
 	$(call step,Starting base services)
-	@docker compose up -d --wait
+	@docker compose up -d --wait db rabbitmq rustfs
+	$(call step,Creating RabbitMQ topology and users)
+	@docker compose run --rm rabbitmq-init
+	$(call step,Creating the storage bucket)
+	@docker compose run --rm storage-init
 	@$(STATUS)
 
 down: ## Stop all containers (data in volumes is kept)
@@ -70,9 +77,13 @@ down: ## Stop all containers (data in volumes is kept)
 	@docker compose --profile app down
 	$(call ok,Stopped. Data in volumes is kept)
 
-stack: ## Build and start the full containerized stack
-	$(call step,Building images and starting the full stack)
-	@docker compose --profile app up --build -d --wait
+stack: up ## Build and start the full containerized stack
+	$(call step,Building images)
+	@docker compose --profile app build
+	$(call step,Applying database migrations)
+	@docker compose --profile app run --rm migrate
+	$(call step,Starting the API and the AI worker)
+	@docker compose --profile app up -d --wait --no-deps api ai
 	@$(STATUS)
 	@echo
 	$(call ok,Stack is up)

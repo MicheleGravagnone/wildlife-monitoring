@@ -40,6 +40,27 @@ There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or 
 
 The backend interacts with the external AI inference worker using RabbitMQ.
 
+### Topology and permissions
+
+Both services publish to the `wildlife` topic exchange, which routes each message to a queue by routing key. Neither service declares anything: `rabbitmq-init` (`deploy/rabbitmq-init.sh`) creates the topology and the users through the management HTTP API on every start, and the services only publish and consume. A missing queue fails fast with `404 NOT_FOUND`, and a forbidden publish fails with `403 ACCESS_REFUSED`.
+
+| Name                    | Kind           | Settings                                                                                       | Binding                                       |
+| ----------------------- | -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `wildlife`              | topic exchange | durable                                                                                        |                                               |
+| `captures.dlx`          | topic exchange | durable                                                                                        |                                               |
+| `captures.raw`          | queue          | durable, `x-queue-type: quorum`, `x-delivery-limit: 3`, `x-dead-letter-exchange: captures.dlx` | `wildlife` → `capture.raw`                    |
+| `detections.classified` | queue          | same as `captures.raw`                                                                         | `wildlife` → `detection.classified`           |
+| `captures.dlq`          | queue          | durable, `x-queue-type: quorum`                                                                | `captures.dlx` → `#` (keeps the original key) |
+
+A consumer that nacks with `requeue=true` gets the message back; on the fourth delivery RabbitMQ dead-letters it instead. A nack with `requeue=false` dead-letters it immediately. Changing a queue's settings requires deleting the queue first, because RabbitMQ rejects a declaration whose arguments differ from the existing queue.
+
+Each service connects as its own user. The administrator user is used only by `rabbitmq-init` and people.
+
+| User  | configure | write      | read                                    | Routing keys it may publish to `wildlife` |
+| ----- | --------- | ---------- | --------------------------------------- | ----------------------------------------- |
+| `api` | none      | `wildlife` | `detections.classified`, `captures.dlq` | `capture.raw`                             |
+| `ai`  | none      | `wildlife` | `captures.raw`                          | `detection.classified`                    |
+
 ### Queue: `captures.raw`
 
 Published by the backend upon receiving a new capture from an ESP32 camera trap.
