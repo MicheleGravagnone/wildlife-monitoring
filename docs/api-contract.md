@@ -40,6 +40,8 @@ There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or 
 
 The backend interacts with the external AI inference worker using RabbitMQ.
 
+The AI worker is implemented in `services/ai`: it downloads each capture from the configured S3-compatible bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. The NestJS capture endpoint and classified-message consumer are not implemented yet, so the worker currently waits for jobs published by a manual RabbitMQ client or a future API integration.
+
 ### Topology and permissions
 
 Both services publish to the `wildlife` topic exchange, which routes each message to a queue by routing key. Neither service declares anything: `rabbitmq-init` (`deploy/rabbitmq-init.sh`) creates the topology and the users through the management HTTP API on every start, and the services only publish and consume. A missing queue fails fast with `404 NOT_FOUND`, and a forbidden publish fails with `403 ACCESS_REFUSED`.

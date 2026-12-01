@@ -88,6 +88,17 @@ services:
     image: ghcr.io/michelegravagnone/wildlife-monitor-ai:${IMAGE_TAG:?Set IMAGE_TAG in .env}
     environment:
       RABBITMQ_URL: amqp://ai:${RABBITMQ_AI_PASS}@rabbitmq:5672
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_BUCKET: ${S3_BUCKET:-captures}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${S3_REGION:-eu-central-1}
+      SPECIESNET_MODEL: ${SPECIESNET_MODEL:-kaggle:google/speciesnet/pyTorch/v4.0.3a/1}
+      SPECIESNET_COUNTRY: ${SPECIESNET_COUNTRY:-POL}
+      AI_PREFETCH_COUNT: ${AI_PREFETCH_COUNT:-1}
+      KAGGLEHUB_CACHE: /models/kaggle
+    volumes:
+      - speciesnet_models:/models
     depends_on:
       rabbitmq-init:
         condition: service_completed_successfully
@@ -109,3 +120,4 @@ services:
 volumes:
   postgres_data:
   rabbitmq:
+  speciesnet_models:

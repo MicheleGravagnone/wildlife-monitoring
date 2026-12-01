@@ -13,7 +13,7 @@ The domain separates physical **sensors**, fixed **deployments**, and classified
 - A React web frontend built against the full API contract in [docs/openapi.yaml](docs/openapi.yaml), running on a mock API until the backend implements it.
 - A Docker Compose stack with PostgreSQL, RabbitMQ, and RustFS (S3-compatible object storage). One-off containers apply database migrations and create the storage bucket.
 
-Authentication, public response filtering, and the asynchronous RabbitMQ capture pipeline are planned. RabbitMQ and object storage run locally, but the API doesn't use them yet. Current routes expose full database records. See [API contract and status](docs/api-contract.md) and [domain model](docs/domain-model.md) for more details.
+Authentication, public response filtering, and API-side capture ingestion are planned. The Dockerized AI worker now consumes the documented RabbitMQ capture contract, reads images from S3-compatible storage, runs Google's SpeciesNet, and publishes classification results. The NestJS API does not yet publish or consume those messages. Current routes expose full database records. See [API contract and status](docs/api-contract.md) and [domain model](docs/domain-model.md) for more details.
 
 ## Architecture
 
@@ -74,7 +74,9 @@ docker compose --profile app run --rm migrate
 docker compose --profile app up -d --wait --no-deps api ai
 ```
 
-This adds the API, the AI worker, and a one-off `migrate` container that applies pending Prisma migrations. `docker compose --profile app up -d --build` also works: the API starts only after `migrate` and `rabbitmq-init` succeed, and the AI worker only after `rabbitmq-init`. The AI worker (`services/ai`) is still a placeholder that logs a heartbeat. It receives `RABBITMQ_URL` but doesn't connect yet, and it publishes no ports. Follow it with `docker compose logs -f ai`.
+This adds the API, the AI worker, and a one-off `migrate` container that applies pending Prisma migrations. `docker compose --profile app up -d --build` also works: the API starts only after `migrate` and `rabbitmq-init` succeed, and the AI worker after `rabbitmq-init` and `storage-init`. On first startup, the worker downloads the SpeciesNet model weights into the persistent `speciesnet_models` volume; it needs internet access for this initial download. Follow its startup and inference logs with `docker compose logs -f ai`.
+
+The worker reads jobs from `captures.raw`, fetches the image's `imageKey` from the `captures` bucket, runs the SpeciesNet detector/classifier ensemble with the `POL` country geofence, then publishes the result to `detections.classified`. Its default prefetch is one image at a time (`AI_PREFETCH_COUNT=1`). The API's capture upload route and RabbitMQ consumer are still planned, so the worker can currently be exercised with a message matching [the capture queue contract](docs/api-contract.md#queue-capturesraw). To override the defaults, set `SPECIESNET_MODEL`, `SPECIESNET_COUNTRY`, or `AI_PREFETCH_COUNT` in `.env`.
 
 ### Local services
 
@@ -99,7 +101,7 @@ To stop the stack, run `make down` (`docker compose --profile app down`). Data r
 
 RabbitMQ has three users. `RABBITMQ_USER` / `RABBITMQ_PASS` is the administrator, created with the volume and used only by `rabbitmq-init` and for the management UI. `rabbitmq-init` creates `api` (`RABBITMQ_API_PASS`) and `ai` (`RABBITMQ_AI_PASS`), each allowed only its own queues and routing keys. It sets their passwords on every run, so changing one in `.env` takes effect on the next `make up` without removing the volume. Keep these passwords URL-safe, because they are part of `amqp://` URLs. `RABBITMQ_URL` in `.env` connects as `api` for the API running on your machine. The script is `deploy/rabbitmq-init.sh`, shared by the local and production Compose files.
 
-If a port is already in use, change the published port in `compose.yaml` and, for PostgreSQL, the port in `DATABASE_URL` in `.env` to match. For local schema development, run `npm run db:migrate -- --name <migration-name>` to create and apply a migration. `npm run db:generate` regenerates the Prisma Client when needed; generated code lives in `apps/api/src/generated/prisma/` and is ignored by Git.
+If host port 5432 is unavailable, set `POSTGRES_PORT` in `.env` to another port (for example 5433), then change the port in `DATABASE_URL` in `.env` to match. Containers still use PostgreSQL on port 5432 internally. For local schema development, run `npm run db:migrate -- --name <migration-name>` to create and apply a migration. `npm run db:generate` regenerates the Prisma Client when needed; generated code lives in `apps/api/src/generated/prisma/` and is ignored by Git.
 
 ## Web frontend
 
@@ -165,7 +167,7 @@ apps/
       lib/                Species and park reference data, time and sun helpers
     public/assets/        Colour-graded photographs and their credits
 services/
-  ai/                     Python AI inference worker (placeholder) and its Dockerfile
+  ai/                     Dockerized SpeciesNet worker and its Dockerfile
 docs/                     Domain rules, API contracts, diagrams, and wireframes
 compose.yaml              Local stack: PostgreSQL, RabbitMQ, RustFS, migrations, API, AI worker
 Makefile                  Setup and day-to-day commands; run `make` to list them

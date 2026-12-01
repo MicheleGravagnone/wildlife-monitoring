@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASS:?Set POSTGRES_PASS in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -126,11 +126,26 @@ services:
     profiles: ["app", "full"]
     environment:
       RABBITMQ_URL: amqp://ai:${RABBITMQ_AI_PASS}@rabbitmq:5672
+      S3_ENDPOINT_URL: http://rustfs:9000
+      S3_BUCKET: captures
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
+      AWS_DEFAULT_REGION: ${S3_REGION:-eu-central-1}
+      SPECIESNET_MODEL: ${SPECIESNET_MODEL:-kaggle:google/speciesnet/pyTorch/v4.0.3a/1}
+      SPECIESNET_COUNTRY: ${SPECIESNET_COUNTRY:-POL}
+      AI_PREFETCH_COUNT: ${AI_PREFETCH_COUNT:-1}
+      KAGGLEHUB_CACHE: /models/kaggle
+    volumes:
+      - speciesnet_models:/models
+    restart: unless-stopped
     depends_on:
       rabbitmq-init:
+        condition: service_completed_successfully
+      storage-init:
         condition: service_completed_successfully
 
 volumes:
   postgres_data:
   rabbitmq:
   rustfs:
+  speciesnet_models:
