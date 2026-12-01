@@ -1,0 +1,92 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASS:?Set POSTGRES_PASS in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    logging: *logging
+    restart: unless-stopped
+    
+  migrate:
+    image: ghcr.io/michelegravagnone/wildlife-monitor-migrate:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:?Set RABBITMQ_PASS in .env}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq/
+    healthcheck:
+      test: ["CMD-SHELL", "rabbitmq-diagnostics check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *logging
+    restart: unless-stopped
+
+  api:
+    image: ghcr.io/michelegravagnone/wildlife-monitor-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+    restart: unless-stopped
+  
+  ai:
+    image: ghcr.io/michelegravagnone/wildlife-monitor-ai:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    logging: *logging
+    restart: unless-stopped
+
+  web:
+    image: ghcr.io/michelegravagnone/wildlife-monitor-web:${IMAGE_TAG:?Set IMAGE_TAG in .env}
+    ports:
+      - ${WEB_PORT:-80}:8080
+    environment:
+      API_UPSTREAM: http://api:3000
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  rabbitmq:

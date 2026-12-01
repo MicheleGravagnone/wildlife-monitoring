@@ -8,6 +8,7 @@ async function bootstrap() {
   configureApp(app);
 
   app.enableShutdownHooks();
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
 
   const config = new DocumentBuilder()
     .setTitle('Torb - Wildlife monitoring')
