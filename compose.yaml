@@ -101,7 +101,7 @@ services:
       dockerfile: ./apps/api/Dockerfile
     profiles: ["app", "full"]
     ports:
-      - "${PORT:-3000}:3000"
+      - "127.0.0.1:${PORT:-3000}:3000"
     environment:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
