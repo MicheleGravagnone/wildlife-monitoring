@@ -78,6 +78,8 @@ This adds the API, the AI worker, and a one-off `migrate` container that applies
 
 The worker reads jobs from `captures.raw`, fetches the image's `imageKey` from the `captures` bucket, runs the SpeciesNet detector/classifier ensemble with the `POL` country geofence, then publishes the result to `detections.classified`. Its default prefetch is one image at a time (`AI_PREFETCH_COUNT=1`). The API's capture upload route and RabbitMQ consumer are still planned, so the worker can currently be exercised with a message matching [the capture queue contract](docs/api-contract.md#queue-capturesraw). To override the defaults, set `SPECIESNET_MODEL`, `SPECIESNET_COUNTRY`, or `AI_PREFETCH_COUNT` in `.env`.
 
+For a step-by-step Windows/PowerShell smoke test with local `.webp` images, see [the local SpeciesNet pipeline test guide](docs/local-ai-pipeline-test.md).
+
 ### Local services
 
 | Service         | Profile | Purpose                                                                   | Address                                                                                              |
