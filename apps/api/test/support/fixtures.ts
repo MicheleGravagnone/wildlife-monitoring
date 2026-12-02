@@ -6,6 +6,8 @@ import type {
 import type { CreateSensorDto } from '../../src/sensors/dto/create-sensor.dto.js';
 import type { CreateDeploymentDto } from '../../src/deployments/dto/create-deployment.dto.js';
 import type { CreateDetectionDto } from '../../src/detections/dto/create-detection.dto.js';
+import type { DetectionPage } from '../../src/detections/detections.service.js';
+import type { ListDetectionsQueryDto } from '../../src/detections/dto/list-detections-query.dto.js';
 
 export const recordId = '11111111-1111-4111-8111-111111111111';
 export const sensorInput = {
@@ -46,3 +48,10 @@ export const detection: Detection = {
   capturedAt: new Date(detectionInput.capturedAt),
   classifiedAt: new Date(detectionInput.classifiedAt),
 };
+export const expectedPage: DetectionPage = {
+  items: [detection],
+  page: 2,
+  pageSize: 10,
+  total: 1,
+};
+export const query: ListDetectionsQueryDto = { page: 2, pageSize: 10 };

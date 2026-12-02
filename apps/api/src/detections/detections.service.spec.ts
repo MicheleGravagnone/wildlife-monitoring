@@ -9,7 +9,12 @@ import {
 } from '../../test/support/fixtures.js';
 
 describe('DetectionsService', () => {
-  const delegate = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() };
+  const delegate = {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn(),
+  };
   let service: DetectionsService;
 
   beforeEach(() => {
@@ -21,7 +26,25 @@ describe('DetectionsService', () => {
 
   it('returns database records', async () => {
     delegate.findMany.mockResolvedValue([detection]);
-    await expect(service.getAll()).resolves.toEqual([detection]);
+    delegate.count.mockResolvedValue(1);
+    await expect(service.getAll({ page: 2, pageSize: 10 })).resolves.toEqual({
+      items: [detection],
+      page: 2,
+      pageSize: 10,
+      total: 1,
+    });
+    expect(delegate.findMany).toHaveBeenCalledWith({
+      orderBy: [
+        {
+          capturedAt: 'desc',
+        },
+        {
+          id: 'desc',
+        },
+      ],
+      skip: 10,
+      take: 10,
+    });
   });
 
   it('looks up the requested ID and preserves a missing result', async () => {

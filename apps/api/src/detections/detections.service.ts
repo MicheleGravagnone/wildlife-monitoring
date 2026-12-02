@@ -3,13 +3,43 @@ import { Prisma, type Detection } from '../generated/prisma/client.js';
 import type { UUID } from 'node:crypto';
 import type { CreateDetectionDto } from './dto/create-detection.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js';
+
+export type DetectionPage = {
+  items: Detection[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
 
 @Injectable()
 export class DetectionsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  getAll(): Promise<Detection[]> {
-    return this.prisma.detection.findMany();
+  async getAll(dto: ListDetectionsQueryDto): Promise<DetectionPage> {
+    const skip = (dto.page - 1) * dto.pageSize;
+    const take = dto.pageSize;
+    const [items, total] = await Promise.all([
+      this.prisma.detection.findMany({
+        orderBy: [
+          {
+            capturedAt: 'desc',
+          },
+          {
+            id: 'desc',
+          },
+        ],
+        skip,
+        take,
+      }),
+      this.prisma.detection.count(),
+    ]);
+    return {
+      items,
+      page: dto.page,
+      pageSize: dto.pageSize,
+      total,
+    };
   }
 
   getOne(id: UUID): Promise<Detection | null> {
