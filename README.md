@@ -76,7 +76,7 @@ docker compose --profile app up -d --wait --no-deps api ai
 
 This adds the API, the AI worker, and a one-off `migrate` container that applies pending Prisma migrations. `docker compose --profile app up -d --build` also works: the API starts only after `migrate` and `rabbitmq-init` succeed, and the AI worker after `rabbitmq-init` and `storage-init`. On first startup, the worker downloads the SpeciesNet model weights into the persistent `speciesnet_models` volume; it needs internet access for this initial download. Follow its startup and inference logs with `docker compose logs -f ai`.
 
-The worker reads jobs from `captures.raw`, fetches the image's `imageKey` from the `captures` bucket, runs the SpeciesNet detector/classifier ensemble with the `POL` country geofence, then publishes the result to `detections.classified`. Its default prefetch is one image at a time (`AI_PREFETCH_COUNT=1`). The API's capture upload route and RabbitMQ consumer are still planned, so the worker can currently be exercised with a message matching [the capture queue contract](docs/api-contract.md#queue-capturesraw). To override the defaults, set `SPECIESNET_MODEL`, `SPECIESNET_COUNTRY`, or `AI_PREFETCH_COUNT` in `.env`.
+The worker reads jobs from `captures.raw`, fetches the image's `imageKey` from the `captures` bucket, runs the SpeciesNet detector/classifier ensemble with the `POL` country geofence, then publishes the result to `detections.classified`. Its default prefetch is one image at a time (`AI_PREFETCH_COUNT=1`). The API's capture upload route and RabbitMQ consumer are still planned, so the worker can currently be exercised with a message matching [the capture queue contract](docs/api-contract.md#queue-capturesraw). To override the defaults, set `SPECIESNET_MODEL`, `SPECIESNET_COUNTRY`, or `AI_PREFETCH_COUNT` in `.env`. By default, `services/ai/Dockerfile` installs CPU-only PyTorch wheels (`TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu`); pass `--build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu126` to build a CUDA-enabled image.
 
 For a step-by-step Windows/PowerShell smoke test with local `.webp` images, see [the local SpeciesNet pipeline test guide](docs/local-ai-pipeline-test.md).
 
@@ -169,7 +169,7 @@ apps/
       lib/                Species and park reference data, time and sun helpers
     public/assets/        Colour-graded photographs and their credits
 services/
-  ai/                     Dockerized SpeciesNet worker and its Dockerfile
+  ai/                     Dockerized SpeciesNet worker, Dockerfile, and pytest unit tests
 docs/                     Domain rules, API contracts, diagrams, and wireframes
 compose.yaml              Local stack: PostgreSQL, RabbitMQ, RustFS, migrations, API, AI worker
 Makefile                  Setup and day-to-day commands; run `make` to list them
@@ -198,6 +198,14 @@ npm run test:e2e
 ```
 
 Adjust the username, password, and port in `TEST_DATABASE_URL` if you changed the Compose settings. `TEST_DATABASE_URL` is necessary for end-to-end tests and must identify a database separate from development; tests create and clean up their own records and do not truncate tables. GitHub Actions runs these database-backed tests alongside the quality checks on pull requests.
+
+To run the Python AI worker unit tests locally (lightweight — no PyTorch or SpeciesNet download required):
+
+```sh
+python3 -m venv services/ai/.venv
+services/ai/.venv/bin/pip install -r services/ai/requirements-dev.txt
+services/ai/.venv/bin/pytest services/ai -v
+```
 
 ## Next milestones
 

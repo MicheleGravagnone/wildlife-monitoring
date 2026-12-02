@@ -122,14 +122,16 @@ def classification_from_prediction(
     source = str(processed.get("source", "")).casefold()
 
     if normalized_label in {"blank", "human", "vehicle"}:
-        return "NO_ANIMAL", None, confidence
+        return "NO_ANIMAL", None, None
     if normalized_label in {"unknown", "animal"}:
-        return "UNKNOWN", None, confidence
+        return "UNKNOWN", None, None
     if "rollup" in source and not source.endswith("rollup_to_species"):
-        return "UNKNOWN", None, confidence
+        return "UNKNOWN", None, None
     if source in {"classifier", "classifier+rollup_to_species"}:
+        if not label or confidence is None or not (0.0 <= confidence <= 1.0):
+            return "UNKNOWN", None, None
         return "IDENTIFIED", label, confidence
-    return "UNKNOWN", None, confidence
+    return "UNKNOWN", None, None
 
 
 def classify_capture(

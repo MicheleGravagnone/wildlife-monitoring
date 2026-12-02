@@ -1,41 +1,47 @@
-# Lokalny test workera SpeciesNet
+# Local SpeciesNet Worker Smoke Test
 
-Instrukcja uruchamia lokalny stack i ręcznie sprawdza klasyfikację zdjęć `.webp` przez workera AI. Zdjęcia i plik `.env` pozostają lokalne — katalog `testowowo/` jest ignorowany przez Git.
+This guide starts the local stack and manually verifies `.webp` image classification through the AI worker. Test images and `.env` stay local — the `testowowo/` directory is ignored by Git.
 
-## 1. Pobierz gałąź
+## 1. Check out the branch
 
-Jeśli repozytorium jest już sklonowane:
+If you already have the repository cloned:
 
 ```powershell
 git fetch origin
 git switch --track -c ai-test-range origin/ai-test-range
 ```
 
-Jeśli gałąź jest już lokalnie:
+If the branch already exists locally:
 
 ```powershell
 git switch ai-test-range
 git pull
 ```
 
-## 2. Przygotuj Docker Desktop i `.env`
+## 2. Prepare Docker Desktop and `.env`
 
-Uruchom Docker Desktop w trybie Linux containers. Z katalogu repozytorium utwórz `.env`, jeśli jeszcze go nie ma:
+Start Docker Desktop in Linux containers mode. From the repository root, create `.env` (and check for any missing keys) with:
+
+```sh
+make env
+```
+
+If you are on Windows without GNU Make / bash, copy `.env.example` in PowerShell instead:
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Jeżeli port `5432` jest zajęty lub Windows odmawia jego rezerwacji, ustaw w `.env`:
+If port `5432` is already in use or Windows refuses to bind it, set the following in `.env`:
 
 ```env
 POSTGRES_PORT=5433
 DATABASE_URL=postgresql://wildlife:wildlife_local@localhost:5433/wildlife
 ```
 
-Jeśli zmieniłeś dane RustFS w `.env`, użyj ich również w kroku uploadu zdjęć.
+If you changed the RustFS credentials in `.env`, use the same values in the image upload step below.
 
-## 3. Uruchom usługi
+## 3. Start the services
 
 ```powershell
 docker compose up -d --wait db rabbitmq rustfs
@@ -47,29 +53,29 @@ docker compose --profile app up -d --wait --no-deps api ai
 docker compose --profile app ps
 ```
 
-Jeśli bucket jeszcze nie istnieje, `storage-init` może najpierw wypisać `HeadBucket 404`, a potem `make_bucket: captures`. To oznacza, że utworzył bucket.
+If the bucket does not exist yet, `storage-init` may print `HeadBucket 404` followed by `make_bucket: captures`. That means it created the bucket successfully.
 
-Pierwszy build obrazu AI może potrwać kilka–kilkanaście minut. Przy pierwszym starcie worker pobierze wagi SpeciesNet do trwałego wolumenu. Poczekaj na `SpeciesNet worker ready`:
+The first AI image build can take a few minutes. On first startup, the worker downloads the SpeciesNet weights into the persistent `speciesnet_models` volume. Wait for `SpeciesNet worker ready`:
 
 ```powershell
 docker compose logs -f ai
 ```
 
-Worker przetwarza jedną wiadomość naraz (`prefetch=1`). Na CPU pojedyncze zdjęcie może być klasyfikowane przez kilka sekund.
+The worker processes one message at a time (`prefetch=1`). On CPU, a single image can take several seconds to classify.
 
-## 4. Wgraj zdjęcia WebP do lokalnego storage
+## 4. Upload `.webp` images to local storage
 
-Umieść zdjęcia w folderze `testowowo` w katalogu repozytorium. Możesz wgrać cały folder jednorazowo przez klienta AWS CLI uruchomionego w kontenerze Dockera — nie wymaga to instalacji AWS CLI w Windows ani konta AWS:
+Place your test images in the `testowowo` directory at the repository root. You can upload the whole directory at once using the AWS CLI container — no local AWS CLI installation or AWS account is required:
 
 ```powershell
 docker run --rm --mount "type=bind,source=$($PWD.Path),target=/work,readonly" -e AWS_ACCESS_KEY_ID=wildlife -e AWS_SECRET_ACCESS_KEY=wildlife_local -e AWS_DEFAULT_REGION=eu-central-1 amazon/aws-cli:2.42.5 --endpoint-url http://host.docker.internal:9000 s3 cp /work/testowowo/ s3://captures/smoke-tests/ --recursive
 ```
 
-Domyślne dane powyżej pochodzą z `.env.example`. Po udanym uploadzie, na przykład `testowowo/OIP.webp`, jego `imageKey` to `smoke-tests/OIP.webp`.
+The default credentials above come from `.env.example`. After uploading, for example `testowowo/OIP.webp`, its `imageKey` is `smoke-tests/OIP.webp`.
 
-## 5. Wygeneruj wiadomości dla zdjęć
+## 5. Generate capture messages for the images
 
-W osobnym oknie PowerShell, nadal w katalogu repozytorium, wygeneruj osobny JSON dla każdego pliku WebP:
+In a separate PowerShell window at the repository root, generate one JSON payload per `.webp` file:
 
 ```powershell
 $deploymentId = [guid]::NewGuid().ToString()
@@ -86,27 +92,27 @@ Get-ChildItem -LiteralPath .\testowowo -File -Filter *.webp | Sort-Object Name |
 }
 ```
 
-Każdy JSON ma unikalny `eventId`. W obecnym teście worker sam nie sprawdza `deploymentId`, bo API nie odbiera jeszcze wyników. Po podłączeniu persystencji trzeba będzie użyć ID istniejącego deploymentu.
+Each JSON payload gets a unique `eventId`. In this smoke test, the worker does not validate `deploymentId` because the API does not consume classification results yet. Once persistence is wired up, you will need the ID of an existing deployment.
 
-## 6. Opublikuj wiadomości w RabbitMQ
+## 6. Publish the messages in RabbitMQ
 
-Otwórz <http://localhost:15672> i zaloguj się danymi `RABBITMQ_USER` oraz `RABBITMQ_PASS` z `.env` (domyślnie `wildlife` / `wildlife_local`). Dla każdego wygenerowanego JSON-a osobno:
+Open <http://localhost:15672> and sign in with `RABBITMQ_USER` and `RABBITMQ_PASS` from `.env` (defaults: `wildlife` / `wildlife_local`). For each generated JSON payload individually:
 
-1. Wejdź w **Exchanges → `wildlife` → Publish message**.
-2. Ustaw routing key `capture.raw`.
-3. Wklej pojedynczy JSON w pole payload i kliknij **Publish message**.
+1. Go to **Exchanges → `wildlife` → Publish message**.
+2. Set the routing key to `capture.raw`.
+3. Paste a single JSON object into the payload field and click **Publish message**.
 
-Nie wklejaj wielu obiektów JSON jako jednej wiadomości. Worker pobiera je z `captures.raw` i publikuje wyniki do `detections.classified`.
+Do not paste multiple JSON objects into one message. The worker consumes them from `captures.raw` and publishes results to `detections.classified`.
 
-## 7. Sprawdź wyniki
+## 7. Check the results
 
-W logach AI zobaczysz wpis `Classified capture ... as ...`. Wyniki możesz też podejrzeć w **Queues → `detections.classified` → Get messages**. Wybierz tryb z `requeue true`, aby po podglądzie wiadomość wróciła do kolejki.
+In the AI worker logs, you should see `Classified capture ... as ...`. You can also inspect the results under **Queues → `detections.classified` → Get messages** (choose a mode with `requeue true` so messages remain in the queue after inspection).
 
-- `IDENTIFIED` — model zwrócił gatunek.
-- `UNKNOWN` — model nie wskazał pewnego gatunku; zwierzę może być widoczne, ale rozpoznanie jest zbyt ogólne.
-- `NO_ANIMAL` — model nie wykrył zwierzęcia.
+- `IDENTIFIED` — the model identified a species.
+- `UNKNOWN` — the model did not reach a confident species-level identification; an animal may be present, but the prediction is too broad.
+- `NO_ANIMAL` — no animal was detected (blank, human, or vehicle).
 
-API nie konsumuje jeszcze `detections.classified`, więc wyniki nie są zapisywane do PostgreSQL. Aby zatrzymać usługi bez kasowania danych i pobranych wag:
+The API does not consume `detections.classified` yet, so results are not written to PostgreSQL. To stop the stack without deleting data or downloaded model weights:
 
 ```powershell
 docker compose --profile app down

@@ -1,10 +1,13 @@
 FROM python:3.12-slim AS builder
 WORKDIR /ai
 
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/cpu
+
 RUN python -m venv /opt/venv
 COPY requirements.txt ./
 RUN /opt/venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+    && /opt/venv/bin/pip install --no-cache-dir --index-url "${TORCH_INDEX_URL}" torch torchvision \
+    && /opt/venv/bin/pip install --no-cache-dir --extra-index-url "${TORCH_INDEX_URL}" -r requirements.txt
 
 
 FROM python:3.12-slim AS runner
