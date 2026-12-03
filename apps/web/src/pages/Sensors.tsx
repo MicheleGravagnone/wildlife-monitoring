@@ -228,7 +228,7 @@ function SensorCard({
   );
   const card: CSSProperties = {
     background: 'var(--panel)',
-    border: '1px solid rgba(190,227,201,0.12)',
+    border: '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
     ...(s.status === 'offline' || s.status === 'attention'
       ? { borderColor: `${m.dot}66` }
       : {}),
@@ -289,7 +289,7 @@ function SensorCard({
             width: '100%',
             height: 10,
             borderRadius: 99,
-            background: 'rgba(231,240,234,0.08)',
+            background: 'color-mix(in srgb, var(--text) 8%, transparent)',
             margin: '20px 0',
           }}
         >
@@ -313,7 +313,8 @@ function SensorCard({
             fontSize: 12,
             color: 'var(--muted)',
             borderRadius: 12,
-            border: '1px dashed rgba(190,227,201,0.16)',
+            border:
+              '1px dashed color-mix(in srgb, var(--mint) 16%, transparent)',
           }}
         >
           waiting for the first heartbeat
@@ -451,7 +452,7 @@ function SensorDrawer({
               style={{
                 padding: '14px 16px',
                 borderRadius: 18,
-                background: 'rgba(231,240,234,0.06)',
+                background: 'color-mix(in srgb, var(--text) 6%, transparent)',
                 border: '1px solid var(--hairline)',
                 fontSize: 13,
                 lineHeight: 1.5,
@@ -552,7 +553,8 @@ function SensorDrawer({
                   gap: 8,
                   fontSize: 12,
                   padding: '8px 0',
-                  borderTop: '1px solid rgba(190,227,201,0.08)',
+                  borderTop:
+                    '1px solid color-mix(in srgb, var(--mint) 8%, transparent)',
                 }}
               >
                 <span>
@@ -587,7 +589,8 @@ function SensorDrawer({
                   gap: 10,
                   fontSize: 12,
                   padding: '7px 0',
-                  borderTop: '1px solid rgba(190,227,201,0.08)',
+                  borderTop:
+                    '1px solid color-mix(in srgb, var(--mint) 8%, transparent)',
                 }}
               >
                 <span

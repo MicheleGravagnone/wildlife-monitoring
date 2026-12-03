@@ -9,7 +9,7 @@ import { fmtDay, fmtTime, HOUR } from '../lib/time';
 
 const panel: CSSProperties = {
   background: 'var(--panel)',
-  border: '1px solid rgba(190,227,201,0.12)',
+  border: '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
 };
 
 const FLOW: [string, boolean][] = [
@@ -156,7 +156,8 @@ export function System() {
                   : {
                       background: 'var(--bg)',
                       color: 'var(--text)',
-                      border: '1px solid rgba(190,227,201,0.18)',
+                      border:
+                        '1px solid color-mix(in srgb, var(--mint) 18%, transparent)',
                     }),
               }}
             >
@@ -220,7 +221,7 @@ export function System() {
                   display: 'block',
                   height: 5,
                   borderRadius: 99,
-                  background: 'rgba(231,240,234,0.08)',
+                  background: 'color-mix(in srgb, var(--text) 8%, transparent)',
                 }}
               >
                 <span
@@ -391,7 +392,8 @@ export function System() {
               gap: mobile ? '4px 12px' : 16,
               alignItems: 'baseline',
               padding: '12px 0',
-              borderTop: '1px solid rgba(190,227,201,0.08)',
+              borderTop:
+                '1px solid color-mix(in srgb, var(--mint) 8%, transparent)',
               fontSize: 13,
             }}
           >

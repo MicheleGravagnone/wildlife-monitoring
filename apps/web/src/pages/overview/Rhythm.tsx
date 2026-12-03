@@ -62,8 +62,10 @@ export function Rhythm({ data }: { data: OverviewData }) {
           style={{
             padding: mobile ? '34px 22px' : '52px 48px',
             borderRadius: mobile ? 36 : 48,
-            background: 'linear-gradient(160deg, #142B20 0%, #0E1E16 100%)',
-            border: '1px solid rgba(190,227,201,0.12)',
+            background:
+              'linear-gradient(160deg, rgb(from var(--panel) calc(r + 4) calc(g + 9) calc(b + 6)) 0%, rgb(from var(--panel) calc(r - 2) calc(g - 4) calc(b - 4)) 100%)',
+            border:
+              '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
             boxShadow:
               '0 50px 100px -50px rgba(0,0,0,0.8), inset 0 1px 0 rgba(242,241,236,0.05)',
           }}
@@ -83,7 +85,7 @@ export function Rhythm({ data }: { data: OverviewData }) {
                 height: R * 2 + 2,
                 borderRadius: '50%',
                 background:
-                  'conic-gradient(from 270deg, rgba(242,241,236,0.45) 0deg 180deg, rgba(190,227,201,0.14) 180deg 360deg)',
+                  'conic-gradient(from 270deg, rgba(242,241,236,0.45) 0deg 180deg, color-mix(in srgb, var(--mint) 14%, transparent) 180deg 360deg)',
                 WebkitMaskImage:
                   'radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px))',
                 maskImage:
@@ -100,7 +102,7 @@ export function Rhythm({ data }: { data: OverviewData }) {
                 top: '50%',
                 height: 1,
                 background:
-                  'linear-gradient(90deg, rgba(190,227,201,0), rgba(190,227,201,0.18) 25%, rgba(190,227,201,0.18) 75%, rgba(190,227,201,0))',
+                  'linear-gradient(90deg, color-mix(in srgb, var(--mint) 0%, transparent), color-mix(in srgb, var(--mint) 18%, transparent) 25%, color-mix(in srgb, var(--mint) 18%, transparent) 75%, color-mix(in srgb, var(--mint) 0%, transparent))',
                 pointerEvents: 'none',
               }}
             />
@@ -178,7 +180,9 @@ export function Rhythm({ data }: { data: OverviewData }) {
               >
                 {hovered != null
                   ? hourTod(hovered).toUpperCase()
-                  : 'BUSIEST HOUR'}
+                  : data.offline
+                    ? 'NO DATA'
+                    : 'BUSIEST HOUR'}
               </span>
               <span
                 style={{
@@ -189,15 +193,19 @@ export function Rhythm({ data }: { data: OverviewData }) {
                   fontSize: mobile ? 42 : 58,
                 }}
               >
-                {pad2(shown)}:00
+                {data.offline && hovered == null ? '—' : `${pad2(shown)}:00`}
               </span>
               <span style={{ fontSize: 13, color: 'var(--label)' }}>
-                {byHour[shown]} sightings · local
+                {data.offline
+                  ? 'cameras out of reach'
+                  : `${byHour[shown]} sightings · local`}
               </span>
               <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                {topAt(shown)
-                  ? `mostly ${topAt(shown)!.label.toLowerCase()}`
-                  : 'quiet hour'}
+                {data.offline
+                  ? 'try again in a moment'
+                  : topAt(shown)
+                    ? `mostly ${topAt(shown)!.label.toLowerCase()}`
+                    : 'quiet hour'}
               </span>
             </div>
             <svg
@@ -225,7 +233,7 @@ export function Rhythm({ data }: { data: OverviewData }) {
               height="20"
               viewBox="0 0 24 24"
               fill="none"
-              stroke="#BEE3C9"
+              stroke="var(--mint)"
               strokeWidth="1.6"
               strokeLinecap="round"
               strokeLinejoin="round"

@@ -1,3 +1,80 @@
+/* Registered so the palette can transition (see lib/timeTheme.ts). */
+@property --bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0b1711;
+}
+@property --panel {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #10221a;
+}
+@property --panel-glass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(16, 34, 26, 0.86);
+}
+@property --mint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #bee3c9;
+}
+@property --frame {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #cde8d4;
+}
+@property --text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e7f0ea;
+}
+@property --muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9fb5a8;
+}
+@property --label {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #cfe0d5;
+}
+@property --body {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b9cbbf;
+}
+@property --hairline {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(190, 227, 201, 0.18);
+}
+@property --shade {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #060e0a;
+}
+@property --title {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d7eedd;
+}
+@property --title-hi {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ddf1e2;
+}
+@property --title-lo {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a9d7b8;
+}
+@property --tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(0, 0, 0, 0);
+}
+
 :root {
   --bg: #0b1711;
   --panel: #10221a;
@@ -16,7 +93,37 @@
   --spring: cubic-bezier(0.34, 1.3, 0.5, 1);
   --font: Ubuntu, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Dark tone for scrims and glass panels, and the hero title colours. */
+  --shade: #060e0a;
+  --title: #d7eedd;
+  --title-hi: #ddf1e2;
+  --title-lo: #a9d7b8;
   color-scheme: dark;
+  transition:
+    --bg 2.4s ease,
+    --panel 2.4s ease,
+    --panel-glass 2.4s ease,
+    --mint 2.4s ease,
+    --frame 2.4s ease,
+    --text 2.4s ease,
+    --muted 2.4s ease,
+    --label 2.4s ease,
+    --body 2.4s ease,
+    --hairline 2.4s ease,
+    --shade 2.4s ease,
+    --title 2.4s ease,
+    --title-hi 2.4s ease,
+    --title-lo 2.4s ease,
+    --tint 2.4s ease;
+}
+
+/* The landing page mixes these tokens through the day: lib/timeTheme.ts
+   writes them inline on <html> every minute, and because they are
+   registered with @property each step fades instead of snapping. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }
 
 body {
@@ -29,22 +136,44 @@ body {
 html {
   scroll-behavior: smooth;
 }
-html,
-body,
+/* Thin, palette-tinted scrollbars: people keep a sense of position on long
+   pages (Journal) without a grey browser default breaking the canopy. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mint) 28%, transparent) transparent;
+}
 * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mint) 22%, transparent) transparent;
 }
 ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mint) 24%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--mint) 42%, transparent);
+}
+/* Horizontal chip strips scroll by swipe/trackpad; a bar there is noise. */
+.wm-noscrollbar {
+  scrollbar-width: none;
+}
+.wm-noscrollbar::-webkit-scrollbar {
   display: none;
-  width: 0;
-  height: 0;
 }
 a {
   color: var(--mint);
 }
 a:hover {
-  color: #e3f4e8;
+  color: rgb(from var(--text) calc(r - 4) calc(g + 4) calc(b - 2));
 }
 button,
 input,
@@ -65,7 +194,7 @@ a:focus-visible,
   color: var(--bg);
 }
 input::placeholder {
-  color: #8da597;
+  color: rgb(from var(--muted) calc(r - 18) calc(g - 16) calc(b - 17));
 }
 .sr-only {
   position: absolute;
@@ -74,6 +203,26 @@ input::placeholder {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+/* Hidden until a keyboard user reaches it, then a clear pill on top. */
+.wm-skip {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  z-index: 300;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--bg);
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
+  transform: translateY(-160%);
+  transition: transform 0.35s var(--ios);
+}
+.wm-skip:focus-visible {
+  transform: none;
+  color: var(--bg);
 }
 .mono {
   font-family: var(--mono);
@@ -91,16 +240,16 @@ input::placeholder {
   left: -30px;
   background: radial-gradient(
     circle at 0 100%,
-    rgba(205, 232, 212, 0) 29px,
-    #cde8d4 30px
+    transparent 29px,
+    var(--frame) 30px
   );
 }
 .wm-notch::after {
   right: -30px;
   background: radial-gradient(
     circle at 100% 100%,
-    rgba(205, 232, 212, 0) 29px,
-    #cde8d4 30px
+    transparent 29px,
+    var(--frame) 30px
   );
 }
 
@@ -176,7 +325,7 @@ input::placeholder {
   position: absolute;
   inset: -6px;
   border-radius: 50%;
-  border: 1px solid rgba(190, 227, 201, 0.5);
+  border: 1px solid color-mix(in srgb, var(--mint) 50%, transparent);
   animation: wm-ring 3.2s ease-out infinite;
 }
 .wm-bubin {
@@ -240,7 +389,7 @@ input::placeholder {
   transition: background 0.25s;
 }
 .wm-row:hover {
-  background: rgba(190, 227, 201, 0.06) !important;
+  background: color-mix(in srgb, var(--mint) 6%, transparent) !important;
 }
 .wm-card {
   transition:
@@ -249,7 +398,7 @@ input::placeholder {
 }
 .wm-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(190, 227, 201, 0.35) !important;
+  border-color: color-mix(in srgb, var(--mint) 35%, transparent) !important;
 }
 .wm-parkrow {
   transition:
@@ -367,9 +516,9 @@ input::placeholder {
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    rgba(190, 227, 201, 0) 0deg,
-    rgba(190, 227, 201, 0.7) 300deg,
-    rgba(190, 227, 201, 0) 360deg
+    color-mix(in srgb, var(--mint) 0%, transparent) 0deg,
+    color-mix(in srgb, var(--mint) 70%, transparent) 300deg,
+    color-mix(in srgb, var(--mint) 0%, transparent) 360deg
   );
   -webkit-mask-image: radial-gradient(
     farthest-side,
@@ -395,12 +544,14 @@ input::placeholder {
   100% {
     transform: scale(0.92);
     opacity: 0.55;
-    filter: drop-shadow(0 0 0 rgba(190, 227, 201, 0));
+    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--mint) 0%, transparent));
   }
   50% {
     transform: scale(1);
     opacity: 1;
-    filter: drop-shadow(0 0 10px rgba(190, 227, 201, 0.45));
+    filter: drop-shadow(
+      0 0 10px color-mix(in srgb, var(--mint) 45%, transparent)
+    );
   }
 }
 @keyframes wm-spin {
@@ -569,7 +720,7 @@ input::placeholder {
 }
 .wm-opt:not([aria-selected='true']):hover,
 .wm-opt[data-active='true']:not([aria-selected='true']) {
-  background: rgba(190, 227, 201, 0.1);
+  background: color-mix(in srgb, var(--mint) 10%, transparent);
 }
 .wm-opt:focus-visible {
   outline: 2px solid var(--mint);
@@ -631,6 +782,32 @@ input::placeholder {
 .wm-sec-wait {
   opacity: 0;
 }
+/* Where the browser supports scroll-driven animation, a section settles into
+   place as it scrolls into view (and un-settles if you scroll back), instead
+   of popping in once. Other browsers keep the one-shot .wm-sec-in above. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .wm-sec-wait,
+    .wm-sec-in {
+      opacity: 1;
+      animation: wm-sec-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+  }
+}
+@keyframes wm-sec-settle {
+  from {
+    opacity: 0.2;
+    transform: translateY(64px) scale(0.965);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
 .wm-fadein {
   animation: wm-fadein 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
@@ -649,10 +826,10 @@ input::placeholder {
 }
 @keyframes wm-flash {
   0% {
-    background: rgba(190, 227, 201, 0.25);
+    background: color-mix(in srgb, var(--mint) 25%, transparent);
   }
   100% {
-    background: rgba(190, 227, 201, 0);
+    background: color-mix(in srgb, var(--mint) 0%, transparent);
   }
 }
 .wm-blink {
@@ -680,9 +857,9 @@ input::placeholder {
 .wm-skeleton {
   background: linear-gradient(
     100deg,
-    rgba(190, 227, 201, 0.05) 30%,
-    rgba(190, 227, 201, 0.12) 50%,
-    rgba(190, 227, 201, 0.05) 70%
+    color-mix(in srgb, var(--mint) 5%, transparent) 30%,
+    color-mix(in srgb, var(--mint) 12%, transparent) 50%,
+    color-mix(in srgb, var(--mint) 5%, transparent) 70%
   );
   background-size: 300% 100%;
   animation: wm-shimmer 1.6s ease-in-out infinite;
@@ -728,19 +905,19 @@ input::placeholder {
 }
 
 .maplibregl-ctrl-group {
-  background: rgba(11, 23, 17, 0.86) !important;
-  border: 1px solid rgba(190, 227, 201, 0.18);
+  background: color-mix(in srgb, var(--bg) 86%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--mint) 18%, transparent);
   border-radius: 14px !important;
   overflow: hidden;
 }
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(190, 227, 201, 0.14) !important;
+  border-top: 1px solid color-mix(in srgb, var(--mint) 14%, transparent) !important;
 }
 .maplibregl-ctrl-group .maplibregl-ctrl-icon {
   filter: invert(0.9) sepia(0.3) hue-rotate(80deg);
 }
 .maplibregl-ctrl-attrib {
-  background: rgba(11, 23, 17, 0.7) !important;
+  background: color-mix(in srgb, var(--bg) 70%, transparent) !important;
   color: var(--muted) !important;
   font-family: var(--font);
 }
@@ -749,6 +926,103 @@ input::placeholder {
 }
 .maplibregl-ctrl-attrib-button {
   filter: invert(0.85);
+}
+
+/* ---- View Transitions (lib/viewTransition.ts) ----
+   Page changes: the old page drifts out and the new one glides in from the
+   direction of travel, with a short focus pull. Named groups paint above the
+   root snapshot, so only foreground layers get names. These run on snapshots, so
+   they stay smooth even with maps on the page. */
+::view-transition-group(*) {
+  animation-duration: 0.6s;
+  animation-timing-function: var(--ios);
+}
+html[data-vt='fwd']::view-transition-old(wm-page),
+html[data-vt='back']::view-transition-old(wm-page) {
+  animation: wm-vt-out 0.28s cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-vt='fwd']::view-transition-new(wm-page) {
+  animation: wm-vt-in-fwd 0.62s var(--ios) both;
+}
+html[data-vt='back']::view-transition-new(wm-page) {
+  animation: wm-vt-in-back 0.62s var(--ios) both;
+}
+@keyframes wm-vt-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(4px);
+  }
+}
+@keyframes wm-vt-in-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(6%) scale(0.985);
+    filter: blur(6px);
+  }
+}
+@keyframes wm-vt-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-6%) scale(0.985);
+    filter: blur(6px);
+  }
+}
+/* <main> is named only during page changes: a tall named element would
+   otherwise be snapshotted on every drawer open too. */
+html[data-vt='fwd'] #main,
+html[data-vt='back'] #main {
+  view-transition-name: wm-page;
+}
+/* Only <main> (wm-page) slides; the canopy backdrop stays in the root
+   snapshot and the named chrome (island, brand, account) holds still. */
+/* Detail drawer: the panel eases in behind the morphing photo. */
+::view-transition-new(wm-drawer):only-child {
+  animation: wm-vt-drawer-in 0.55s var(--ios) both;
+}
+::view-transition-old(wm-drawer):only-child {
+  animation: wm-vt-drawer-out 0.3s cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes wm-vt-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes wm-vt-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+/* The photo itself: a slightly springy flight with a soft crossfade. */
+::view-transition-group(wm-focus) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  z-index: 10;
+}
+::view-transition-old(wm-focus),
+::view-transition-new(wm-focus) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+}
+/* A quick handover instead of a long double exposure of two titles. */
+::view-transition-old(wm-focus) {
+  animation: wm-vt-fade-out 0.28s ease-out both;
+}
+::view-transition-new(wm-focus) {
+  animation: wm-vt-fade-in 0.36s ease-out 0.08s both;
+}
+@keyframes wm-vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes wm-vt-fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -791,4 +1065,65 @@ input::placeholder {
   html {
     scroll-behavior: auto;
   }
+}
+
+/* 404: an empty camera-trap frame. Corner brackets, a blinking REC dot and a
+   slow drift on the photo, as if the camera were breathing in the wind. */
+.wm-trap-frame {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+  --c: rgba(242, 241, 236, 0.55);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) top left / 1.5px 26px,
+    linear-gradient(var(--c), var(--c)) top right / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) top right / 1.5px 26px,
+    linear-gradient(var(--c), var(--c)) bottom left / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) bottom left / 1.5px 26px,
+    linear-gradient(var(--c), var(--c)) bottom right / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) bottom right / 1.5px 26px;
+  background-repeat: no-repeat;
+}
+.wm-rec {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--coral);
+  vertical-align: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wm-trap {
+    animation: wm-trap-drift 24s ease-in-out infinite alternate;
+  }
+  .wm-rec {
+    animation: wm-rec-blink 1.6s steps(2, jump-none) infinite;
+  }
+}
+@keyframes wm-trap-drift {
+  from {
+    transform: scale(1.06) translate(-1%, 0);
+  }
+  to {
+    transform: scale(1.12) translate(1%, -1.5%);
+  }
+}
+@keyframes wm-rec-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+
+/* The page background photo takes the hue of the landing palette; --tint is
+   transparent by day and mixed in by lib/timeTheme.ts at other times. */
+.wm-todtint {
+  position: absolute;
+  inset: 0;
+  background: var(--tint);
+  mix-blend-mode: color;
 }

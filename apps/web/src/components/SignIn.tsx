@@ -9,10 +9,11 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { ApiRequestError } from '../api/client';
 import { useLogin } from '../api/hooks';
-import { useEscape } from '../lib/hooks';
+import { useEscape, useInertOutside } from '../lib/hooks';
 
 interface SignInApi {
   openSignIn: (next?: string, onCancel?: () => void) => void;
@@ -51,10 +52,10 @@ const input = {
   height: 46,
   padding: '0 14px',
   borderRadius: 14,
-  border: '1px solid rgba(11,23,17,0.2)',
+  border: '1px solid color-mix(in srgb, var(--bg) 20%, transparent)',
   background: '#FFFFFF',
   fontSize: 14,
-  color: '#0B1711',
+  color: 'var(--bg)',
 } as const;
 
 function SignInSheet({
@@ -69,8 +70,10 @@ function SignInSheet({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const emailRef = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const cancel = useCallback(() => onClose(true), [onClose]);
   useEscape(true, cancel);
+  useInertOutside(sheetRef);
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -101,8 +104,9 @@ function SignInSheet({
           ? 'Couldn’t sign in. Check your connection and try again.'
           : null;
 
-  return (
+  return createPortal(
     <div
+      ref={sheetRef}
       style={{
         position: 'fixed',
         inset: 0,
@@ -111,7 +115,7 @@ function SignInSheet({
         placeItems: 'center',
         padding: 16,
         boxSizing: 'border-box',
-        background: 'rgba(4,10,7,0.65)',
+        background: 'color-mix(in srgb, var(--shade) 65%, transparent)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
       }}
@@ -163,7 +167,7 @@ function SignInSheet({
               position: 'absolute',
               inset: 0,
               background:
-                'linear-gradient(0deg, rgba(6,14,10,0.8), rgba(6,14,10,0) 60%)',
+                'linear-gradient(0deg, color-mix(in srgb, var(--shade) 80%, transparent), color-mix(in srgb, var(--shade) 0%, transparent) 60%)',
             }}
           />
           <span
@@ -179,7 +183,7 @@ function SignInSheet({
             }}
           >
             step into the{' '}
-            <span style={{ fontWeight: 700, color: '#BEE3C9' }}>LIVE</span>{' '}
+            <span style={{ fontWeight: 700, color: 'var(--mint)' }}>LIVE</span>{' '}
             canopy
           </span>
         </div>
@@ -191,7 +195,7 @@ function SignInSheet({
             flexDirection: 'column',
             gap: 14,
             padding: '22px 22px 18px',
-            color: '#0B1711',
+            color: 'var(--bg)',
           }}
         >
           <h2
@@ -207,7 +211,14 @@ function SignInSheet({
           >
             STAFF ACCESS
           </h2>
-          <span style={{ fontSize: 13, color: '#3E5246', lineHeight: 1.55 }}>
+          <span
+            style={{
+              fontSize: 13,
+              color:
+                'rgb(from var(--panel) calc(r + 46) calc(g + 48) calc(b + 44))',
+              lineHeight: 1.55,
+            }}
+          >
             The live 3D map, sensor health and pipeline status are for park
             administrators, city officials and developers.
           </span>
@@ -217,7 +228,8 @@ function SignInSheet({
               flexDirection: 'column',
               gap: 6,
               fontSize: 12,
-              color: '#3E5246',
+              color:
+                'rgb(from var(--panel) calc(r + 46) calc(g + 48) calc(b + 44))',
             }}
           >
             Work email
@@ -238,7 +250,8 @@ function SignInSheet({
               flexDirection: 'column',
               gap: 6,
               fontSize: 12,
-              color: '#3E5246',
+              color:
+                'rgb(from var(--panel) calc(r + 46) calc(g + 48) calc(b + 44))',
             }}
           >
             Password
@@ -265,9 +278,10 @@ function SignInSheet({
                 flex: 1,
                 height: 48,
                 borderRadius: 999,
-                border: '1px solid rgba(11,23,17,0.25)',
+                border:
+                  '1px solid color-mix(in srgb, var(--bg) 25%, transparent)',
                 background: 'transparent',
-                color: '#0B1711',
+                color: 'var(--bg)',
                 cursor: 'pointer',
               }}
             >
@@ -293,6 +307,7 @@ function SignInSheet({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

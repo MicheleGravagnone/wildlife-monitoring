@@ -16,18 +16,26 @@ export function Chip({
 }) {
   const colors = light
     ? on
-      ? { background: '#0B1711', color: '#F2F1EC', border: '1px solid #0B1711' }
+      ? {
+          background: 'var(--bg)',
+          color: '#F2F1EC',
+          border: '1px solid var(--bg)',
+        }
       : {
           background: 'transparent',
-          color: '#0B1711',
-          border: '1px solid rgba(11,23,17,0.25)',
+          color: 'var(--bg)',
+          border: '1px solid color-mix(in srgb, var(--bg) 25%, transparent)',
         }
     : on
-      ? { background: '#BEE3C9', color: '#0B1711', border: '1px solid #BEE3C9' }
+      ? {
+          background: 'var(--mint)',
+          color: 'var(--bg)',
+          border: '1px solid var(--mint)',
+        }
       : {
           background: 'transparent',
-          color: '#E7F0EA',
-          border: '1px solid rgba(190,227,201,0.22)',
+          color: 'var(--text)',
+          border: '1px solid color-mix(in srgb, var(--mint) 22%, transparent)',
         };
   return (
     <button
@@ -56,7 +64,10 @@ export function Chip({
 }
 
 const STATUS_CHIP: Record<ClassificationStatus, CSSProperties> = {
-  IDENTIFIED: { background: 'rgba(190,227,201,0.16)', color: '#BEE3C9' },
+  IDENTIFIED: {
+    background: 'color-mix(in srgb, var(--mint) 16%, transparent)',
+    color: 'var(--mint)',
+  },
   UNKNOWN: { background: 'rgba(230,208,143,0.16)', color: '#E6D08F' },
   NO_ANIMAL: { background: 'rgba(224,128,106,0.18)', color: '#F0A898' },
 };
@@ -90,9 +101,9 @@ export const SENSOR_STATUS: Record<
 > = {
   online: {
     label: 'Online',
-    fg: '#BEE3C9',
-    bg: 'rgba(190,227,201,0.12)',
-    dot: '#8CCBA4',
+    fg: 'var(--mint)',
+    bg: 'color-mix(in srgb, var(--mint) 12%, transparent)',
+    dot: 'rgb(from var(--muted) calc(r - 19) calc(g + 22) calc(b - 4))',
   },
   attention: {
     label: 'Needs attention',
@@ -108,9 +119,9 @@ export const SENSOR_STATUS: Record<
   },
   unknown: {
     label: 'No telemetry',
-    fg: '#B9CBBF',
-    bg: 'rgba(231,240,234,0.08)',
-    dot: '#7F9688',
+    fg: 'var(--body)',
+    bg: 'color-mix(in srgb, var(--text) 8%, transparent)',
+    dot: 'rgb(from var(--muted) calc(r - 32) calc(g - 31) calc(b - 32))',
   },
 };
 
@@ -182,7 +193,7 @@ export function Sparkline({
           x2={width}
           y1={height - 4}
           y2={height - 4}
-          stroke="rgba(190,227,201,0.18)"
+          stroke="color-mix(in srgb, var(--mint) 18%, transparent)"
           strokeDasharray="4 5"
         />
       </svg>
@@ -201,12 +212,16 @@ export function Sparkline({
     >
       <path
         d={area}
-        fill={low ? 'rgba(224,128,106,0.14)' : 'rgba(190,227,201,0.10)'}
+        fill={
+          low
+            ? 'rgba(224,128,106,0.14)'
+            : 'color-mix(in srgb, var(--mint) 10%, transparent)'
+        }
       />
       <polyline
         points={line}
         fill="none"
-        stroke={low ? '#E0806A' : '#BEE3C9'}
+        stroke={low ? '#E0806A' : 'var(--mint)'}
         strokeWidth={stroke}
         strokeLinejoin="round"
         strokeLinecap="round"

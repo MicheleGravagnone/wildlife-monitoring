@@ -1,3 +1,4 @@
+import { FOCUS_NAME } from '../../lib/viewTransition';
 import { useNavigate } from 'react-router';
 import { useDetection, useImageUrl, useMe } from '../../api/hooks';
 import { isStaffDetection, type AnyDetection } from '../../api/types';
@@ -90,10 +91,13 @@ function Body({ d, onClose }: { d: AnyDetection; onClose: () => void }) {
       <div
         style={{
           position: 'relative',
+          // Shared with the Journal card / hero thumbnail it opened from.
+          viewTransitionName: FOCUS_NAME,
           height: 240,
           borderRadius: '22px 22px 22px 6px',
           overflow: 'hidden',
-          background: '#1A3024',
+          background:
+            'rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))',
           flex: 'none',
         }}
       >
@@ -121,7 +125,7 @@ function Body({ d, onClose }: { d: AnyDetection; onClose: () => void }) {
             position: 'absolute',
             inset: 0,
             background:
-              'linear-gradient(0deg, rgba(6,14,10,0.85), rgba(6,14,10,0) 55%)',
+              'linear-gradient(0deg, color-mix(in srgb, var(--shade) 85%, transparent), color-mix(in srgb, var(--shade) 0%, transparent) 55%)',
           }}
         />
         {staff && (

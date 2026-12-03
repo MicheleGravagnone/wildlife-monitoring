@@ -49,9 +49,12 @@ export function Backdrop() {
           position: 'absolute',
           inset: 0,
           background:
-            'radial-gradient(90% 60% at 75% 0%, rgba(190,227,201,0.07), rgba(190,227,201,0) 60%), radial-gradient(70% 60% at 10% 100%, rgba(120,90,50,0.08), rgba(120,90,50,0) 70%), linear-gradient(180deg, rgba(8,17,12,0.25), rgba(8,17,12,0.55))',
+            'radial-gradient(90% 60% at 75% 0%, color-mix(in srgb, var(--mint) 7%, transparent), color-mix(in srgb, var(--mint) 0%, transparent) 60%), radial-gradient(70% 60% at 10% 100%, rgba(120,90,50,0.08), rgba(120,90,50,0) 70%), linear-gradient(180deg, color-mix(in srgb, var(--shade) 25%, transparent), color-mix(in srgb, var(--shade) 55%, transparent))',
         }}
       />
+      {/* Recolours the canopy photo to the landing palette at dawn, dusk
+          and night (global.css, .wm-todtint). */}
+      <div className="wm-todtint" />
     </div>
   );
 }
@@ -73,6 +76,7 @@ export function Brand({
       aria-label="Trop, wildlife monitor: overview"
       style={{
         position: 'absolute',
+        viewTransitionName: 'wm-brand',
         zIndex: 70,
         display: 'flex',
         alignItems: 'center',
@@ -150,7 +154,14 @@ export function Account({
   };
 
   return (
-    <div style={{ position: 'absolute', zIndex: 70, ...pos }}>
+    <div
+      style={{
+        position: 'absolute',
+        zIndex: 70,
+        viewTransitionName: 'wm-account',
+        ...pos,
+      }}
+    >
       {me ? (
         <div
           style={{
@@ -160,8 +171,9 @@ export function Account({
             height: 42,
             padding: '0 4px 0 6px',
             borderRadius: 999,
-            background: 'rgba(11,23,17,0.6)',
-            border: '1px solid rgba(190,227,201,0.25)',
+            background: 'color-mix(in srgb, var(--shade) 60%, transparent)',
+            border:
+              '1px solid color-mix(in srgb, var(--mint) 25%, transparent)',
             ...glass,
           }}
         >
@@ -215,8 +227,9 @@ export function Account({
             borderRadius: 999,
             cursor: 'pointer',
             fontSize: 13,
-            border: '1px solid rgba(190,227,201,0.35)',
-            background: 'rgba(11,23,17,0.45)',
+            border:
+              '1px solid color-mix(in srgb, var(--mint) 35%, transparent)',
+            background: 'color-mix(in srgb, var(--shade) 45%, transparent)',
             color: 'var(--text)',
             ...glass,
           }}

@@ -70,8 +70,8 @@ export function FiltersIsland({
         }),
     boxSizing: 'border-box',
     overflow: 'hidden',
-    background: 'rgba(16,34,26,0.86)',
-    border: '1px solid rgba(190,227,201,0.16)',
+    background: 'color-mix(in srgb, var(--panel) 86%, transparent)',
+    border: '1px solid color-mix(in srgb, var(--mint) 16%, transparent)',
     boxShadow: '0 30px 70px -20px rgba(0,0,0,0.7)',
     backdropFilter: 'blur(18px)',
     WebkitBackdropFilter: 'blur(18px)',
@@ -246,7 +246,8 @@ export function FiltersIsland({
                 width: 38,
                 height: 38,
                 borderRadius: '50%',
-                border: '1px solid rgba(190,227,201,0.22)',
+                border:
+                  '1px solid color-mix(in srgb, var(--mint) 22%, transparent)',
                 background: 'transparent',
                 color: 'var(--text)',
                 cursor: 'pointer',
@@ -461,7 +462,7 @@ export function FiltersIsland({
                       height: `${Math.max(5, (b.sightings / maxDay) * 100).toFixed(1)}%`,
                       background: inPeriod
                         ? 'var(--mint)'
-                        : 'rgba(190,227,201,0.16)',
+                        : 'color-mix(in srgb, var(--mint) 16%, transparent)',
                       transition: 'background .3s, height .5s var(--ios)',
                     }}
                   />
@@ -472,7 +473,8 @@ export function FiltersIsland({
           {
             marginTop: 'auto',
             paddingTop: 14,
-            borderTop: '1px solid rgba(190,227,201,0.12)',
+            borderTop:
+              '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
           },
         )}
       </div>

@@ -1,16 +1,24 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ImgHTMLAttributes,
+} from 'react';
 import { useNavigate } from 'react-router';
 import { useDetections, useMe } from '../../api/hooks';
 import type { AnyDetection } from '../../api/types';
 import { useBubbleProps } from '../../components/Bubble';
-import { IconChevron } from '../../components/icons';
-import { useIsMobile, useIsTablet } from '../../lib/hooks';
+import { IconChevron, IconPause, IconPlay } from '../../components/icons';
+import { useIsMobile, useIsTablet, useReducedMotion } from '../../lib/hooks';
 import { speciesFor } from '../../lib/species';
 import { hourTod, TOD_WORDS } from '../../lib/sun';
 import { sectionStore } from '../../lib/sections';
 import { landing, useStore } from '../../lib/store';
-import { ago, RANGE_WORDS } from '../../lib/time';
+import { ago, RANGE_WORDS, type Range } from '../../lib/time';
 import { detectionBubble, hourBars } from '../bubbles';
+import { FOCUS_NAME } from '../../lib/viewTransition';
+import { HERO_ART, type Daylight } from '../../lib/timeTheme';
 import { FrameDraw } from './FrameDraw';
 import type { OverviewData } from './Overview';
 
@@ -27,13 +35,11 @@ function shouldPlayIntro(): boolean {
 
 export function Hero({
   data,
-  heroP: hp,
-  onCycleRange,
+  onRange,
   loading,
 }: {
   data: OverviewData;
-  heroP: number;
-  onCycleRange: () => void;
+  onRange: (r: Range) => void;
   loading: boolean;
 }) {
   const mobile = useIsMobile();
@@ -128,14 +134,13 @@ export function Hero({
       <div
         style={{
           position: 'relative',
-          padding:
-            ((mobile ? 6 : 10) + hp * (mobile ? 6 : 14)).toFixed(1) + 'px',
-          borderRadius: ((mobile ? 26 : 36) + hp * 22).toFixed(1) + 'px',
+          // --hp (0 to 1) is how far the hero has scrolled away; Overview
+          // writes it on #wm-top so these styles follow without re-renders.
+          padding: `calc(${mobile ? 6 : 10}px + var(--hp, 0) * ${mobile ? 6 : 14}px)`,
+          borderRadius: `calc(${mobile ? 26 : 36}px + var(--hp, 0) * 22px)`,
           background: intro ? 'transparent' : 'var(--frame)',
           transformOrigin: '50% 100%',
-          transform: `scale(${(1 - hp * 0.07).toFixed(3)})`,
-          transition:
-            'transform .18s linear, padding .18s linear, border-radius .18s linear',
+          transform: 'scale(calc(1 - var(--hp, 0) * 0.07))',
         }}
       >
         {intro && (
@@ -150,18 +155,22 @@ export function Hero({
           style={{
             position: 'relative',
             overflow: 'hidden',
-            borderRadius: ((mobile ? 20 : 28) + hp * 18).toFixed(1) + 'px',
-            height: mobile
-              ? 760
-              : `clamp(480px, calc(100svh - ${pad * 2 + 20}px), 1100px)`,
-            background: '#0E1F16',
-            filter: `brightness(${(1 - hp * 0.5).toFixed(3)})`,
-            transition: 'border-radius .18s linear, filter .18s linear',
+            borderRadius: `calc(${mobile ? 20 : 28}px + var(--hp, 0) * 18px)`,
+            // On phones the card grows with its content (see the flow
+            // wrapper below) instead of using a fixed height.
+            ...(mobile
+              ? { minHeight: 760 }
+              : {
+                  height: `clamp(480px, calc(100svh - ${pad * 2 + 20}px), 1100px)`,
+                }),
+            background: 'var(--bg)',
+            filter: 'brightness(calc(1 - var(--hp, 0) * 0.5))',
           }}
         >
-          <img
+          <BlendImg
             className="wm-kb"
-            src="/assets/hero-forest.jpg"
+            daylight={data.daylight}
+            layer="forest"
             alt="Aerial photograph of a road curving through dense conifer forest"
             style={{
               position: 'absolute',
@@ -169,6 +178,9 @@ export function Hero({
               width: '100%',
               height: '100%',
               objectFit: 'cover',
+              // Depth: the forest sinks slowly as you scroll away while the
+              // title rises faster and slips under the crowns layer.
+              translate: '0 calc(var(--hp, 0) * 90px)',
             }}
           />
           <div
@@ -177,7 +189,7 @@ export function Hero({
               position: 'absolute',
               inset: 0,
               background:
-                'linear-gradient(90deg, rgba(6,14,10,0.55) 0%, rgba(6,14,10,0.12) 50%, rgba(6,14,10,0.62) 100%), linear-gradient(0deg, rgba(6,14,10,0.94) 0%, rgba(6,14,10,0.55) 28%, rgba(6,14,10,0) 50%)',
+                'linear-gradient(90deg, color-mix(in srgb, var(--shade) 55%, transparent) 0%, color-mix(in srgb, var(--shade) 12%, transparent) 50%, color-mix(in srgb, var(--shade) 62%, transparent) 100%), linear-gradient(0deg, color-mix(in srgb, var(--shade) 94%, transparent) 0%, color-mix(in srgb, var(--shade) 55%, transparent) 28%, color-mix(in srgb, var(--shade) 0%, transparent) 50%)',
             }}
           />
           {!mobile && <Notch intro={intro} />}
@@ -187,6 +199,7 @@ export function Hero({
             className="wm-rise"
             style={{
               position: 'absolute',
+              translate: '0 calc(var(--hp, 0) * -150px)',
               zIndex: 2,
               margin: 0,
               display: 'flex',
@@ -202,7 +215,7 @@ export function Hero({
               style={{
                 letterSpacing: '-0.02em',
                 lineHeight: 1,
-                color: '#D7EEDD',
+                color: 'var(--title)',
                 marginLeft: mobile ? 4 : 10,
                 fontSize: mobile
                   ? 34
@@ -219,7 +232,8 @@ export function Hero({
                 letterSpacing: '-0.04em',
                 lineHeight: 0.8,
                 margin: mobile ? '6px 0' : '10px 0 6px',
-                background: 'linear-gradient(180deg,#DDF1E2 0%,#A9D7B8 100%)',
+                background:
+                  'linear-gradient(180deg,var(--title-hi) 0%,var(--title-lo) 100%)',
                 WebkitBackgroundClip: 'text',
                 backgroundClip: 'text',
                 color: 'transparent',
@@ -236,7 +250,7 @@ export function Hero({
               style={{
                 letterSpacing: '-0.02em',
                 lineHeight: 1,
-                color: '#D7EEDD',
+                color: 'var(--title)',
                 alignSelf: 'flex-end',
                 fontSize: mobile
                   ? 30
@@ -248,13 +262,15 @@ export function Hero({
               side of Łódź
             </span>
           </h1>
-          <img
+          <BlendImg
             className="wm-kb"
-            src="/assets/hero-crowns.webp"
+            daylight={data.daylight}
+            layer="crowns"
             alt=""
             aria-hidden="true"
             style={{
               position: 'absolute',
+              translate: '0 calc(var(--hp, 0) * 90px)',
               inset: 0,
               width: '100%',
               height: '100%',
@@ -268,167 +284,210 @@ export function Hero({
                 'radial-gradient(ellipse 30% 26% at 32% 42%, #000 55%, transparent 100%)',
             }}
           />
-
-          <Spotlight now={data.now} />
-
+          {/* Phones stack the visitor card and the summary in normal flow
+              under the title, so they can never overlap; wider screens
+              keep the absolute composition (display: contents). */}
           <div
-            style={{
-              position: 'absolute',
-              zIndex: 4,
-              left: mobile ? 22 : '7%',
-              right: mobile ? 22 : '7%',
-              bottom: mobile ? 22 : 34,
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: mobile ? 20 : '28px 56px',
-              paddingTop: 22,
-              borderTop: '1px solid rgba(231,240,234,0.4)',
-            }}
+            style={
+              mobile
+                ? {
+                    position: 'relative',
+                    zIndex: 4,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 28,
+                    padding: '380px 16px 22px',
+                  }
+                : { display: 'contents' }
+            }
           >
-            {!mobile && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10,
-                  fontFamily: 'var(--mono)',
-                  fontSize: 10,
-                  letterSpacing: '0.12em',
-                  color: 'var(--muted)',
-                  flex: 'none',
-                  width: 120,
-                }}
-              >
-                <span>{summary?.activeDeployments ?? '–'} CAMERA TRAPS</span>
-                <span>{summary?.parks ?? '–'} GREEN SPACES</span>
-                <span>AY 2026 / 27</span>
-              </div>
-            )}
-            <p
+            <Spotlight now={data.now} />
+
+            <div
               style={{
-                margin: 0,
-                flex: '1 1 360px',
-                fontWeight: 300,
-                lineHeight: 1.75,
-                color: 'var(--text)',
-                fontSize: mobile ? 15 : 17,
-                maxWidth: 620,
-              }}
-            >
-              In the last{' '}
-              <button
-                type="button"
-                onClick={onCycleRange}
-                aria-label={`Period: ${RANGE_WORDS[range]}. Change period`}
-                className="wm-stat"
-                style={statPill}
-              >
-                {RANGE_WORDS[range]} ▾
-              </button>{' '}
-              our cameras met{' '}
-              <button
-                type="button"
-                className="wm-stat"
-                style={statPill}
-                {...animalsB}
-              >
-                {summary?.sightings ?? '…'} animals
-              </button>{' '}
-              of{' '}
-              <button
-                type="button"
-                className="wm-stat"
-                style={statPill}
-                {...speciesB}
-              >
-                {spTop.length} species
-              </button>{' '}
-              across{' '}
-              <button
-                type="button"
-                className="wm-stat"
-                style={statPill}
-                {...parksB}
-              >
-                {parksActive.length} parks
-              </button>
-              , most of them{' '}
-              <button
-                type="button"
-                className="wm-stat"
-                style={statPill}
-                {...peakB}
-              >
-                {TOD_WORDS[peakTod]}
-              </button>
-              .
-            </p>
-            <a
-              href="#wm-guide"
-              style={{
+                position: mobile ? 'relative' : 'absolute',
+                zIndex: 4,
+                ...(mobile
+                  ? { margin: '0 6px' }
+                  : { left: '7%', right: '7%', bottom: 34 }),
                 display: 'flex',
+                flexWrap: 'wrap',
                 alignItems: 'center',
-                gap: 14,
-                color: 'var(--text)',
-                textDecoration: 'none',
-                flex: 'none',
-                padding: '6px 22px 6px 6px',
-                borderRadius: 999,
-                background: 'rgba(8,18,12,0.66)',
-                border: '1px solid rgba(190,227,201,0.2)',
-                backdropFilter: 'blur(12px)',
-                WebkitBackdropFilter: 'blur(12px)',
+                gap: mobile ? 20 : '28px 56px',
+                paddingTop: 22,
+                borderTop:
+                  '1px solid color-mix(in srgb, var(--text) 40%, transparent)',
               }}
             >
-              <svg
-                width="62"
-                height="62"
-                viewBox="0 0 64 64"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="30"
-                  fill="none"
-                  stroke="#E7F0EA"
-                  strokeWidth="1.2"
-                />
-                <path
-                  d="M14 42l10-14 6 8 5-6 9 12z"
-                  fill="none"
-                  stroke="#E7F0EA"
-                  strokeWidth="1.4"
-                  strokeLinejoin="round"
-                />
-                <circle cx="42" cy="22" r="3" fill="#E7F0EA" />
-              </svg>
-              <span
+              {!mobile && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    fontFamily: 'var(--mono)',
+                    fontSize: 10,
+                    letterSpacing: '0.12em',
+                    color: 'var(--muted)',
+                    flex: 'none',
+                    width: 120,
+                  }}
+                >
+                  <span>{summary?.activeDeployments ?? '–'} CAMERA TRAPS</span>
+                  <span>{summary?.parks ?? '–'} GREEN SPACES</span>
+                  <span>AY 2026 / 27</span>
+                </div>
+              )}
+              {data.offline ? (
+                <p
+                  role="alert"
+                  style={{
+                    margin: 0,
+                    flex: '1 1 360px',
+                    fontWeight: 300,
+                    lineHeight: 1.75,
+                    color: 'var(--text)',
+                    fontSize: mobile ? 15 : 17,
+                    maxWidth: 620,
+                  }}
+                >
+                  Our cameras are out of reach right now, so there are no
+                  numbers to show.{' '}
+                  <button
+                    type="button"
+                    className="wm-stat"
+                    style={statPill}
+                    onClick={data.retry}
+                  >
+                    Try again
+                  </button>
+                </p>
+              ) : (
+                <p
+                  style={{
+                    margin: 0,
+                    flex: '1 1 360px',
+                    fontWeight: 300,
+                    lineHeight: 1.75,
+                    color: 'var(--text)',
+                    fontSize: mobile ? 15 : 17,
+                    maxWidth: 620,
+                  }}
+                >
+                  In the last{' '}
+                  <PeriodPill
+                    range={range}
+                    onRange={onRange}
+                    style={statPill}
+                  />{' '}
+                  our cameras met{' '}
+                  <button
+                    type="button"
+                    className="wm-stat"
+                    style={statPill}
+                    {...animalsB}
+                  >
+                    {summary?.sightings ?? '…'} animals
+                  </button>{' '}
+                  of{' '}
+                  <button
+                    type="button"
+                    className="wm-stat"
+                    style={statPill}
+                    {...speciesB}
+                  >
+                    {spTop.length} species
+                  </button>{' '}
+                  across{' '}
+                  <button
+                    type="button"
+                    className="wm-stat"
+                    style={statPill}
+                    {...parksB}
+                  >
+                    {parksActive.length} parks
+                  </button>
+                  , most of them{' '}
+                  <button
+                    type="button"
+                    className="wm-stat"
+                    style={statPill}
+                    {...peakB}
+                  >
+                    {TOD_WORDS[peakTod]}
+                  </button>
+                  .
+                </p>
+              )}
+              <a
+                href="#wm-guide"
                 style={{
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: 2,
-                  fontSize: 14,
+                  alignItems: 'center',
+                  gap: 14,
+                  color: 'var(--text)',
+                  textDecoration: 'none',
+                  flex: 'none',
+                  padding: '6px 22px 6px 6px',
+                  borderRadius: 999,
+                  background:
+                    'color-mix(in srgb, var(--shade) 66%, transparent)',
+                  border:
+                    '1px solid color-mix(in srgb, var(--mint) 20%, transparent)',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
                 }}
               >
-                <span style={{ fontWeight: 500, color: 'var(--cream)' }}>
-                  Meet the residents
+                <svg
+                  width="62"
+                  height="62"
+                  viewBox="0 0 64 64"
+                  aria-hidden="true"
+                >
+                  <circle
+                    cx="32"
+                    cy="32"
+                    r="30"
+                    fill="none"
+                    stroke="var(--text)"
+                    strokeWidth="1.2"
+                  />
+                  <path
+                    d="M14 42l10-14 6 8 5-6 9 12z"
+                    fill="none"
+                    stroke="var(--text)"
+                    strokeWidth="1.4"
+                    strokeLinejoin="round"
+                  />
+                  <circle cx="42" cy="22" r="3" fill="var(--text)" />
+                </svg>
+                <span
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 2,
+                    fontSize: 14,
+                  }}
+                >
+                  <span style={{ fontWeight: 500, color: 'var(--cream)' }}>
+                    Meet the residents
+                  </span>
+                  <span style={{ color: 'var(--mint)' }}>scroll ↓</span>
                 </span>
-                <span style={{ color: 'var(--mint)' }}>scroll ↓</span>
-              </span>
-            </a>
+              </a>
+            </div>
           </div>
           <span
             style={{
               position: 'absolute',
               right: 18,
-              top: '50%',
+              // Phones: keep the credit beside the title, clear of the card.
+              top: mobile ? 150 : '50%',
               transform: 'rotate(90deg) translateX(50%)',
               transformOrigin: '100% 50%',
               zIndex: 4,
               fontSize: 10,
-              color: 'rgba(231,240,234,0.6)',
+              color: 'color-mix(in srgb, var(--text) 60%, transparent)',
               whiteSpace: 'nowrap',
             }}
           >
@@ -442,7 +501,7 @@ export function Hero({
                 position: 'absolute',
                 inset: 0,
                 zIndex: 5,
-                background: '#0E1F16',
+                background: 'var(--bg)',
                 pointerEvents: 'none',
                 animationDuration: `${INTRO_MS * 0.8}ms`,
               }}
@@ -521,7 +580,7 @@ function Pager() {
             ...(i
               ? {
                   background:
-                    'linear-gradient(rgba(231,240,234,0.5),rgba(231,240,234,0.5)) 50% 0 / 1px 38px no-repeat',
+                    'linear-gradient(color-mix(in srgb, var(--text) 50%, transparent),color-mix(in srgb, var(--text) 50%, transparent)) 50% 0 / 1px 38px no-repeat',
                 }
               : {}),
           }}
@@ -532,12 +591,12 @@ function Pager() {
               height: 12,
               borderRadius: '50%',
               boxSizing: 'border-box',
-              border: '2px solid #E7F0EA',
+              border: '2px solid var(--text)',
               marginBottom: 8,
               transition:
                 'background .4s, transform .5s cubic-bezier(.34,1.32,.5,1)',
               ...(i === section
-                ? { background: '#E7F0EA', transform: 'scale(1.3)' }
+                ? { background: 'var(--text)', transform: 'scale(1.3)' }
                 : { background: 'transparent' }),
             }}
           />
@@ -552,28 +611,52 @@ function Spotlight({ now }: { now: number }) {
   const tablet = useIsTablet();
   const navigate = useNavigate();
   const { data: me } = useMe();
-  const { data } = useDetections(
+  const { data, isError } = useDetections(
     { pageSize: 8, sort: 'newest', classificationStatus: ['IDENTIFIED'] },
     me?.id ?? null,
   );
   const recent = (data?.items ?? []) as AnyDetection[];
+  // Loaded (or failed) with nothing to show: say so instead of a skeleton
+  // that never resolves.
+  const empty = isError || (!!data && recent.length === 0);
   const [idx, setIdx] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setIdx((i) => i + 1), 9000);
-    return () => clearInterval(t);
-  }, []);
   const n = recent.length;
+  // Auto-advance, but never while the person is reading or using the card
+  // (hover or keyboard focus inside it), after they press pause, when the tab
+  // is hidden, or when they asked for reduced motion (WCAG 2.2.2).
+  const reduced = useReducedMotion();
+  const [paused, setPaused] = useState(false);
+  const [holding, setHolding] = useState(false);
+  // Only announce changes the person made; an auto-rotating live region
+  // would make screen readers read a new animal every 9 seconds.
+  const [announce, setAnnounce] = useState(false);
+  const rotating = !paused && !holding && !reduced && n > 1;
+  useEffect(() => {
+    if (!rotating) return;
+    const t = setInterval(() => {
+      if (!document.hidden) setIdx((i) => i + 1);
+    }, 9000);
+    return () => clearInterval(t);
+  }, [rotating]);
+  const step = (d: number) => {
+    setAnnounce(true);
+    setIdx((v) => v + d);
+  };
   const i = n ? ((idx % n) + n) % n : 0;
   const rec = recent[i];
   const sp = speciesFor(rec?.speciesLabel);
   const bubble = useBubbleProps(
     rec && !mobile ? () => detectionBubble(rec) : null,
   );
+  const btn = tablet ? 28 : 30;
+  // Thumbnail size: compact on the hero, a little larger on phones.
+  const ph = mobile ? 72 : 60;
   const arrow: CSSProperties = {
-    width: 40,
-    height: 40,
+    width: btn,
+    height: btn,
+    flex: 'none',
     borderRadius: '50%',
-    border: '1.5px solid rgba(231,240,234,0.7)',
+    border: '1.5px solid color-mix(in srgb, var(--text) 70%, transparent)',
     background: 'transparent',
     color: 'var(--text)',
     cursor: 'pointer',
@@ -588,20 +671,29 @@ function Spotlight({ now }: { now: number }) {
         zIndex: 4,
         display: 'flex',
         flexDirection: 'column',
-        gap: 16,
-        padding: 16,
+        gap: 12,
+        padding: 14,
         boxSizing: 'border-box',
         borderRadius: '28px 28px 28px 8px',
-        background: 'rgba(8,18,12,0.66)',
-        border: '1px solid rgba(190,227,201,0.2)',
+        background: 'color-mix(in srgb, var(--shade) 66%, transparent)',
+        border: '1px solid color-mix(in srgb, var(--mint) 20%, transparent)',
         boxShadow: '0 20px 50px rgba(0,0,0,0.35)',
         backdropFilter: 'blur(14px)',
         WebkitBackdropFilter: 'blur(14px)',
         ...(mobile
-          ? { left: 16, right: 16, top: 420 }
+          ? { position: 'relative' }
           : tablet
-            ? { right: '4%', top: '30%', width: 270 }
-            : { right: '6%', top: '28%', width: 330 }),
+            ? { right: '4%', top: '50%', translate: '0 -50%', width: 262 }
+            : // Vertically centred on the section pager at the left edge,
+              // which sits at the middle of the hero.
+              { right: '6%', top: '50%', translate: '0 -50%', width: 272 }),
+      }}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHolding(true)}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setHolding(false)}
+      onFocus={() => setHolding(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+          setHolding(false);
       }}
     >
       <div
@@ -614,34 +706,61 @@ function Spotlight({ now }: { now: number }) {
       >
         <span
           style={{
+            minWidth: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
             fontFamily: 'var(--mono)',
             fontSize: 10,
             letterSpacing: '0.16em',
             color: 'var(--mint)',
           }}
         >
-          LATEST VISITORS · {String(n ? i + 1 : 0).padStart(2, '0')} /{' '}
-          {String(n).padStart(2, '0')}
+          {/* Two deliberate lines: the pause button leaves no room for one. */}
+          <span>LATEST VISITORS</span>
+          {n > 0 && (
+            <span style={{ color: 'var(--muted)' }}>
+              {String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
+            </span>
+          )}
         </span>
-        <span style={{ display: 'flex', gap: 8 }}>
-          <button
-            type="button"
-            className="wm-arrowbtn"
-            aria-label="Previous visitor"
-            onClick={() => setIdx((v) => v - 1)}
-            style={arrow}
-          >
-            <IconChevron dir="left" />
-          </button>
-          <button
-            type="button"
-            className="wm-arrowbtn"
-            aria-label="Next visitor"
-            onClick={() => setIdx((v) => v + 1)}
-            style={arrow}
-          >
-            <IconChevron />
-          </button>
+        <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
+          {!reduced && n > 1 && (
+            <button
+              type="button"
+              className="wm-arrowbtn"
+              aria-label={
+                paused ? 'Resume rotating visitors' : 'Pause rotating visitors'
+              }
+              aria-pressed={paused}
+              onClick={() => setPaused((v) => !v)}
+              style={arrow}
+            >
+              {paused ? <IconPlay /> : <IconPause />}
+            </button>
+          )}
+          {n > 1 && (
+            <button
+              type="button"
+              className="wm-arrowbtn"
+              aria-label="Previous visitor"
+              onClick={() => step(-1)}
+              style={arrow}
+            >
+              <IconChevron dir="left" />
+            </button>
+          )}
+          {n > 1 && (
+            <button
+              type="button"
+              className="wm-arrowbtn"
+              aria-label="Next visitor"
+              onClick={() => step(1)}
+              style={arrow}
+            >
+              <IconChevron />
+            </button>
+          )}
         </span>
       </div>
       <button
@@ -650,9 +769,17 @@ function Spotlight({ now }: { now: number }) {
         aria-label={
           rec
             ? `${rec.speciesLabel} near ${rec.parkName}, ${ago(now, rec.capturedAt)}. Open in the journal`
-            : 'Loading the latest visitor'
+            : empty
+              ? 'No recent visitors to show'
+              : 'Loading the latest visitor'
         }
-        onClick={() => rec && navigate(`/journal?id=${rec.id}`)}
+        onClick={(e) => {
+          if (!rec) return;
+          // Let this thumbnail fly into the Journal drawer's header.
+          const img = e.currentTarget.querySelector('img');
+          if (img) img.style.viewTransitionName = FOCUS_NAME;
+          void navigate(`/journal?id=${rec.id}`);
+        }}
         {...bubble}
         style={{
           display: 'flex',
@@ -664,7 +791,7 @@ function Spotlight({ now }: { now: number }) {
           cursor: 'pointer',
           textAlign: 'left',
           color: 'var(--text)',
-          minHeight: 86,
+          minHeight: ph,
         }}
       >
         {sp ? (
@@ -672,28 +799,40 @@ function Spotlight({ now }: { now: number }) {
             src={sp.photo}
             alt={sp.alt}
             style={{
-              width: 86,
-              height: 86,
-              borderRadius: '22px 22px 22px 4px',
+              width: ph,
+              height: ph,
+              borderRadius: '18px 18px 18px 4px',
               objectFit: 'cover',
               flex: 'none',
               boxShadow: '0 12px 30px rgba(0,0,0,0.45)',
             }}
           />
+        ) : empty ? (
+          <span
+            style={{
+              fontSize: 14,
+              lineHeight: 1.5,
+              color: 'var(--label)',
+            }}
+          >
+            {isError
+              ? 'Can’t reach the cameras right now.'
+              : 'No visitors in this period yet.'}
+          </span>
         ) : (
           <span
             className="wm-skeleton"
             style={{
-              width: 86,
-              height: 86,
-              borderRadius: '22px 22px 22px 4px',
+              width: ph,
+              height: ph,
+              borderRadius: '18px 18px 18px 4px',
               flex: 'none',
             }}
           />
         )}
         {rec && (
           <span
-            aria-live="polite"
+            aria-live={announce ? 'polite' : 'off'}
             style={{
               display: 'flex',
               flexDirection: 'column',
@@ -701,7 +840,7 @@ function Spotlight({ now }: { now: number }) {
               minWidth: 0,
             }}
           >
-            <span style={{ fontSize: 22, fontWeight: 500, lineHeight: 1.1 }}>
+            <span style={{ fontSize: 18, fontWeight: 500, lineHeight: 1.15 }}>
               {rec.speciesLabel}
             </span>
             <span style={{ fontSize: 13, color: 'var(--label)' }}>
@@ -720,5 +859,198 @@ function Spotlight({ now }: { now: number }) {
         )}
       </button>
     </div>
+  );
+}
+
+const PERIODS: Range[] = ['24h', '7d', '30d'];
+
+/** The inline "7 days" pill: a small menu of periods instead of a blind cycle. */
+function PeriodPill({
+  range,
+  onRange,
+  style,
+}: {
+  range: Range;
+  onRange: (r: Range) => void;
+  style: CSSProperties;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    root.current
+      ?.querySelector<HTMLButtonElement>('[aria-checked="true"]')
+      ?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+
+  return (
+    <span ref={root} style={{ position: 'relative', display: 'inline-block' }}>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Period: ${RANGE_WORDS[range]}. Change period`}
+        className="wm-stat"
+        onClick={() => setOpen((v) => !v)}
+        style={style}
+      >
+        {RANGE_WORDS[range]}
+        <span
+          aria-hidden="true"
+          style={{
+            display: 'inline-flex',
+            transition: 'transform .35s var(--ios)',
+            transform: open ? 'rotate(180deg)' : 'none',
+          }}
+        >
+          <IconChevron dir="down" size={13} />
+        </span>
+      </button>
+      {open && (
+        <span
+          role="menu"
+          aria-label="Period"
+          tabIndex={-1}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              close();
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              const items = Array.from(
+                root.current?.querySelectorAll<HTMLButtonElement>(
+                  '[role="menuitemradio"]',
+                ) ?? [],
+              );
+              const at = items.indexOf(
+                document.activeElement as HTMLButtonElement,
+              );
+              const next =
+                (at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) %
+                items.length;
+              items[next]?.focus();
+            }
+          }}
+          className="wm-ddin"
+          style={{
+            position: 'absolute',
+            left: 0,
+            bottom: 'calc(100% + 8px)',
+            zIndex: 10,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+            minWidth: 150,
+            padding: 6,
+            borderRadius: 16,
+            background: 'color-mix(in srgb, var(--shade) 92%, transparent)',
+            border: '1px solid var(--hairline)',
+            boxShadow: '0 18px 40px -12px rgba(0,0,0,0.7)',
+            backdropFilter: 'blur(14px)',
+            WebkitBackdropFilter: 'blur(14px)',
+            transformOrigin: 'bottom left',
+          }}
+        >
+          {PERIODS.map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="menuitemradio"
+              aria-checked={r === range}
+              className="wm-opt"
+              onClick={() => {
+                onRange(r);
+                close();
+              }}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 12,
+                height: 38,
+                padding: '0 12px',
+                border: 0,
+                borderRadius: 11,
+                cursor: 'pointer',
+                fontSize: 14,
+                textAlign: 'left',
+                background: r === range ? 'var(--mint)' : 'transparent',
+                color: r === range ? 'var(--bg)' : 'var(--text)',
+                fontWeight: r === range ? 500 : 400,
+              }}
+            >
+              Last {RANGE_WORDS[r]}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The hero photo at this point of the daylight cycle: the `from` look at full
+ * strength with the `to` look laid over it at opacity `t` (both relit
+ * versions of the same aerial, see lib/timeTheme.ts). Layers are keyed by
+ * file, so as the day moves on a photo keeps its element and only its
+ * opacity changes; the fade between minute steps is a CSS transition.
+ * A layer that joins mid-way picks up the slow Ken Burns zoom from one
+ * already on screen, so every layer stays registered.
+ */
+function BlendImg({
+  daylight: { from, to, t },
+  layer,
+  alt,
+  style,
+  ...rest
+}: ImgHTMLAttributes<HTMLImageElement> & {
+  daylight: Daylight;
+  layer: 'forest' | 'crowns';
+}) {
+  const layers = [{ src: HERO_ART[from][layer], opacity: 1 }];
+  if (to !== from && t > 0)
+    layers.push({ src: HERO_ART[to][layer], opacity: t });
+  const kb = (el: Element | null | undefined) =>
+    el
+      ?.getAnimations()
+      .find((a) => (a as CSSAnimation).animationName === 'wm-kb');
+  return (
+    <>
+      {layers.map(({ src, opacity }, i) => (
+        <img
+          key={src}
+          ref={(el) => {
+            if (!el) return;
+            const other = [
+              ...(el.parentElement?.querySelectorAll('img[data-kb]') ?? []),
+            ].find((x) => x !== el);
+            const from = kb(other);
+            const mine = kb(el);
+            if (from && mine && mine.currentTime !== from.currentTime)
+              mine.currentTime = from.currentTime;
+          }}
+          data-kb=""
+          {...rest}
+          alt={i === 0 ? alt : ''}
+          aria-hidden={i > 0 || rest['aria-hidden']}
+          src={src}
+          style={{ ...style, opacity, transition: 'opacity 2.4s ease' }}
+        />
+      ))}
+    </>
   );
 }

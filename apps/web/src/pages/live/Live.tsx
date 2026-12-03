@@ -34,8 +34,8 @@ const LIVE_WINDOW = 6 * HOUR;
 const REPLAY_WINDOW = HOUR;
 const SPEEDS = [300, 900, 2700];
 const glass: CSSProperties = {
-  background: 'rgba(11,23,17,0.86)',
-  border: '1px solid rgba(190,227,201,0.14)',
+  background: 'color-mix(in srgb, var(--bg) 86%, transparent)',
+  border: '1px solid color-mix(in srgb, var(--mint) 14%, transparent)',
   backdropFilter: 'blur(14px)',
   WebkitBackdropFilter: 'blur(14px)',
 };
@@ -157,7 +157,7 @@ export default function Live({
         zIndex: 40,
         overflow: 'hidden',
         color: 'var(--text)',
-        background: `radial-gradient(120% 90% at 50% 30%, ${nf > 0.5 ? '#0C1B13' : '#13281D'} 0%, #060D09 72%)`,
+        background: `radial-gradient(120% 90% at 50% 30%, ${nf > 0.5 ? 'rgb(from var(--bg) calc(r + 1) calc(g + 4) calc(b + 2))' : 'rgb(from var(--panel) calc(r + 3) calc(g + 6) calc(b + 3))'} 0%, rgb(from var(--shade) r calc(g - 1) calc(b - 1)) 72%)`,
         clipPath: `circle(${shown ? '150%' : '0%'} at 50% ${mobile ? '100%' : '40px'})`,
         WebkitClipPath: `circle(${shown ? '150%' : '0%'} at 50% ${mobile ? '100%' : '40px'})`,
         transition:
@@ -179,7 +179,8 @@ export default function Live({
           position: 'absolute',
           inset: 0,
           pointerEvents: 'none',
-          background: '#030806',
+          background:
+            'rgb(from var(--shade) calc(r - 3) calc(g - 6) calc(b - 4))',
           transition: 'opacity .6s',
           opacity: replay ? nf * 0.42 : 0,
         }}
@@ -187,6 +188,7 @@ export default function Live({
 
       {mobile ? (
         <div
+          className="wm-noscrollbar"
           style={{
             position: 'absolute',
             top: 76,
@@ -212,8 +214,9 @@ export default function Live({
                 minHeight: 44,
                 padding: '4px 14px 4px 4px',
                 borderRadius: 999,
-                border: '1px solid rgba(190,227,201,0.16)',
-                background: 'rgba(11,23,17,0.9)',
+                border:
+                  '1px solid color-mix(in srgb, var(--mint) 16%, transparent)',
+                background: 'color-mix(in srgb, var(--bg) 90%, transparent)',
                 cursor: 'pointer',
                 textAlign: 'left',
                 color: 'var(--text)',
@@ -384,7 +387,8 @@ function Thumb({
         height: size,
         borderRadius: radius,
         flex: 'none',
-        background: '#1A3024',
+        background:
+          'rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))',
         display: 'grid',
         placeItems: 'center',
         color: 'var(--muted)',
@@ -531,7 +535,9 @@ function FeedRow({
         cursor: 'pointer',
         textAlign: 'left',
         color: 'var(--text)',
-        background: selected ? 'rgba(190,227,201,0.08)' : 'transparent',
+        background: selected
+          ? 'color-mix(in srgb, var(--mint) 8%, transparent)'
+          : 'transparent',
       }}
     >
       <Thumb d={d} size={36} />
@@ -716,6 +722,33 @@ function Scrubber(p: {
       counts[Math.min(nb - 1, Math.floor((t - p.start) / binMs))]++;
   }
   const maxB = Math.max(1, ...counts);
+  // Filmstrip preview: hovering (or dragging) along the track shows the
+  // sighting nearest that moment, like scrubbing a video timeline.
+  const [peekT, setPeekT] = useState<number | null>(null);
+  const timeAt = (e: { clientX: number; currentTarget: Element }) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    return p.start + f * total;
+  };
+  // Nearest capture to t, preferring identified animals over empty frames.
+  const near = (t: number): Detection | null => {
+    let best: Detection | null = null;
+    let gap = binMs * 1.5;
+    for (const pass of [true, false]) {
+      for (const x of p.items) {
+        if (pass && !speciesFor(x.speciesLabel)) continue;
+        const g = Math.abs(Date.parse(x.capturedAt) - t);
+        if (g < gap) {
+          gap = g;
+          best = x;
+        }
+      }
+      if (best) break;
+    }
+    return best;
+  };
+  const peekD = peekT === null ? null : near(peekT);
+  const peekSp = peekD ? speciesFor(peekD.speciesLabel) : null;
   const ticks: number[] = [];
   for (let t = p.start; t < p.now - 90 * 60_000; t += (p.mobile ? 4 : 3) * HOUR)
     ticks.push(t);
@@ -742,7 +775,7 @@ function Scrubber(p: {
         boxSizing: 'border-box',
         borderRadius: 24,
         ...glass,
-        background: 'rgba(11,23,17,0.9)',
+        background: 'color-mix(in srgb, var(--bg) 90%, transparent)',
         ...(p.mobile
           ? { left: 12, right: 12, bottom: 84 }
           : p.tablet
@@ -834,7 +867,8 @@ function Scrubber(p: {
                   fontSize: 11,
                   ...(p.speed === s
                     ? {
-                        background: 'rgba(231,240,234,0.14)',
+                        background:
+                          'color-mix(in srgb, var(--text) 14%, transparent)',
                         color: 'var(--text)',
                       }
                     : { background: 'transparent', color: 'var(--muted)' }),
@@ -898,7 +932,7 @@ function Scrubber(p: {
                 background:
                   p.start + (i + 1) * binMs <= p.viewT
                     ? 'var(--mint)'
-                    : 'rgba(231,240,234,0.2)',
+                    : 'color-mix(in srgb, var(--text) 20%, transparent)',
               }}
             />
           ))}
@@ -916,8 +950,84 @@ function Scrubber(p: {
           value={Math.floor((p.viewT - p.start) / 60_000)}
           aria-valuetext={fmtTime(p.viewT)}
           onChange={(e) => p.onScrub(p.start + Number(e.target.value) * 60_000)}
+          onPointerMove={(e) => setPeekT(timeAt(e))}
+          onPointerLeave={() => setPeekT(null)}
+          onPointerUp={(e) => e.pointerType !== 'mouse' && setPeekT(null)}
           style={{ position: 'absolute', inset: 0, width: '100%', height: 42 }}
         />
+        {peekT !== null && (
+          <div
+            aria-hidden="true"
+            className="wm-bubin"
+            style={{
+              position: 'absolute',
+              bottom: 'calc(100% + 14px)',
+              left: `clamp(56px, ${pct(peekT).toFixed(2)}%, calc(100% - 56px))`,
+              translate: '-50% 0',
+              width: 112,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              padding: 5,
+              borderRadius: 16,
+              background: 'color-mix(in srgb, var(--shade) 94%, transparent)',
+              border: '1px solid var(--hairline)',
+              boxShadow: '0 16px 36px -10px rgba(0,0,0,0.8)',
+              pointerEvents: 'none',
+            }}
+          >
+            <div
+              style={{
+                height: 70,
+                borderRadius: 12,
+                overflow: 'hidden',
+                background: 'var(--panel)',
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              {peekSp ? (
+                <img
+                  src={peekSp.photo}
+                  alt=""
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: peekSp.pos,
+                  }}
+                />
+              ) : (
+                <span style={{ fontSize: 11, color: 'var(--muted)' }}>
+                  {peekD ? '?' : 'quiet'}
+                </span>
+              )}
+            </div>
+            <span
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 6,
+                padding: '0 4px 2px',
+                fontSize: 11,
+              }}
+            >
+              <span
+                style={{
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  color: 'var(--text)',
+                }}
+              >
+                {peekD ? labelOf(peekD) : 'No sighting'}
+              </span>
+              <span style={{ fontFamily: 'var(--mono)', color: 'var(--mint)' }}>
+                {fmtTime(peekT)}
+              </span>
+            </span>
+          </div>
+        )}
       </div>
       <div
         style={{
@@ -1069,7 +1179,7 @@ function DetailCard({
                 width: 40,
                 height: 4,
                 borderRadius: 99,
-                background: 'rgba(231,240,234,0.25)',
+                background: 'color-mix(in srgb, var(--text) 25%, transparent)',
               }}
             />
           )}
@@ -1079,7 +1189,8 @@ function DetailCard({
               height: mobile ? 150 : 200,
               borderRadius: '20px 20px 20px 4px',
               overflow: 'hidden',
-              background: '#1A3024',
+              background:
+                'rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))',
               boxShadow: '0 18px 36px rgba(0,0,0,0.45)',
               ...z(32),
             }}
@@ -1111,7 +1222,7 @@ function DetailCard({
                 left: 0,
                 right: 0,
                 height: 1,
-                background: 'rgba(190,227,201,0.6)',
+                background: 'color-mix(in srgb, var(--mint) 60%, transparent)',
               }}
             />
             <div
@@ -1222,7 +1333,7 @@ function DetailCard({
                     cy="36"
                     r="28"
                     fill="none"
-                    stroke="rgba(231,240,234,0.10)"
+                    stroke="color-mix(in srgb, var(--text) 10%, transparent)"
                     strokeWidth="5"
                   />
                   <circle
@@ -1230,7 +1341,7 @@ function DetailCard({
                     cy="36"
                     r="28"
                     fill="none"
-                    stroke="#BEE3C9"
+                    stroke="var(--mint)"
                     strokeWidth="5"
                     strokeLinecap="round"
                     strokeDasharray={`${(conf * 175.9).toFixed(1)} 175.9`}
@@ -1279,7 +1390,8 @@ function DetailCard({
                 width: 46,
                 height: 46,
                 borderRadius: '50%',
-                border: '1px solid rgba(231,240,234,0.2)',
+                border:
+                  '1px solid color-mix(in srgb, var(--text) 20%, transparent)',
                 background: 'transparent',
                 cursor: 'pointer',
                 color: 'var(--text)',
@@ -1294,7 +1406,8 @@ function DetailCard({
                 flex: 1,
                 height: 46,
                 borderRadius: 999,
-                border: '1px solid rgba(231,240,234,0.2)',
+                border:
+                  '1px solid color-mix(in srgb, var(--text) 20%, transparent)',
                 background: 'transparent',
                 cursor: 'pointer',
                 color: 'var(--text)',

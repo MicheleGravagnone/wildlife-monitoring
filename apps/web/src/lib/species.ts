@@ -118,4 +118,5 @@ export function speciesByKey(key: string): Species | undefined {
   return byKey.get(key);
 }
 
-export const NEUTRAL_COLOR = '#8DA597';
+export const NEUTRAL_COLOR =
+  'rgb(from var(--muted) calc(r - 18) calc(g - 16) calc(b - 17))';
