@@ -3,6 +3,7 @@ import {
   Marker,
   NavigationControl,
   setWorkerUrl,
+  type HeatmapLayerSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -12,11 +13,49 @@ import type { ParkStats } from '../../api/types';
 import { useBubbleProps, type BubbleContent } from '../../components/Bubble';
 import { Loader } from '../../components/Loader';
 import { PARKS } from '../../lib/parks';
-import { mapStyle } from '../live/mapStyle';
+import { mapStyle, useMapDaylight } from '../live/mapStyle';
 
 setWorkerUrl(workerUrl);
 
 const SOURCE = 'park-heat';
+
+/** The density layer, in its day colours (retoned by useMapDaylight). */
+const HEAT_LAYER: HeatmapLayerSpecification = {
+  id: SOURCE,
+  type: 'heatmap',
+  source: SOURCE,
+  paint: {
+    'heatmap-weight': ['get', 'w'],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 14, 3],
+    'heatmap-radius': [
+      'interpolate',
+      ['exponential', 2],
+      ['zoom'],
+      9,
+      40,
+      11,
+      105,
+      14,
+      600,
+    ],
+    'heatmap-color': [
+      'interpolate',
+      ['linear'],
+      ['heatmap-density'],
+      0,
+      'rgba(120,190,150,0)',
+      0.15,
+      'rgba(120,190,150,0.25)',
+      0.4,
+      'rgba(190,227,201,0.55)',
+      0.7,
+      'rgba(226,244,231,0.8)',
+      1,
+      'rgba(242,241,236,0.95)',
+    ],
+    'heatmap-opacity': 0.9,
+  },
+};
 
 function heatData(parks: ParkStats[] | undefined) {
   const max = Math.max(1, ...(parks ?? []).map((p) => p.sightings));
@@ -50,6 +89,8 @@ export default function HeatMap({
   );
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [styled, setStyled] = useState(false);
+  useMapDaylight(map, styled, [HEAT_LAYER]);
   const latest = useRef(parks);
   latest.current = parks;
 
@@ -82,53 +123,8 @@ export default function HeatMap({
     const giveUp = setTimeout(() => setLoaded(true), 10_000);
     m.once('style.load', () => {
       m.addSource(SOURCE, { type: 'geojson', data: heatData(latest.current) });
-      m.addLayer(
-        {
-          id: SOURCE,
-          type: 'heatmap',
-          source: SOURCE,
-          paint: {
-            'heatmap-weight': ['get', 'w'],
-            'heatmap-intensity': [
-              'interpolate',
-              ['linear'],
-              ['zoom'],
-              9,
-              1.6,
-              14,
-              3,
-            ],
-            'heatmap-radius': [
-              'interpolate',
-              ['exponential', 2],
-              ['zoom'],
-              9,
-              40,
-              11,
-              105,
-              14,
-              600,
-            ],
-            'heatmap-color': [
-              'interpolate',
-              ['linear'],
-              ['heatmap-density'],
-              0,
-              'rgba(120,190,150,0)',
-              0.15,
-              'rgba(120,190,150,0.25)',
-              0.4,
-              'rgba(190,227,201,0.55)',
-              0.7,
-              'rgba(226,244,231,0.8)',
-              1,
-              'rgba(242,241,236,0.95)',
-            ],
-            'heatmap-opacity': 0.9,
-          },
-        },
-        'wood-outline',
-      );
+      m.addLayer(HEAT_LAYER, 'wood-outline');
+      setStyled(true);
       const els = PARKS.map((p) => {
         const el = document.createElement('div');
         created.push(
@@ -208,7 +204,7 @@ function ParkHotspot(p: {
         cursor: 'pointer',
         transition: 'width .6s var(--ios), height .6s var(--ios)',
         background:
-          'radial-gradient(circle, #F2F1EC 0 24%, rgba(190,227,201,0.6) 36%, rgba(190,227,201,0) 70%)',
+          'radial-gradient(circle, #F2F1EC 0 24%, color-mix(in srgb, var(--mint) 60%, transparent) 36%, color-mix(in srgb, var(--mint) 0%, transparent) 70%)',
       }}
     />
   );

@@ -9,7 +9,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useBubbleProps } from '../../components/Bubble';
 import { Loader } from '../../components/Loader';
-import { eyebrow } from '../../components/ui';
+import { eyebrow, LoadError } from '../../components/ui';
 import { useIsMobile } from '../../lib/hooks';
 import {
   buildings,
@@ -63,7 +63,8 @@ export function MapSection({ data }: { data: OverviewData }) {
             maxHeight: 760,
             borderRadius: 24,
             overflow: 'hidden',
-            background: '#0E1F16',
+            background:
+              'rgb(from var(--panel) calc(r - 2) calc(g - 3) calc(b - 4))',
           }}
         >
           <NearViewport>
@@ -95,12 +96,20 @@ export function MapSection({ data }: { data: OverviewData }) {
           <span
             style={{
               position: 'absolute',
-              left: 16,
-              bottom: 14,
+              // Top-left: the map's attribution expands along the bottom
+              // edge on phones and used to run over this tag.
+              left: 14,
+              top: 14,
+              zIndex: 2,
+              padding: '5px 9px',
+              borderRadius: 999,
+              background: 'color-mix(in srgb, var(--bg) 60%, transparent)',
+              backdropFilter: 'blur(6px)',
+              WebkitBackdropFilter: 'blur(6px)',
               fontFamily: 'var(--mono)',
               fontSize: 10,
               letterSpacing: '0.1em',
-              color: 'var(--muted)',
+              color: 'var(--label)',
               pointerEvents: 'none',
             }}
           >
@@ -164,6 +173,11 @@ export function MapSection({ data }: { data: OverviewData }) {
               onPick={() => toJournal(p.parkName)}
             />
           ))}
+          {data.offline && (
+            <div style={{ paddingTop: 16 }}>
+              <LoadError what="park activity" onRetry={data.retry} />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -199,7 +213,7 @@ function Hotspot(p: {
         padding: 0,
         cursor: 'pointer',
         background:
-          'radial-gradient(circle, #F2F1EC 0 24%, rgba(190,227,201,0.6) 36%, rgba(190,227,201,0) 70%)',
+          'radial-gradient(circle, #F2F1EC 0 24%, color-mix(in srgb, var(--mint) 60%, transparent) 36%, color-mix(in srgb, var(--mint) 0%, transparent) 70%)',
       }}
     />
   );
@@ -225,7 +239,8 @@ function ParkRow(p: {
         gap: 12,
         padding: '14px 0',
         border: 0,
-        borderBottom: '1px solid rgba(190,227,201,0.12)',
+        borderBottom:
+          '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
         background: 'transparent',
         color: 'var(--text)',
         cursor: 'pointer',
@@ -295,8 +310,8 @@ function SchematicMap({
       >
         <path
           d={outline}
-          fill="#13281D"
-          stroke="rgba(190,227,201,0.3)"
+          fill="rgb(from var(--panel) calc(r + 3) calc(g + 6) calc(b + 3))"
+          stroke="color-mix(in srgb, var(--mint) 30%, transparent)"
           strokeWidth="1.6"
           strokeDasharray="6 7"
         />
@@ -307,8 +322,8 @@ function SchematicMap({
             cy={p.y}
             rx={p.rx}
             ry={p.ry}
-            fill="#1E4030"
-            stroke="#2F5A44"
+            fill="rgb(from var(--panel) calc(r + 14) calc(g + 30) calc(b + 22))"
+            stroke="rgb(from var(--panel) calc(r + 31) calc(g + 56) calc(b + 42))"
             strokeWidth="1.2"
           />
         ))}
@@ -318,7 +333,7 @@ function SchematicMap({
             cx={t.x.toFixed(1)}
             cy={t.y.toFixed(1)}
             r={t.r.toFixed(1)}
-            fill="#2E5C44"
+            fill="rgb(from var(--panel) calc(r + 30) calc(g + 58) calc(b + 42))"
           />
         ))}
         <path
@@ -329,7 +344,13 @@ function SchematicMap({
           strokeLinecap="round"
         />
         {streets.map((d, i) => (
-          <path key={i} d={d} fill="none" stroke="#1C3226" strokeWidth="1.3" />
+          <path
+            key={i}
+            d={d}
+            fill="none"
+            stroke="rgb(from var(--panel) calc(r + 12) calc(g + 16) calc(b + 12))"
+            strokeWidth="1.3"
+          />
         ))}
         {roads.map((r, i) => (
           <path
@@ -348,7 +369,7 @@ function SchematicMap({
             y={b.y.toFixed(1)}
             width={b.w.toFixed(1)}
             height={b.d.toFixed(1)}
-            fill="#1A3024"
+            fill="rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))"
           />
         ))}
         {labels.map((l) => (
@@ -356,7 +377,7 @@ function SchematicMap({
             key={l.t}
             x={l.x.toFixed(0)}
             y={l.y.toFixed(0)}
-            fill="rgba(231,240,234,0.3)"
+            fill="color-mix(in srgb, var(--text) 30%, transparent)"
             fontFamily="JetBrains Mono, monospace"
             fontSize="14"
             letterSpacing="4"
@@ -386,7 +407,7 @@ function SchematicMap({
                 transform: 'translate(-50%,-50%)',
                 borderRadius: '50%',
                 transition: 'width .8s var(--ios), height .8s var(--ios)',
-                background: `radial-gradient(circle, rgba(226,244,231,${(a * 0.9).toFixed(2)}) 0%, rgba(190,227,201,${(a * 0.6).toFixed(2)}) 22%, rgba(120,190,150,${(a * 0.3).toFixed(2)}) 45%, rgba(120,190,150,0) 70%)`,
+                background: `radial-gradient(circle, color-mix(in srgb, var(--title-hi) ${(a * 90).toFixed(0)}%, transparent) 0%, color-mix(in srgb, var(--mint) ${(a * 60).toFixed(0)}%, transparent) 22%, rgb(from var(--muted) calc(r - 39) calc(g + 9) calc(b - 18) / ${(a * 0.3).toFixed(2)}) 45%, transparent 70%)`,
               }}
             />
           );

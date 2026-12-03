@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   useHourly,
   useParkStats,
@@ -11,9 +11,10 @@ import type {
   SpeciesStats,
   StatsSummary,
 } from '../../api/types';
-import { useIsMobile, useNow } from '../../lib/hooks';
+import { useIsMobile, useNow, useReducedMotion } from '../../lib/hooks';
 import { useSectionPeek, type PageSection } from '../../lib/sections';
 import { landing } from '../../lib/store';
+import { siteDaylight, type Daylight } from '../../lib/timeTheme';
 import { rangeFrom, RANGE_WORDS, type Range } from '../../lib/time';
 import { Footer } from '../../shell/Chrome';
 import { Guide } from './Guide';
@@ -27,21 +28,27 @@ const SECTIONS: PageSection[] = [
   { id: 'wm-map', title: 'Where they move', photo: '/assets/sp-badger.jpg' },
   { id: 'wm-rhythm', title: 'The daily rhythm', photo: '/assets/sp-hare.jpg' },
 ];
-const RANGES: Range[] = ['24h', '7d', '30d'];
 
 export interface OverviewData {
   range: Range;
   rangeLower: string;
   now: number;
+  /** Where the daylight cycle is: which two looks to blend, and how far. */
+  daylight: Daylight;
   summary: StatsSummary | undefined;
   species: SpeciesStats[] | undefined;
   parks: ParkStats[] | undefined;
   hourly: HourlyActivity | undefined;
+  /** True when the stats could not be loaded: show no numbers rather than
+   * zeros that read as "no animals". */
+  offline: boolean;
+  retry: () => void;
 }
 
 export function Overview() {
   const mobile = useIsMobile();
   const now = useNow(60_000);
+  const daylight = siteDaylight(now);
   const [range, setRange] = useState<Range>('7d');
   const from = rangeFrom(range, now);
   const summary = useSummary({ from });
@@ -49,8 +56,11 @@ export function Overview() {
   const parks = useParkStats({ from });
   const hourly = useHourly({ from });
 
-  const [heroP, setHeroP] = useState(0);
-  const [gp, setGp] = useState(0);
+  // Scroll progress is written straight to CSS variables (--hp on the hero,
+  // --gp on the field guide) instead of React state, so scrolling never
+  // re-renders the page. Reduced motion pins both to 0.
+  const reduced = useReducedMotion();
+  const reducedRef = useRef(reduced);
   const [seen, setSeen] = useState<Record<number, boolean>>({ 0: true });
 
   useSectionPeek(SECTIONS);
@@ -74,6 +84,13 @@ export function Overview() {
     return () => io.disconnect();
   }, []);
 
+  // Keep the scroll handler's copy current, and re-measure when the
+  // reduced-motion setting flips mid-session.
+  useEffect(() => {
+    reducedRef.current = reduced;
+    window.dispatchEvent(new Event('scroll'));
+  }, [reduced]);
+
   useEffect(() => {
     landing.set({ active: true, attached: true });
     let raf = 0;
@@ -82,25 +99,25 @@ export function Overview() {
       raf = 0;
       const y = window.scrollY;
       const vh = window.innerHeight;
+      const still = reducedRef.current;
       const hero = document.getElementById('wm-top');
-      setHeroP(
-        Math.round(
-          Math.min(1, Math.max(0, y / (hero?.offsetHeight ?? vh))) * 50,
-        ) / 50,
-      );
+      if (hero) {
+        const hp = still
+          ? 0
+          : Math.min(1, Math.max(0, y / (hero.offsetHeight || vh)));
+        hero.style.setProperty('--hp', hp.toFixed(4));
+      }
 
       const g = document.getElementById('wm-guide');
       if (g) {
         const r = g.getBoundingClientRect();
-        if (r.bottom > -200 && r.top < vh + 200) {
-          setGp(
-            Math.round(
-              Math.max(
-                -1.2,
-                Math.min(1.2, (vh / 2 - (r.top + r.height / 2)) / vh),
-              ) * 60,
-            ) / 60,
+        if (still) g.style.setProperty('--gp', '0');
+        else if (r.bottom > -200 && r.top < vh + 200) {
+          const gp = Math.max(
+            -1.2,
+            Math.min(1.2, (vh / 2 - (r.top + r.height / 2)) / vh),
           );
+          g.style.setProperty('--gp', gp.toFixed(4));
         }
       }
 
@@ -133,10 +150,19 @@ export function Overview() {
     range,
     rangeLower: `last ${RANGE_WORDS[range]}`,
     now,
+    daylight,
     summary: summary.data,
     species: species.data,
     parks: parks.data,
     hourly: hourly.data,
+    offline:
+      summary.isError || species.isError || parks.isError || hourly.isError,
+    retry: () => {
+      void summary.refetch();
+      void species.refetch();
+      void parks.refetch();
+      void hourly.refetch();
+    },
   };
 
   const sectionStyle: CSSProperties = {
@@ -149,21 +175,14 @@ export function Overview() {
 
   return (
     <div>
-      <Hero
-        data={data}
-        heroP={heroP}
-        onCycleRange={() =>
-          setRange((r) => RANGES[(RANGES.indexOf(r) + 1) % RANGES.length])
-        }
-        loading={summary.isPending}
-      />
+      <Hero data={data} onRange={setRange} loading={summary.isPending} />
       <section
         id="wm-guide"
         aria-label="Field guide"
         className={secCls(1)}
         style={sectionStyle}
       >
-        <Guide data={data} gp={gp} />
+        <Guide data={data} />
       </section>
       <section
         id="wm-map"

@@ -6,17 +6,24 @@ import {
   useParkStats,
   useSpeciesStats,
 } from '../../api/hooks';
-import { isStaffDetection, type AnyDetection } from '../../api/types';
+import {
+  isStaffDetection,
+  type AnyDetection,
+  type TimeOfDay,
+} from '../../api/types';
 import { IconChevron, IconSearch } from '../../components/icons';
-import { LoadError, statusText } from '../../components/ui';
+import { eyebrow, LoadError, statusText } from '../../components/ui';
 import { useIsMobile, useNow } from '../../lib/hooks';
+import { HERO_ART, PERIODS, siteDaylight } from '../../lib/timeTheme';
+import { FOCUS_NAME, withViewTransition } from '../../lib/viewTransition';
 import { useSectionPeek, type PageSection } from '../../lib/sections';
-import { ALL_PARKS_ART, PARKS } from '../../lib/parks';
+import { ALL_PARKS_ART, parkLook, PARKS } from '../../lib/parks';
 import { speciesFor } from '../../lib/species';
 import { fmtDay, fmtTime } from '../../lib/time';
 import { labelOf, subLabelOf } from '../bubbles';
 import { DetectionDrawer } from './DetectionDrawer';
 import {
+  DEFAULT_FILTERS,
   readFilters,
   toQuery,
   writeFilters,
@@ -58,6 +65,37 @@ export function Journal() {
     if (id) p.set('id', id);
     else p.delete('id');
     setParams(p, { replace: !id });
+  };
+
+  // Opening and closing a sighting morphs the whole card into the drawer's
+  // photo header and back (lib/viewTransition.ts).
+  const cardImg = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-detection="${id}"]`);
+  const openSighting = (id: string) => {
+    const img = cardImg(id);
+    if (img) img.style.viewTransitionName = FOCUS_NAME;
+    withViewTransition(
+      () => {
+        if (img) img.style.viewTransitionName = '';
+        select(id);
+      },
+      { ready: () => !!document.querySelector('[role="dialog"] img') },
+    );
+  };
+  const closeSighting = () => {
+    const img = selectedId ? cardImg(selectedId) : null;
+    withViewTransition(
+      () => {
+        select(null);
+        if (img) img.style.viewTransitionName = FOCUS_NAME;
+      },
+      {
+        ready: () => !document.querySelector('[role="dialog"]'),
+        onDone: () => {
+          if (img) img.style.viewTransitionName = '';
+        },
+      },
+    );
   };
 
   const [q, setQ] = useState(filters.q);
@@ -108,19 +146,48 @@ export function Journal() {
     objectPosition: '50% 35%',
     transition: 'opacity .9s var(--ios), transform 1.6s var(--ios)',
   };
+  // Every header photo comes relit for the time of day (the "All parks"
+  // aerial is the landing page's). While the light changes, two looks are
+  // stacked, as in the hero; a park without relit photos keeps its day one.
+  const { from: lookA, to: lookB, t: lookT } = siteDaylight(now);
+  const lookWeight = (p: TimeOfDay) =>
+    p === lookB && lookB !== lookA ? lookT : p === lookA ? 1 : 0;
+  const looks = PERIODS.filter((p) => lookWeight(p) > 0);
+  const stack = (
+    group: string,
+    artFor: (p: TimeOfDay) => { photo: string; crowns: string },
+  ) => {
+    const seen = new Set<string>();
+    return looks.flatMap((p) => {
+      const a = artFor(p);
+      if (seen.has(a.photo)) return [];
+      seen.add(a.photo);
+      const top = p === lookB && lookB !== lookA;
+      // A park whose two looks are the same photo shows it at full strength.
+      const weight = top && artFor(lookA).photo !== a.photo ? lookT : 1;
+      return [{ key: a.photo, group, ...a, weight, top }];
+    });
+  };
   const allArt = [
-    { key: 'all', ...ALL_PARKS_ART },
-    ...PARKS.map((p) => ({ key: p.name, ...p })),
+    ...stack('all', (p) => ({
+      photo: HERO_ART[p].forest,
+      crowns: HERO_ART[p].crowns,
+    })),
+    ...PARKS.flatMap((park) => stack(park.name, (p) => parkLook(park, p))),
   ];
   const currentKey = art?.name ?? 'all';
 
-  const speciesSeen = species.data?.length ?? 0;
+  // With nothing matching, every count is zero (the species list is not
+  // narrowed by park, so it would otherwise still say "4 species").
+  const speciesSeen = total === 0 ? 0 : (species.data?.length ?? 0);
   const parksSeen =
-    parks.data?.filter(
-      (p) =>
-        p.sightings > 0 &&
-        (filters.park === 'all' || p.parkName === filters.park),
-    ).length ?? 0;
+    total === 0
+      ? 0
+      : (parks.data?.filter(
+          (p) =>
+            p.sightings > 0 &&
+            (filters.park === 'all' || p.parkName === filters.park),
+        ).length ?? 0);
 
   return (
     <div style={{ position: 'relative' }}>
@@ -147,8 +214,12 @@ export function Journal() {
             alt=""
             style={{
               ...bgImg,
-              ...(a.key === currentKey
-                ? { opacity: 1, transform: 'scale(1)', zIndex: 1 }
+              ...(a.group === currentKey
+                ? {
+                    opacity: a.weight,
+                    transform: 'scale(1)',
+                    zIndex: a.top ? 2 : 1,
+                  }
                 : { opacity: 0, transform: 'scale(1.06)', zIndex: 0 }),
             }}
           />
@@ -159,7 +230,7 @@ export function Journal() {
             inset: 0,
             zIndex: 2,
             background:
-              'linear-gradient(90deg, rgba(11,23,17,0.62) 0%, rgba(11,23,17,0.12) 55%, rgba(11,23,17,0.4) 100%), linear-gradient(180deg, rgba(11,23,17,0.5) 0%, rgba(11,23,17,0.05) 28%, rgba(11,23,17,0.45) 70%, rgba(11,23,17,0.3) 100%)',
+              'linear-gradient(90deg, color-mix(in srgb, var(--bg) 62%, transparent) 0%, color-mix(in srgb, var(--bg) 12%, transparent) 55%, color-mix(in srgb, var(--bg) 40%, transparent) 100%), linear-gradient(180deg, color-mix(in srgb, var(--bg) 50%, transparent) 0%, color-mix(in srgb, var(--bg) 5%, transparent) 28%, color-mix(in srgb, var(--bg) 45%, transparent) 70%, color-mix(in srgb, var(--bg) 30%, transparent) 100%)',
           }}
         />
       </div>
@@ -186,8 +257,12 @@ export function Journal() {
             style={{
               ...bgImg,
               filter: 'brightness(0.8)',
-              ...(a.key === currentKey
-                ? { opacity: 1, transform: 'scale(1)' }
+              ...(a.group === currentKey
+                ? {
+                    opacity: a.weight,
+                    transform: 'scale(1)',
+                    zIndex: a.top ? 2 : 1,
+                  }
                 : { opacity: 0, transform: 'scale(1.06)' }),
             }}
           />
@@ -279,7 +354,7 @@ export function Journal() {
               style={{
                 letterSpacing: '-0.02em',
                 lineHeight: 1,
-                color: '#D7EEDD',
+                color: 'var(--title)',
                 marginLeft: mobile ? 4 : 10,
                 fontSize: mobile ? 30 : 'clamp(36px, 3.6vw, 58px)',
               }}
@@ -293,7 +368,8 @@ export function Journal() {
                 letterSpacing: '-0.04em',
                 lineHeight: 0.82,
                 margin: mobile ? '6px 0' : '10px 0 8px',
-                background: 'linear-gradient(180deg,#DDF1E2 0%,#A9D7B8 100%)',
+                background:
+                  'linear-gradient(180deg,var(--title-hi) 0%,var(--title-lo) 100%)',
                 WebkitBackgroundClip: 'text',
                 backgroundClip: 'text',
                 color: 'transparent',
@@ -308,7 +384,7 @@ export function Journal() {
                 zIndex: 3,
                 letterSpacing: '-0.02em',
                 lineHeight: 1.05,
-                color: '#D7EEDD',
+                color: 'var(--title)',
                 alignSelf: 'flex-end',
                 textAlign: 'right',
                 fontSize: mobile ? 26 : 'clamp(30px, 3vw, 50px)',
@@ -340,17 +416,19 @@ export function Journal() {
               display: 'flex',
               padding: '14px 6px',
               borderRadius: 24,
-              background: 'rgba(8,18,12,0.62)',
-              border: '1px solid rgba(190,227,201,0.2)',
+              background: 'color-mix(in srgb, var(--shade) 62%, transparent)',
+              border:
+                '1px solid color-mix(in srgb, var(--mint) 20%, transparent)',
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)',
             }}
           >
             {(
               [
-                [total, 'sightings'],
-                [speciesSeen, 'species'],
-                [parksSeen, 'parks'],
+                // A dash, not a zero, when the journal could not be loaded.
+                [list.isError ? '–' : total, 'sightings'],
+                [list.isError ? '–' : speciesSeen, 'species'],
+                [list.isError ? '–' : parksSeen, 'parks'],
               ] as const
             ).map(([v, k], i) => (
               <span
@@ -362,7 +440,10 @@ export function Journal() {
                   gap: 4,
                   padding: `0 ${mobile ? 16 : 22}px`,
                   ...(i
-                    ? { borderLeft: '1px solid rgba(231,240,234,0.3)' }
+                    ? {
+                        borderLeft:
+                          '1px solid color-mix(in srgb, var(--text) 30%, transparent)',
+                      }
                     : {}),
                 }}
               >
@@ -383,13 +464,16 @@ export function Journal() {
           <span
             style={
               mobile
-                ? { fontSize: 10, color: 'rgba(231,240,234,0.55)' }
+                ? {
+                    fontSize: 10,
+                    color: 'color-mix(in srgb, var(--text) 55%, transparent)',
+                  }
                 : {
                     position: 'absolute',
                     right: 0,
                     bottom: 18,
                     fontSize: 10,
-                    color: 'rgba(231,240,234,0.6)',
+                    color: 'color-mix(in srgb, var(--text) 60%, transparent)',
                   }
             }
           >
@@ -426,8 +510,9 @@ export function Journal() {
               padding: '0 22px 0 56px',
               boxSizing: 'border-box',
               borderRadius: 999,
-              border: '1px solid rgba(190,227,201,0.2)',
-              background: 'rgba(16,34,26,0.75)',
+              border:
+                '1px solid color-mix(in srgb, var(--mint) 20%, transparent)',
+              background: 'color-mix(in srgb, var(--panel) 75%, transparent)',
               color: 'var(--text)',
               fontSize: 16,
             }}
@@ -504,22 +589,69 @@ export function Journal() {
                   d={d}
                   index={i}
                   anim={(pg + total) % 2 ? 'wm-cin-b' : 'wm-cin-a'}
-                  onPick={() => select(d.id)}
+                  onPick={() => openSighting(d.id)}
                 />
               ))}
         </div>
         {!list.isPending && !list.isError && total === 0 && (
           <div
             style={{
-              padding: '60px 20px',
+              padding: '56px 20px 72px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 14,
               textAlign: 'center',
-              color: 'var(--muted)',
-              fontSize: 18,
-              fontWeight: 300,
             }}
           >
-            Nothing stirred with these filters. Try a wider period or clear the
-            search.
+            <span style={eyebrow}>NO MOTION DETECTED</span>
+            <span
+              style={{
+                fontSize: 30,
+                fontWeight: 500,
+                letterSpacing: '-0.02em',
+                color: 'var(--cream)',
+              }}
+            >
+              Nothing stirred{' '}
+              <span
+                style={{
+                  fontWeight: 300,
+                  fontStyle: 'italic',
+                  color: 'var(--mint)',
+                }}
+              >
+                here
+              </span>
+            </span>
+            <span
+              style={{
+                maxWidth: 420,
+                fontSize: 15,
+                lineHeight: 1.6,
+                color: 'var(--body)',
+              }}
+            >
+              No sighting matches every filter at once. Try a wider period, or
+              start again from the whole journal.
+            </span>
+            <button
+              type="button"
+              onClick={() => set({ ...DEFAULT_FILTERS, sort: filters.sort })}
+              style={{
+                marginTop: 8,
+                height: 44,
+                padding: '0 20px',
+                borderRadius: 999,
+                border: 0,
+                background: 'var(--cream)',
+                color: 'var(--bg)',
+                cursor: 'pointer',
+                fontWeight: 500,
+              }}
+            >
+              Clear all filters
+            </button>
           </div>
         )}
 
@@ -530,7 +662,7 @@ export function Journal() {
         <DetectionDrawer
           id={selectedId}
           fromList={items.find((d) => d.id === selectedId)}
-          onClose={() => select(null)}
+          onClose={closeSighting}
         />
       )}
     </div>
@@ -555,7 +687,7 @@ function JournalCard({
     fontSize: 11,
     padding: '6px 10px',
     borderRadius: 999,
-    background: 'rgba(11,23,17,0.62)',
+    background: 'color-mix(in srgb, var(--bg) 62%, transparent)',
     backdropFilter: 'blur(8px)',
     WebkitBackdropFilter: 'blur(8px)',
   };
@@ -567,6 +699,7 @@ function JournalCard({
     <button
       type="button"
       className={`wm-photo wm-jcard ${anim}`}
+      data-detection={d.id}
       onClick={onPick}
       aria-label={`${labelOf(d)}, ${fmtDay(d.capturedAt)} ${fmtTime(d.capturedAt)}, ${d.parkName}`}
       style={{
@@ -574,7 +707,7 @@ function JournalCard({
         overflow: 'hidden',
         height: mobile ? 250 : 290,
         padding: 0,
-        border: '1px solid rgba(190,227,201,0.12)',
+        border: '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
         borderRadius: 26,
         background: 'var(--panel)',
         cursor: 'pointer',
@@ -605,10 +738,11 @@ function JournalCard({
             inset: 0,
             display: 'grid',
             placeItems: 'center',
-            background: 'radial-gradient(circle at 50% 40%, #1E3A2C, #0E1E16)',
+            background:
+              'radial-gradient(circle at 50% 40%, rgb(from var(--panel) calc(r + 14) calc(g + 24) calc(b + 18)), rgb(from var(--panel) calc(r - 2) calc(g - 4) calc(b - 4)))',
             fontSize: 54,
             fontWeight: 300,
-            color: 'rgba(190,227,201,0.35)',
+            color: 'color-mix(in srgb, var(--mint) 35%, transparent)',
           }}
         >
           ?
@@ -620,7 +754,7 @@ function JournalCard({
           position: 'absolute',
           inset: 0,
           background:
-            'linear-gradient(0deg, rgba(6,14,10,0.92) 0%, rgba(6,14,10,0.35) 45%, rgba(6,14,10,0) 70%)',
+            'linear-gradient(0deg, color-mix(in srgb, var(--shade) 92%, transparent) 0%, color-mix(in srgb, var(--shade) 35%, transparent) 45%, color-mix(in srgb, var(--shade) 0%, transparent) 70%)',
         }}
       />
       <span
@@ -732,7 +866,8 @@ function JournalCard({
             borderRadius: '50%',
             display: 'grid',
             placeItems: 'center',
-            border: '1px solid rgba(231,240,234,0.5)',
+            border:
+              '1px solid color-mix(in srgb, var(--text) 50%, transparent)',
             color: 'var(--text)',
           }}
         >
@@ -762,8 +897,10 @@ function Pager({
     placeItems: 'center',
     cursor: on ? 'pointer' : 'default',
     background: 'transparent',
-    border: `1px solid rgba(190,227,201,${on ? 0.35 : 0.12})`,
-    color: on ? 'var(--text)' : '#5E7466',
+    border: `1px solid color-mix(in srgb, var(--mint) ${on ? 35 : 12}%, transparent)`,
+    color: on
+      ? 'var(--text)'
+      : 'rgb(from var(--muted) calc(r - 65) calc(g - 65) calc(b - 66))',
   });
   return (
     <nav
@@ -813,7 +950,9 @@ function Pager({
                   borderRadius: 3,
                   transition: `width .45s ${SPRING}, background .3s`,
                   width: cur ? 28 : 6,
-                  background: cur ? 'var(--mint)' : 'rgba(190,227,201,0.28)',
+                  background: cur
+                    ? 'var(--mint)'
+                    : 'color-mix(in srgb, var(--mint) 28%, transparent)',
                 }}
               />
             </button>

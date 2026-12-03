@@ -24,18 +24,22 @@ const HABITATS = [
   },
 ];
 
+// Desktop collage: [kind, index, left %, top px, width %, height px, depth].
+// Four loose columns with ~44px gutters, so no card ever covers another's
+// name. Depth drives the scroll parallax; cards stacked in one column differ
+// by at most 2, which keeps the drift smaller than the gutter between them.
 const SLOTS: ['hab' | 'sp', number, number, number, number, number, number][] =
   [
-    ['hab', 0, 32, 0, 28, 320, 1],
-    ['sp', 3, 63, 40, 19, 330, 2],
-    ['sp', 7, 85, 0, 15, 290, 2],
-    ['sp', 0, 30, 290, 32, 470, 3],
-    ['sp', 5, 80, 350, 20, 380, 3],
-    ['sp', 1, 57, 470, 30, 340, 4],
-    ['sp', 2, 0, 500, 22, 480, 2],
-    ['sp', 4, 0, 960, 26, 260, 3],
-    ['hab', 1, 20, 740, 38, 360, 4],
-    ['sp', 6, 56, 800, 44, 360, 5],
+    ['hab', 0, 33, 0, 30, 330, 1],
+    ['sp', 3, 65, 56, 16, 290, 2],
+    ['sp', 7, 83, 0, 17, 270, 2],
+    ['sp', 0, 33, 374, 30, 420, 3],
+    ['sp', 5, 83, 314, 17, 360, 3],
+    ['sp', 1, 65, 390, 16, 310, 4],
+    ['sp', 2, 0, 520, 30, 400, 3],
+    ['sp', 4, 0, 964, 30, 266, 2],
+    ['hab', 1, 33, 838, 30, 360, 2],
+    ['sp', 6, 65, 744, 35, 400, 5],
   ];
 const MOBILE: [number, number, number, number][] = [
   [1, 2, 300, 0],
@@ -68,7 +72,7 @@ const RADII = [
   '28px 28px 6px 28px',
 ];
 
-export function Guide({ data, gp }: { data: OverviewData; gp: number }) {
+export function Guide({ data }: { data: OverviewData }) {
   const phone = useIsMobile();
   const tablet = useIsTablet();
   const mobile = phone || tablet;
@@ -163,13 +167,15 @@ export function Guide({ data, gp }: { data: OverviewData; gp: number }) {
             alt={hab ? hab.alt : sp!.s.alt}
             pos={hab ? hab.pos : sp!.s.pos}
             countLabel={
-              hab
-                ? `${data.parks?.find((p) => p.parkName === hab.park)?.sightings ?? 0} sightings`
-                : sp!.n
-                  ? `${sp!.n} seen`
-                  : 'not seen lately'
+              data.offline
+                ? 'no data'
+                : hab
+                  ? `${data.parks?.find((p) => p.parkName === hab.park)?.sightings ?? 0} sightings`
+                  : sp!.n
+                    ? `${sp!.n} seen`
+                    : 'not seen lately'
             }
-            dim={!hab && !sp!.n}
+            dim={!data.offline && !hab && !sp!.n}
             big={tablet ? TABLET[i][0] >= 2 : mobile ? m[1] >= 2 : width >= 28}
             bubble={() =>
               hab
@@ -214,12 +220,13 @@ export function Guide({ data, gp }: { data: OverviewData; gp: number }) {
                       width: `${width}%`,
                       height,
                       zIndex: z,
-                      translate: `0 ${(gp * (z - 2.5) * 38).toFixed(1)}px`,
+                      // --gp is the guide's scroll offset, set by Overview.
+                      translate: `0 calc(var(--gp, 0) * ${((z - 2.5) * 20).toFixed(1)}px)`,
                       transition:
-                        'translate .16s linear, transform .6s cubic-bezier(.34,1.3,.5,1), box-shadow .6s',
+                        'transform .6s cubic-bezier(.34,1.3,.5,1), box-shadow .6s',
                     }
             }
-            imgShift={mobile ? null : (-gp * 34).toFixed(1)}
+            parallax={!mobile}
             mobile={mobile}
           />
         );
@@ -242,7 +249,7 @@ function GuideCard(p: {
   onPick: () => void;
   radius: string;
   place: CSSProperties;
-  imgShift: string | null;
+  parallax: boolean;
   mobile: boolean;
 }) {
   const bubble = useBubbleProps(p.bubble);
@@ -276,12 +283,12 @@ function GuideCard(p: {
           height: '100%',
           objectFit: 'cover',
           objectPosition: p.pos,
-          ...(p.imgShift !== null
+          ...(p.parallax
             ? {
                 scale: '1.18',
-                translate: `0 ${p.imgShift}px`,
+                translate: '0 calc(var(--gp, 0) * -34px)',
                 transition:
-                  'translate .16s linear, transform .9s cubic-bezier(.2,.9,.25,1), filter .9s',
+                  'transform .9s cubic-bezier(.2,.9,.25,1), filter .9s',
               }
             : {}),
         }}
@@ -292,7 +299,7 @@ function GuideCard(p: {
           position: 'absolute',
           inset: 0,
           background:
-            'linear-gradient(0deg, rgba(6,14,10,0.9) 0%, rgba(6,14,10,0.05) 55%)',
+            'linear-gradient(0deg, color-mix(in srgb, var(--shade) 90%, transparent) 0%, color-mix(in srgb, var(--shade) 5%, transparent) 55%)',
         }}
       />
       <span
@@ -305,7 +312,7 @@ function GuideCard(p: {
           letterSpacing: '0.12em',
           padding: '5px 9px',
           borderRadius: 999,
-          background: 'rgba(11,23,17,0.6)',
+          background: 'color-mix(in srgb, var(--bg) 60%, transparent)',
           color: 'var(--mint)',
           backdropFilter: 'blur(6px)',
           WebkitBackdropFilter: 'blur(6px)',

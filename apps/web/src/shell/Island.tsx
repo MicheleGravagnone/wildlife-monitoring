@@ -42,7 +42,8 @@ export function Island({
   compact = false,
 }: {
   compact?: boolean;
-  page: PageKey;
+  /** null on an address with no page (the 404), so no tab lights up. */
+  page: PageKey | null;
   isLive: boolean;
   leaving: boolean;
   exitLive: () => void;
@@ -72,14 +73,16 @@ export function Island({
     2 * (order.length - 1) +
     (authed ? 4 + liveW : 0);
   const baseH = tabH + 10;
-  const activeIdx = isLive ? -1 : order.indexOf(page);
+  const activeIdx = isLive || !page ? -1 : order.indexOf(page);
   const pillLeft =
     5 +
     order.slice(0, Math.max(0, activeIdx)).reduce((s, k) => s + tw(k) + 2, 0);
 
   const onLanding = page === 'overview' && !isLive && !leaving && land.active;
   const peek = secs.peek && !isLive && !leaving && secs.sections.length > 0;
-  const islW = baseW;
+  // On a phone signed out, the bar is only two icons wide: too narrow for
+  // "Now viewing" plus a section name, so it grows while it shows one.
+  const islW = peek && mobile ? Math.max(baseW, 232) : baseW;
   const islH = baseH;
   useEffect(() => landing.set({ islandW: islW }), [islW]);
   const showDots = islW >= 300;
@@ -95,6 +98,7 @@ export function Island({
 
   const islandStyle: CSSProperties = {
     position: 'fixed',
+    viewTransitionName: 'wm-island',
     ...(mobile ? { bottom: 16 } : { top: 26 }),
     left: '50%',
     transformOrigin: '50% 0',
@@ -301,7 +305,7 @@ export function Island({
                     fontSize: 9,
                     letterSpacing: '0.16em',
                     lineHeight: 1.3,
-                    color: '#3F5A49',
+                    color: 'color-mix(in srgb, var(--bg) 72%, var(--frame))',
                     whiteSpace: 'nowrap',
                   }}
                 >
@@ -344,7 +348,7 @@ export function Island({
                       background:
                         i === secs.current
                           ? 'var(--bg)'
-                          : 'rgba(11,23,17,0.22)',
+                          : 'color-mix(in srgb, var(--shade) 22%, transparent)',
                     }}
                   />
                 ))}

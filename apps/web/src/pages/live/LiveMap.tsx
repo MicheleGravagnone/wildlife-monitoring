@@ -15,7 +15,7 @@ import { Loader } from '../../components/Loader';
 import { speciesFor } from '../../lib/species';
 import { ago } from '../../lib/time';
 import { detectionBubble, labelOf } from '../bubbles';
-import { HOME_VIEW, mapStyle } from './mapStyle';
+import { HOME_VIEW, mapStyle, useMapDaylight } from './mapStyle';
 
 setWorkerUrl(workerUrl);
 
@@ -71,6 +71,7 @@ export const LiveMap = forwardRef<
     >(),
   );
   const [ready, setReady] = useState(false);
+  useMapDaylight(map, ready);
   const [, force] = useState(0);
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -213,7 +214,11 @@ export const LiveMap = forwardRef<
         if (!entry) return null;
         const selG = p.d.id === selectedId;
         const spG = speciesFor(p.d.speciesLabel);
-        const ringG = p.fresh ? '#E0806A' : spG ? '#BEE3C9' : '#8DA597';
+        const ringG = p.fresh
+          ? '#E0806A'
+          : spG
+            ? 'var(--mint)'
+            : 'rgb(from var(--muted) calc(r - 18) calc(g - 16) calc(b - 17))';
         const peak = p.fresh ? 0.55 : selG ? 0.5 : 0.3;
         const period =
           selG || p.fresh ? 2.4 : 3 + (p.d.id.charCodeAt(0) % 5) * 0.6;
@@ -233,7 +238,11 @@ export const LiveMap = forwardRef<
         if (!entry) return null;
         const sel = p.d.id === selectedId;
         const sp = speciesFor(p.d.speciesLabel);
-        const ring = p.fresh ? '#E0806A' : sp ? '#BEE3C9' : '#8DA597';
+        const ring = p.fresh
+          ? '#E0806A'
+          : sp
+            ? 'var(--mint)'
+            : 'rgb(from var(--muted) calc(r - 18) calc(g - 16) calc(b - 17))';
         return createPortal(
           <div
             style={{
@@ -263,8 +272,8 @@ export const LiveMap = forwardRef<
                 borderRadius: 999,
                 color: 'var(--text)',
                 cursor: 'pointer',
-                background: 'rgba(11,23,17,0.92)',
-                border: `1.5px solid ${sel ? '#F2F1EC' : 'rgba(190,227,201,0.3)'}`,
+                background: 'color-mix(in srgb, var(--bg) 92%, transparent)',
+                border: `1.5px solid ${sel ? '#F2F1EC' : 'color-mix(in srgb, var(--mint) 30%, transparent)'}`,
                 boxShadow: '0 6px 18px rgba(0,0,0,0.45)',
                 transform: `scale(${(mobile ? 1.1 : 1) * (sel ? 1.15 : 1)})`,
                 transition: 'transform .3s var(--ios)',
@@ -288,7 +297,8 @@ export const LiveMap = forwardRef<
                     width: 30,
                     height: 30,
                     borderRadius: '50%',
-                    background: '#1A3024',
+                    background:
+                      'rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))',
                     flex: 'none',
                   }}
                 />
@@ -353,7 +363,7 @@ function GroundPulse({
         inset: 0,
         borderRadius: '50%',
         border: `2px solid ${color}`,
-        background: `radial-gradient(circle, ${color}00 45%, ${color}26 100%)`,
+        background: `radial-gradient(circle, color-mix(in srgb, ${color} 0%, transparent) 45%, color-mix(in srgb, ${color} 15%, transparent) 100%)`,
         boxSizing: 'border-box',
         animationDuration: `${period}s`,
         animationDelay: `${delay}s`,

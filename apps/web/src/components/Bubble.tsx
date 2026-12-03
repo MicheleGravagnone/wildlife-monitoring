@@ -3,8 +3,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useState,
+  type PointerEvent,
   type ReactNode,
 } from 'react';
 import { useIsMobile } from '../lib/hooks';
@@ -27,24 +29,38 @@ export interface BubbleContent {
 interface BubbleApi {
   show: (target: Element, content: BubbleContent) => void;
   hide: () => void;
+  toggle: (target: Element, content: BubbleContent) => void;
 }
 
-const Ctx = createContext<BubbleApi>({ show: () => {}, hide: () => {} });
+const Ctx = createContext<BubbleApi>({
+  show: () => {},
+  hide: () => {},
+  toggle: () => {},
+});
 
 export function useBubble(): BubbleApi {
   return useContext(Ctx);
 }
 
 export function useBubbleProps(content: (() => BubbleContent | null) | null) {
-  const { show, hide } = useBubble();
+  const { show, hide, toggle } = useBubble();
   if (!content) return {};
   const open = (e: { currentTarget: Element }) => {
     const c = content();
     if (c) show(e.currentTarget, c);
   };
   return {
-    onPointerEnter: open,
-    onPointerLeave: hide,
+    // Mouse: hover. Touch: pointerenter/leave fire around every tap, so a
+    // tap toggles a pinned bubble instead (closed by tapping elsewhere).
+    onPointerEnter: (e: PointerEvent<Element>) =>
+      e.pointerType === 'mouse' && open(e),
+    onPointerLeave: (e: PointerEvent<Element>) =>
+      e.pointerType === 'mouse' && hide(),
+    onPointerUp: (e: PointerEvent<Element>) => {
+      if (e.pointerType === 'mouse') return;
+      const c = content();
+      if (c) toggle(e.currentTarget, c);
+    },
     onFocus: open,
     onBlur: hide,
   };
@@ -54,32 +70,68 @@ export function BubbleProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{
     content: BubbleContent;
     at: Placement;
+    target: Element;
   } | null>(null);
   const mobile = useIsMobile();
   const width = mobile ? 260 : 290;
+  const id = useId();
 
   const show = useCallback(
     (target: Element, content: BubbleContent) => {
       const r = target.getBoundingClientRect();
       const at = placeBubble(r, window.innerWidth, width / 2);
-      setState({ content, at });
+      setState({ content, at, target });
     },
     [width],
   );
   const hide = useCallback(() => setState(null), []);
+  const toggle = useCallback(
+    (target: Element, content: BubbleContent) =>
+      setState((s) => {
+        if (s?.target === target) return null;
+        const r = target.getBoundingClientRect();
+        return {
+          content,
+          at: placeBubble(r, window.innerWidth, width / 2),
+          target,
+        };
+      }),
+    [width],
+  );
 
   useEffect(() => {
     if (!state) return;
+    // Screen readers read the bubble as the control's description.
+    const t = state.target;
+    const prev = t.getAttribute('aria-describedby');
+    t.setAttribute('aria-describedby', id);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && hide();
+    const onDown = (e: Event) => {
+      if (!t.contains(e.target as Node)) hide();
+    };
     window.addEventListener('scroll', hide, { passive: true });
-    return () => window.removeEventListener('scroll', hide);
-  }, [state, hide]);
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => {
+      if (prev === null) t.removeAttribute('aria-describedby');
+      else t.setAttribute('aria-describedby', prev);
+      window.removeEventListener('scroll', hide);
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onDown);
+    };
+  }, [state, hide, id]);
 
-  const api = useMemo(() => ({ show, hide }), [show, hide]);
+  const api = useMemo(() => ({ show, hide, toggle }), [show, hide, toggle]);
   return (
     <Ctx.Provider value={api}>
       {children}
       {state && (
-        <BubbleView content={state.content} at={state.at} width={width} />
+        <BubbleView
+          id={id}
+          content={state.content}
+          at={state.at}
+          width={width}
+        />
       )}
     </Ctx.Provider>
   );
@@ -88,18 +140,21 @@ export function BubbleProvider({ children }: { children: ReactNode }) {
 const mono = { fontFamily: 'var(--mono)' } as const;
 
 function BubbleView({
+  id,
   content: c,
   at,
   width,
 }: {
+  id: string;
   content: BubbleContent;
   at: Placement;
   width: number;
 }) {
-  const hairline = '1px solid rgba(190,227,201,0.22)';
+  const hairline = '1px solid color-mix(in srgb, var(--mint) 22%, transparent)';
   const max = Math.max(1, ...(c.bars?.map((b) => b.value) ?? [1]));
   return (
     <div
+      id={id}
       role="tooltip"
       style={{
         position: 'fixed',
@@ -122,7 +177,7 @@ function BubbleView({
           gap: 12,
           padding: '10px 12px 14px',
           borderRadius: 24,
-          background: 'rgba(11,23,17,0.95)',
+          background: 'color-mix(in srgb, var(--bg) 95%, transparent)',
           border: hairline,
           boxShadow: '0 24px 60px -10px rgba(0,0,0,0.75)',
           backdropFilter: 'blur(14px)',
@@ -268,7 +323,8 @@ function BubbleView({
                       width: 22,
                       height: 22,
                       borderRadius: '50%',
-                      background: '#1A3024',
+                      background:
+                        'rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))',
                       flex: 'none',
                     }}
                   />
@@ -346,7 +402,7 @@ function BubbleView({
             width: 13,
             height: 13,
             transform: 'rotate(45deg)',
-            background: 'rgb(11,23,17)',
+            background: 'var(--bg)',
             ...(at.below
               ? { top: -7, borderLeft: hairline, borderTop: hairline }
               : { bottom: -7, borderRight: hairline, borderBottom: hairline }),
