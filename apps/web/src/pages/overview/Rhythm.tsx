@@ -4,7 +4,13 @@ import { useIsMobile, useReducedMotion } from '../../lib/hooks';
 import { hourTod, sunTimes } from '../../lib/sun';
 import { pad2 } from '../../lib/time';
 import { hourBubble } from '../bubbles';
-import { DayScene, LOOK_SRC, LOOKS, lookWeights, type Camera } from './dayScene';
+import {
+  DayScene,
+  LOOK_SRC,
+  LOOKS,
+  lookWeights,
+  type Camera,
+} from './dayScene';
 import { h2Style, type OverviewData } from './Overview';
 
 /**
@@ -86,10 +92,10 @@ export function Rhythm({ data }: { data: OverviewData }) {
 
   // How far the pond reaches past the section, up behind the map and down
   // behind the footer, and how long its fades are.
-  const overTop = mobile ? 120 : 200;
-  const overBottom = mobile ? 90 : 140;
-  const fadeTop = overTop + (mobile ? 140 : 200);
-  const fadeBottom = overBottom + (mobile ? 180 : 240);
+  const overTop = mobile ? 180 : 340;
+  const overBottom = mobile ? 300 : 260;
+  const fadeTop = overTop + (mobile ? 120 : 160);
+  const fadeBottom = overBottom + (mobile ? 140 : 160);
 
   // ---- The pond ----
   const root = useRef<HTMLDivElement>(null);
@@ -154,11 +160,31 @@ export function Rhythm({ data }: { data: OverviewData }) {
       // The camera sits back a touch and drifts slower than the page, so
       // the pond reads as further away than the clock in front of it.
       const cam: Camera = mobile
-        ? { zoom: 1.04 + 0.05 * smooth(0.1, 0.45, off), fx: 0.42, fy: 0.62 - (p - 0.5) * 0.1 }
-        : { zoom: 1.06 + 0.06 * smooth(0.1, 0.45, off), fx: 0.5, fy: 0.6 - (p - 0.5) * 0.12 };
+        ? {
+            zoom: 1.04 + 0.05 * smooth(0.1, 0.45, off),
+            fx: 0.42,
+            fy: 0.62 - (p - 0.5) * 0.1,
+          }
+        : {
+            zoom: 1.06 + 0.06 * smooth(0.1, 0.45, off),
+            fx: 0.5,
+            fy: 0.6 - (p - 0.5) * 0.12,
+          };
       const H = box.clientHeight || 1;
+      // Park Helenów is this pond: its light on the map stays with you as
+      // the map scrolls away, as a reflection under the same spot.
+      const pin = document.querySelector('#wm-map .wm-pin[data-park="hel"]');
+      let glint: { x: number; strength: number } | undefined;
+      if (pin) {
+        const a = pin.getBoundingClientRect();
+        const b = box.getBoundingClientRect();
+        const x = (a.left + a.width / 2 - b.left) / (b.width || 1);
+        if (x > 0 && x < 1) glint = { x, strength: smooth(0.08, 0.32, p) };
+      }
+
       scene.advance(dt);
       scene.draw({
+        glint,
         cam,
         // Rack focus: soft on the way in and out, sharp in the middle.
         focus: still ? 0 : 22 * dpr * smooth(0.12, 0.42, off),
@@ -232,7 +258,7 @@ export function Rhythm({ data }: { data: OverviewData }) {
       ref={root}
       className="wm-pond"
       style={{
-        padding: mobile ? '96px 0 150px' : '150px 0 210px',
+        padding: mobile ? '48px 0 72px' : '56px 0 96px',
       }}
     >
       {/* The pond: full-bleed, behind everything, fading out at both ends. */}

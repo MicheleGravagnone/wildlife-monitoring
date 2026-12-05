@@ -298,6 +298,16 @@ input::placeholder {
    A full-width flat heatmap that fades into the page, with the heading, the
    ranked parks and the chosen park laid over it on wide screens. */
 .wm-atlas {
+  /* The map surfaces out of the page above and sinks into the pond below;
+     eased stops, so neither end shows a line. */
+  --atlas-fade: linear-gradient(
+    transparent,
+    rgba(0, 0, 0, 0.3) 9%,
+    #000 24%,
+    #000 74%,
+    rgba(0, 0, 0, 0.55) 86%,
+    transparent
+  );
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -344,19 +354,136 @@ input::placeholder {
   max-width: 520px;
 }
 .wm-atlas-stage {
-  position: relative;
-  height: min(72vh, 620px);
-  min-height: 420px;
+  position: absolute;
+  inset: 0;
 }
 .wm-atlas-stage .maplibregl-canvas {
-  -webkit-mask-image: linear-gradient(
-    transparent,
-    #000 14%,
-    #000 84%,
-    transparent
-  );
-  mask-image: linear-gradient(transparent, #000 14%, #000 84%, transparent);
+  -webkit-mask-image: var(--atlas-fade);
+  mask-image: var(--atlas-fade);
 }
+.wm-hero-frame {
+  position: absolute;
+  inset: 0;
+  background: var(--frame);
+  opacity: calc(1 - var(--open, 0));
+}
+.wm-hero-bleed {
+  position: absolute;
+  inset: calc(-1 * var(--edge));
+  overflow: hidden;
+  background: var(--bg);
+}
+/* The framed card's own box, for what must not move as the photo opens. */
+.wm-hero-box {
+  position: absolute;
+  inset: var(--edge);
+}
+.wm-hero-sink {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58%;
+  pointer-events: none;
+  opacity: var(--open, 0);
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--bg) 20%, transparent) 28%,
+    color-mix(in srgb, var(--bg) 55%, transparent) 52%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 74%,
+    var(--bg) 96%
+  );
+}
+.wm-flight {
+  position: relative;
+  /* One screen to look, and about one and a half of scrolling to climb. */
+  height: 250vh;
+  /* The tilted woods begin under the field guide's faded foot. */
+  margin-top: -36vh;
+}
+.wm-flight-hold {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+}
+.wm-atlas[data-flat] .wm-flight {
+  height: auto;
+  margin-top: 0;
+}
+.wm-atlas[data-flat] .wm-flight-hold {
+  position: relative;
+  height: min(78vh, 700px);
+  min-height: 460px;
+}
+.wm-atlas:not([data-arrived]) .wm-atlas-stage {
+  pointer-events: none;
+}
+.wm-atlas:not([data-arrived]) .maplibregl-ctrl-group {
+  opacity: 0;
+}
+.wm-flight-lines {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  margin: 0;
+  padding: 0 24px;
+  pointer-events: none;
+  text-align: center;
+}
+.wm-atlas .wm-flight-lines {
+  color: var(--cream);
+  text-shadow:
+    0 2px 6px var(--shade),
+    0 0 22px var(--shade),
+    0 0 50px var(--shade);
+}
+.wm-flight-lines span {
+  grid-area: 1 / 1;
+  max-width: 20ch;
+  font-size: clamp(30px, 4.4vw, 62px);
+  font-weight: 300;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  opacity: 0;
+}
+.wm-flight-lines span + span {
+  max-width: none;
+  font-size: clamp(42px, 7vw, 100px);
+  font-style: italic;
+}
+.wm-atlas[data-flat] .wm-flight-lines {
+  display: none;
+}
+/* The park lights surfacing: dark until the flight is well up, then each one
+   catches like eyeshine, north to south (--n). */
+.wm-atlas:not([data-lit]) .wm-pin {
+  opacity: 0;
+}
+.wm-atlas[data-lit]:not([data-flat]) .wm-pin {
+  animation: wm-surface 1.5s var(--ios) calc(var(--n, 0) * 130ms) backwards;
+}
+@keyframes wm-surface {
+  0% {
+    opacity: 0;
+    filter: brightness(1);
+  }
+  35% {
+    opacity: 1;
+    filter: brightness(1.6) drop-shadow(0 0 14px #ffd68c);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
+  }
+}
+
 .wm-atlas-out {
   position: absolute;
   z-index: 2;
@@ -672,20 +799,27 @@ input::placeholder {
 
 /* Wide: everything sits on the map. */
 .wm-atlas[data-wide] {
-  position: relative;
   display: block;
-  height: clamp(720px, calc(100vh - 40px), 920px);
 }
-.wm-atlas[data-wide] > * {
+.wm-atlas[data-wide] .wm-flight-hold > * {
   padding-inline: 0;
 }
-.wm-atlas[data-wide] .wm-atlas-stage {
-  position: absolute;
-  inset: 0;
-  height: auto;
+.wm-atlas[data-wide]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  opacity: var(--ui, 0);
+}
+.wm-atlas[data-wide][data-flat] .wm-flight-hold {
+  --ui: 1 !important;
+}
+.wm-atlas[data-wide]:not([data-arrived])
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  pointer-events: none;
 }
 /* Shade under the panels so their text holds against the map. */
 .wm-atlas[data-wide] .wm-atlas-stage::after {
+  opacity: var(--ui, 0);
   content: '';
   position: absolute;
   inset: 0;
@@ -703,13 +837,8 @@ input::placeholder {
       color-mix(in srgb, var(--bg) 90%, transparent) 340px,
       transparent 440px
     );
-  -webkit-mask-image: linear-gradient(
-    transparent,
-    #000 14%,
-    #000 84%,
-    transparent
-  );
-  mask-image: linear-gradient(transparent, #000 14%, #000 84%, transparent);
+  -webkit-mask-image: var(--atlas-fade);
+  mask-image: var(--atlas-fade);
 }
 .wm-atlas[data-wide] .wm-atlas-stage .maplibregl-ctrl-bottom-right {
   z-index: 2;
@@ -765,6 +894,49 @@ input::placeholder {
   text-shadow:
     0 0 8px var(--shade),
     0 0 3px var(--shade);
+}
+/* Just wide enough for panels on the map (a laptop with display scaling):
+   narrower columns, so the city keeps the middle. */
+@media (max-width: 1359px) {
+  .wm-atlas[data-wide] .wm-atlas-head {
+    left: 28px;
+    width: 280px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-head h2 {
+    font-size: 40px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-list {
+    left: 18px;
+    width: 290px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-panel {
+    right: 28px;
+    width: 260px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-filter {
+    left: 316px;
+    right: 296px;
+    /* Clear of the map's credits line. */
+    bottom: 68px;
+  }
+}
+/* Short screens: tighten the column so the ten parks still fit. */
+@media (max-height: 760px) {
+  .wm-atlas[data-wide] .wm-atlas-head h2 {
+    font-size: 40px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-head p {
+    display: none;
+  }
+  .wm-atlas[data-wide] .wm-atlas-list {
+    top: 180px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-list button {
+    min-height: 34px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-photo {
+    display: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wm-atlas-photo img {
@@ -1482,555 +1654,230 @@ html[data-vt='back'] #main {
   }
 }
 
-/* ---------- Field guide: the clearing ----------
-   Eight cut-out animals standing in the Arturówek woodland (Guide.tsx).
-   Wide sections lay everything over one 1440:940 stage; narrower ones stack
-   heading, scene and field note. Colours are tokens, so the daylight cycle
-   recolours it like the rest of the page. */
-.wm-clearing {
-  container-type: inline-size;
-  /* Solid in the middle, clear at both ends: no seam with the canopy
-     backdrop above or below. The fades are eased over several stops, because
-     one straight ramp leaves a visible line where it turns solid. */
-  --solid: var(--bg);
-  --most: color-mix(in srgb, var(--bg) 85%, transparent);
-  --half: color-mix(in srgb, var(--bg) 50%, transparent);
-  --some: color-mix(in srgb, var(--bg) 15%, transparent);
-  background: linear-gradient(
-    180deg,
-    transparent,
-    var(--some) 60px,
-    var(--half) 130px,
-    var(--most) 200px,
-    var(--solid) 300px,
-    var(--solid) calc(100% - 300px),
-    var(--most) calc(100% - 200px),
-    var(--half) calc(100% - 130px),
-    var(--some) calc(100% - 60px),
-    transparent
-  );
-}
-.wm-cl-stage {
+/* ---------- Who shares the parks: the walk into the woodland ----------
+   Guide.tsx. The track is three screens tall and the view sticks inside it,
+   so the walk takes two screens of scrolling. */
+.wm-walk {
   position: relative;
-  max-width: 1600px;
-  margin: 0 auto;
-  aspect-ratio: 1440 / 940;
+  height: 300vh;
 }
-.wm-cl-ground {
-  position: absolute;
-  inset: 0;
+.wm-walk-hold {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 520px;
+  overflow: hidden;
 }
-.wm-cl-wood {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 88%;
-  /* The photo is only 900px wide: a touch of blur reads as depth of field
-     instead of softness, and pushes it behind the animals. */
-  filter: blur(1.2px) brightness(0.96);
-  mask-image:
-    linear-gradient(180deg, transparent, #000 42%, #000 84%, transparent),
-    linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-  mask-composite: intersect;
-}
-.wm-cl-wood img {
+/* Out of the page's dark at the top, and back into it at the foot, where the
+   tilted map is already waiting underneath. */
+.wm-walk-scene {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 50% 70%;
-  transition: opacity 2.4s ease;
-}
-.wm-cl-mist {
-  position: absolute;
-  left: -10%;
-  top: 52%;
-  width: 120%;
-  height: 16%;
-  pointer-events: none;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--mint) 16%, transparent),
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  mask-image: linear-gradient(
+    transparent,
+    rgba(0, 0, 0, 0.45) 8%,
+    #000 22%,
+    #000 87%,
+    rgba(0, 0, 0, 0.5) 95%,
     transparent
   );
-  animation: wm-cl-drift 22s ease-in-out infinite alternate;
 }
-.wm-cl-mist-low {
-  top: 70%;
-  animation-duration: 31s;
-  animation-direction: alternate-reverse;
-}
-.wm-cl-intro,
-.wm-cl-note {
-  z-index: 8;
-  text-shadow:
-    0 1px 3px var(--shade),
-    0 0 20px var(--shade);
-}
-.wm-cl-intro {
-  position: absolute;
-  left: 3.9%;
-  top: 44px;
-  width: 30%;
-  min-width: 330px;
-}
-.wm-cl-intro h2 {
+.wm-walk h2,
+.wm-walk h3,
+.wm-walk p {
   margin: 0;
-  font-size: clamp(44px, 5cqw, 72px);
-  font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: -0.03em;
-  color: var(--text);
 }
-.wm-cl-intro h2 span {
-  font-weight: 300;
-  font-style: italic;
-  color: var(--mint);
+.wm-walk-intro,
+.wm-walk-stop {
+  color: var(--cream);
+  text-shadow:
+    0 2px 6px var(--shade),
+    0 0 20px var(--shade),
+    0 0 48px var(--shade);
 }
-.wm-cl-intro p {
-  max-width: 340px;
-  margin: 22px 0 0;
-  font-size: 16px;
-  line-height: 1.7;
-  color: var(--label);
-}
-.wm-cl-note {
+.wm-walk-intro {
   position: absolute;
-  right: 3.9%;
-  top: 40px;
-  width: 27%;
-  min-width: 290px;
-  /* It floats over the scene, so it must never catch the pointer. */
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: 17%;
+  padding: 0 24px;
+  text-align: center;
   pointer-events: none;
 }
-.wm-cl-hint {
-  display: none;
-  margin: 0;
-  font-size: 15px;
+.wm-walk-intro h2 {
+  font-size: clamp(42px, 6.4vw, 96px);
+  font-weight: 300;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.wm-walk-intro h2 span {
+  display: block;
+  font-style: italic;
+}
+.wm-walk-intro p {
+  margin-top: 18px;
+  font-size: 17px;
   color: var(--label);
 }
-.wm-cl-fact {
+.wm-walk-stop {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.wm-walk-note {
+  position: absolute;
+  top: 11%;
+  width: min(34vw, 460px);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  animation: wm-fadein 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 10px;
 }
-.wm-cl-fact p,
-.wm-cl-fact h3,
-.wm-cl-fact dl,
-.wm-cl-fact dd {
-  margin: 0;
+.wm-walk-note[data-side='left'] {
+  left: 6vw;
 }
-.wm-cl-rank,
-.wm-cl-axis {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
+.wm-walk-note[data-side='right'] {
+  right: 6vw;
+  text-align: right;
+  align-items: flex-end;
 }
-.wm-cl-rank {
-  font-size: 12px;
-  font-weight: 500;
+.wm-walk-note h3 {
+  font-size: clamp(30px, 4.2vw, 62px);
+  font-weight: 300;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.wm-walk-note h3 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.16em;
+  transition: text-decoration-color 0.3s;
+}
+.wm-walk-note h3 button:hover,
+.wm-walk-note h3 button:focus-visible {
+  text-decoration-color: var(--mint);
+}
+.wm-walk-stop[data-on='1'] .wm-walk-note h3 button {
+  pointer-events: auto;
+}
+.wm-walk-note .wm-walk-latin {
+  margin-top: -4px;
+  font-size: 17px;
+  font-style: italic;
+  font-weight: 300;
   color: var(--mint);
 }
-.wm-cl-fact h3 {
-  font-size: 38px;
-  font-weight: 500;
-  line-height: 1.05;
-  letter-spacing: -0.02em;
-}
-.wm-cl-fact .wm-cl-latin {
-  margin-top: 4px;
-  font-size: 15px;
-  font-weight: 300;
-  font-style: italic;
-  color: var(--label);
-}
-.wm-cl-text {
-  font-size: 15px;
+.wm-walk-note p {
+  max-width: 34ch;
+  font-size: 16px;
   line-height: 1.6;
 }
-.wm-cl-fact dl {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
-}
-.wm-cl-fact dl > div {
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-}
-.wm-cl-fact dt {
-  font-size: 13px;
+.wm-walk-note .wm-walk-more {
   color: var(--label);
 }
-.wm-cl-fact dd {
-  font-size: 16px;
-  line-height: 31px;
-  color: var(--cream);
-}
-.wm-cl-fact .wm-cl-count dd {
-  font-size: 26px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.wm-cl-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 44px;
-}
-.wm-cl-bars span {
-  flex: 1;
-  background: var(--mint);
-  border-radius: 2px 2px 0 0;
-}
-.wm-cl-axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--label);
-}
-.wm-cl-go {
-  font-size: 14px;
-  color: var(--mint);
-}
-.wm-cl-touch {
-  display: none;
-}
-@media (hover: none) {
-  .wm-cl-mouse {
-    display: none;
-  }
-  .wm-cl-touch {
-    display: inline;
-  }
-}
-
-.wm-cl-animal {
+.wm-walk-hit {
   position: absolute;
+  z-index: 2;
+  display: none;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
-  font: inherit;
-  color: inherit;
-  transform-origin: 50% 100%;
-  transition: transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-tap-highlight-color: transparent;
 }
-/* A slightly larger target than the picture. */
-.wm-cl-animal::after {
-  content: '';
-  position: absolute;
-  inset: -8px;
-}
-.wm-clearing-in .wm-cl-animal {
-  animation: wm-cl-rise 1.1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-}
-.wm-cl-animal:focus-visible {
-  outline: 2px solid var(--frame);
-  outline-offset: 8px;
-  border-radius: 40%;
-}
-.wm-cl-cut,
-.wm-cl-layers {
-  display: block;
-}
-.wm-cl-cut {
-  transition: filter 0.6s;
-}
-.wm-cl-layers {
-  position: relative;
-  width: 100%;
-  isolation: isolate;
-  mask-image: linear-gradient(180deg, #000 var(--fade), transparent);
-}
-.wm-cl-layers img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  mix-blend-mode: plus-lighter;
-  transition: opacity 2.4s ease;
-}
-.wm-cl-shadow {
-  position: absolute;
-  z-index: -1;
-  left: 4%;
-  right: 4%;
-  bottom: -5%;
-  height: 20%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--shade) 85%, transparent),
-    transparent
-  );
-}
-.wm-cl-deer .wm-cl-shadow {
-  bottom: -3%;
-  height: 10%;
-}
-.wm-cl-tag {
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  translate: -50% 0;
-  padding-top: 2px;
-  white-space: nowrap;
-  font-size: 14px;
-  color: var(--text);
-  text-shadow:
-    0 1px 3px var(--shade),
-    0 0 6px var(--shade),
-    0 0 14px var(--shade);
-}
-.wm-cl-tag b {
-  margin-left: 8px;
-  font: 500 12px var(--mono);
-  color: var(--mint);
-}
-/* Monospace is for the counts; a status in words reads better in the UI face. */
-.wm-cl-tag b.wm-cl-words {
-  font-family: var(--font);
-}
-.wm-cl-animal.is-dim .wm-cl-cut {
-  filter: brightness(0.62) saturate(0.75);
-}
-.wm-cl-animal.is-lit {
-  z-index: 7;
-  transform: scale(1.07);
-}
-.wm-cl-animal.is-lit .wm-cl-cut {
-  filter: brightness(1.08)
-    drop-shadow(0 0 26px color-mix(in srgb, var(--mint) 38%, transparent));
-}
-.wm-cl-animal.is-lit .wm-cl-tag {
-  color: var(--cream);
-}
-
-/* Where each animal stands, and how big it is next to the others. */
-.wm-cl-deer {
-  left: 37.5%;
-  bottom: 20.7%;
-  width: 19.4%;
-  z-index: 1;
-}
-.wm-cl-boar {
-  left: 66.5%;
-  bottom: 21.8%;
-  width: 24%;
-  z-index: 1;
-}
-.wm-cl-hare {
-  left: 9.6%;
-  bottom: 21.8%;
-  width: 10.7%;
-  z-index: 2;
-}
-.wm-cl-fox {
-  left: 16.7%;
-  bottom: 5.9%;
-  width: 22.2%;
-  z-index: 3;
-}
-.wm-cl-badger {
-  left: 73.8%;
-  bottom: 6.9%;
-  width: 17.8%;
-  z-index: 4;
-}
-.wm-cl-marten {
-  left: 3.3%;
-  bottom: 4.3%;
-  width: 10.7%;
-  z-index: 4;
-}
-.wm-cl-squirrel {
-  left: 58.5%;
-  bottom: 8.5%;
-  width: 6.7%;
-  z-index: 5;
-}
-.wm-cl-hedgehog {
-  left: 46%;
-  bottom: 5.3%;
-  width: 5.8%;
-  z-index: 5;
-}
-
-@container (max-width: 1279px) {
-  .wm-cl-stage {
-    display: flex;
-    flex-direction: column;
-    aspect-ratio: auto;
-  }
-  .wm-cl-intro,
-  .wm-cl-note {
-    position: static;
+@media (max-width: 759px), (max-aspect-ratio: 9/10) {
+  .wm-walk-note,
+  .wm-walk-note[data-side='left'],
+  .wm-walk-note[data-side='right'] {
+    left: 20px;
+    right: 20px;
     width: auto;
-    min-width: 0;
-    padding: 32px 20px 0;
+    gap: 6px;
   }
-  .wm-cl-note {
-    /* Holds the tallest note, so tapping never shifts the page below. */
-    min-height: 420px;
-    padding-top: 28px;
-    padding-bottom: 24px;
-    pointer-events: auto;
+  .wm-walk-note[data-side='left'] {
+    top: 8%;
   }
-  .wm-cl-fact {
-    max-width: 520px;
+  .wm-walk-note[data-side='right'] {
+    top: 27%;
   }
-  .wm-cl-hint {
-    display: block;
+  .wm-walk-note h3 {
+    font-size: 30px;
   }
-  .wm-cl-ground {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    margin-top: 8px;
-    aspect-ratio: 390 / 500;
-    /* Only sideways, for the drifting mist: a lifted animal may rise past
-       the top. */
-    overflow-x: clip;
+  .wm-walk-note p {
+    font-size: 14px;
+    line-height: 1.5;
   }
-  .wm-cl-tag {
-    font-size: 12px;
+  .wm-walk-note .wm-walk-latin {
+    font-size: 14px;
   }
-  .wm-cl-tag b {
-    margin-left: 5px;
-    font-size: 11px;
-  }
-  .wm-cl-deer {
-    left: 8%;
-    bottom: 50%;
-    width: 32%;
-  }
-  .wm-cl-boar {
-    left: 52%;
-    bottom: 50%;
-    width: 41%;
-  }
-  .wm-cl-hare {
-    left: 6%;
-    bottom: 7%;
-    width: 17%;
-  }
-  .wm-cl-fox {
-    left: 4%;
-    bottom: 27%;
-    width: 36%;
-  }
-  .wm-cl-badger {
-    left: 66%;
-    bottom: 27%;
-    width: 29%;
-  }
-  .wm-cl-marten {
-    left: 44%;
-    bottom: 30%;
-    width: 17%;
-  }
-  .wm-cl-squirrel {
-    left: 40%;
-    bottom: 9%;
-    width: 11%;
-  }
-  .wm-cl-hedgehog {
-    left: 72%;
-    bottom: 7%;
-    width: 10%;
+  .wm-walk-note .wm-walk-more {
+    display: none;
   }
 }
-@container (max-width: 639px) {
-  .wm-cl-tag {
-    text-align: center;
-    line-height: 1.25;
-  }
-  /* "not seen lately" beside a name is wider than the space between animals. */
-  .wm-cl-tag b.wm-cl-words {
-    display: block;
-    margin: 0;
+@media (max-height: 700px) {
+  .wm-walk-note .wm-walk-more {
+    display: none;
   }
 }
-/* The wider, flatter scene needs its own placement: with the phone's, the
-   deer's antlers left the top and the fox covered its name. */
-@container (min-width: 640px) and (max-width: 1279px) {
-  .wm-cl-ground {
-    max-width: 1100px;
-    margin-inline: auto;
-    aspect-ratio: 1 / 0.82;
-  }
-  .wm-cl-deer {
-    left: 12%;
-    bottom: 54%;
-    width: 26%;
-  }
-  .wm-cl-boar {
-    left: 55%;
-    bottom: 54%;
-    width: 32%;
-  }
-  .wm-cl-hare {
-    left: 12%;
-    bottom: 7%;
-    width: 14%;
-  }
-  .wm-cl-fox {
-    left: 6%;
-    bottom: 28%;
-    width: 29.5%;
-  }
-  .wm-cl-badger {
-    left: 69%;
-    bottom: 28%;
-    width: 23.5%;
-  }
-  .wm-cl-marten {
-    left: 45%;
-    bottom: 30%;
-    width: 14%;
-  }
-  .wm-cl-squirrel {
-    left: 43%;
-    bottom: 9%;
-    width: 9%;
-  }
-  .wm-cl-hedgehog {
-    left: 73%;
-    bottom: 7%;
-    width: 8%;
-  }
+
+/* Reduced motion, or no WebGL: the eight as an ordinary page. */
+.wm-walk[data-flat] {
+  height: auto;
 }
-@keyframes wm-cl-rise {
-  from {
-    opacity: 0;
-    translate: 0 28px;
-  }
+.wm-walk[data-flat] .wm-walk-hold {
+  position: static;
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 48px 32px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 64px 24px;
 }
-@keyframes wm-cl-drift {
-  from {
-    transform: translateX(-6%);
-  }
-  to {
-    transform: translateX(6%);
-  }
+.wm-walk[data-flat] .wm-walk-intro {
+  position: static;
+  grid-column: 1 / -1;
+  padding: 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .wm-clearing-in .wm-cl-animal,
-  .wm-cl-mist,
-  .wm-cl-fact {
-    animation: none;
-  }
-  .wm-cl-animal,
-  .wm-cl-cut,
-  .wm-cl-layers img,
-  .wm-cl-wood img {
-    transition: none;
-  }
+.wm-walk[data-flat] .wm-walk-stop {
+  display: contents;
+}
+.wm-walk[data-flat] .wm-walk-note {
+  position: static;
+  width: auto;
+  align-items: center;
+  text-align: center;
+}
+.wm-walk[data-flat] .wm-walk-note img {
+  height: 150px;
+  width: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+.wm-walk[data-flat] .wm-walk-note h3 {
+  font-size: 30px;
+}
+.wm-walk[data-flat] .wm-walk-note h3 button {
+  pointer-events: auto;
 }
 
 /* 404: an empty camera-trap frame. Corner brackets, a blinking REC dot and a
@@ -2120,6 +1967,11 @@ html[data-vt='back'] #main {
   position: relative;
   isolation: isolate;
 }
+.wm-pond-content p {
+  text-shadow:
+    0 1px 3px rgba(3, 6, 5, 0.9),
+    0 0 18px rgba(3, 6, 5, 0.8);
+}
 .wm-pond-photo {
   position: absolute;
   z-index: -1;
@@ -2173,8 +2025,8 @@ html[data-vt='back'] #main {
   background:
     radial-gradient(
       ellipse 34% 40% at 71% 52%,
-      rgba(3, 6, 5, 0.5),
-      rgba(3, 6, 5, 0.22) 55%,
+      rgba(3, 6, 5, 0.66),
+      rgba(3, 6, 5, 0.38) 55%,
       transparent 100%
     ),
     radial-gradient(

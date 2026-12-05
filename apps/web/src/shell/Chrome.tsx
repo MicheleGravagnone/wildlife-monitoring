@@ -389,7 +389,6 @@ export function Footer() {
           justifyContent: 'space-between',
           gap: 24,
           paddingTop: 28,
-          borderTop: '1px solid var(--hairline)',
         }}
       >
         <div
@@ -454,17 +453,17 @@ export function Footer() {
                 lineHeight: 1.6,
               }}
             >
-            {CREDITS.map((c) => (
-              <a
-                key={c.what}
-                href={c.page}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: 'var(--muted)', textDecoration: 'none' }}
-              >
-                {c.what}: {c.artist}, {c.lic}
-              </a>
-            ))}
+              {CREDITS.map((c) => (
+                <a
+                  key={c.what}
+                  href={c.page}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: 'var(--muted)', textDecoration: 'none' }}
+                >
+                  {c.what}: {c.artist}, {c.lic}
+                </a>
+              ))}
             </div>
             <p
               style={{

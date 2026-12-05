@@ -63,28 +63,8 @@ export function Overview() {
   // motion pins it to 0.
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
-  const [seen, setSeen] = useState<Record<number, boolean>>({ 0: true });
 
   useSectionPeek(SECTIONS);
-
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (!e.isIntersecting) continue;
-          const i = SECTIONS.findIndex((s) => s.id === e.target.id);
-          if (i > 0) setSeen((s) => (s[i] ? s : { ...s, [i]: true }));
-          io.unobserve(e.target);
-        }
-      },
-      { rootMargin: '0px 0px 8% 0px' },
-    );
-    SECTIONS.slice(1).forEach((s) => {
-      const el = document.getElementById(s.id);
-      if (el) io.observe(el);
-    });
-    return () => io.disconnect();
-  }, []);
 
   // Keep the scroll handler's copy current, and re-measure when the
   // reduced-motion setting flips mid-session.
@@ -96,26 +76,42 @@ export function Overview() {
   useEffect(() => {
     landing.set({ active: true, attached: true });
     let raf = 0;
+    // Where the hero is drawn, easing towards where the scroll has got to:
+    // a mouse wheel moves the page in steps, and the frame should not.
+    let shown = -1;
+    let last = 0;
 
-    const measure = () => {
+    const measure = (time = performance.now()) => {
       raf = 0;
       const y = window.scrollY;
       const vh = window.innerHeight;
       const still = reducedRef.current;
       const hero = document.getElementById('wm-top');
       if (hero) {
-        const hp = still
+        const target = still
           ? 0
           : Math.min(1, Math.max(0, y / (hero.offsetHeight || vh)));
-        hero.style.setProperty('--hp', hp.toFixed(4));
+        const dt = Math.min(64, time - last);
+        shown =
+          shown < 0 || still
+            ? target
+            : shown + (target - shown) * (1 - Math.exp(-dt / 90));
+        if (Math.abs(target - shown) < 0.0005) shown = target;
+        else raf = requestAnimationFrame(measure);
+        const k = Math.min(1, shown / 0.45);
+        hero.style.setProperty('--hp', shown.toFixed(4));
+        hero.style.setProperty('--open', (k * k * (3 - 2 * k)).toFixed(4));
       }
+      last = time;
 
       const { attached } = landing.get();
       if (attached && y > 40) landing.set({ attached: false });
       else if (!attached && y < 20) landing.set({ attached: true });
     };
     const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
+      if (raf) return;
+      last = performance.now() - 16;
+      raf = requestAnimationFrame(measure);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
@@ -155,36 +151,33 @@ export function Overview() {
     },
   };
 
-  const sectionStyle: CSSProperties = {
-    maxWidth: 1360,
-    margin: '0 auto',
-    boxSizing: 'border-box',
-    padding: mobile ? '40px 16px' : '60px 40px',
-  };
-  const secCls = (i: number) => (seen[i] ? 'wm-sec-in' : 'wm-sec-wait');
-
   return (
-    <div>
+    // One ground for the whole page: sections overlap and dissolve into each
+    // other on it, so nothing shows through between them. `clip` trims the
+    // pond where it reaches past the footer.
+    <div
+      style={{
+        position: 'relative',
+        overflow: 'clip',
+        background: 'var(--bg)',
+      }}
+    >
       <Hero data={data} onRange={setRange} loading={summary.isPending} />
       <section
         id="wm-guide"
         aria-label="Field guide"
-        // Full-bleed, unlike the other sections. Its entrance is its own: the
-        // animals rise one after another.
-        className={seen[1] ? 'wm-clearing-in' : 'wm-sec-wait'}
-        style={{ padding: mobile ? '16px 0' : '24px 0' }}
+        // Above the map's flight, which starts under its faded foot.
+        style={{ position: 'relative', zIndex: 2 }}
       >
         <Guide data={data} />
       </section>
       <section
         id="wm-map"
         aria-label="Where they move"
-        className={secCls(2)}
-        // Full-bleed, and above the pond, which reaches up behind it.
+        // Above the pond, which reaches up behind it.
         style={{
           position: 'relative',
           zIndex: 1,
-          padding: mobile ? '40px 0' : '36px 0 60px',
         }}
       >
         <MapSection data={data} />
@@ -193,11 +186,9 @@ export function Overview() {
         id="wm-rhythm"
         aria-label="Daily rhythm"
         style={{
-          ...sectionStyle,
-          // The pond behind the clock is full-bleed and fades in behind the
-          // map, so the section only needs side padding; the tight top
-          // margin keeps the clock close to the map.
-          margin: `${mobile ? -24 : -36}px auto 0`,
+          maxWidth: 1360,
+          margin: '0 auto',
+          boxSizing: 'border-box',
           padding: mobile ? '0 16px' : '0 40px',
         }}
       >

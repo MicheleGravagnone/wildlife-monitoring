@@ -88,6 +88,7 @@ uniform vec2 u_edge;       // where the soft top and bottom edges start (0–1 o
 uniform float u_time;      // seconds, for the water and the grain
 uniform float u_ripple;    // 0 freezes the water (reduced motion)
 uniform vec2 u_res;        // canvas pixels
+uniform vec2 u_glint;      // a far light on the water: x across the frame, strength
 
 // 2D simplex noise (Ashima / Stefan Gustavson, MIT).
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -182,6 +183,19 @@ void main() {
   // even where the reflection is flat.
   col += water * smoothstep(0.6, 1.0, n2) * 0.03 * (w.z + 0.6 * (w.y + w.w));
 
+  // The park's light from the map above, caught on the pond: a column under
+  // its place on screen, broken up and swayed by the same ripples, only where
+  // the matte says there is water.
+  if (u_glint.y > 0.0) {
+    float dx = (v_uv.x - u_glint.x + n1 * 0.012 + n2 * 0.006) * u_res.x / u_res.y;
+    float spread = mix(0.012, 0.05, smoothstep(0.45, 0.85, v_uv.y));
+    float column = exp(-dx * dx / (spread * spread));
+    float broken = 0.25 + 0.75 * smoothstep(-0.15, 0.75, n2 + 0.45 * n1);
+    float reach = smoothstep(0.42, 0.54, v_uv.y) * smoothstep(0.84, 0.62, v_uv.y);
+    vec3 lamp = vec3(1.0, 0.87, 0.62) * column * broken * reach * water * u_glint.y;
+    col = 1.0 - (1.0 - col) * (1.0 - clamp(lamp, 0.0, 1.0));
+  }
+
   // Fine grain, a touch stronger in the dark like a real sensor.
   float g = hash(v_uv * u_res + fract(u_time * 13.0) * 91.0) - 0.5;
   col += g * (0.014 + 0.03 * w.x);
@@ -198,6 +212,8 @@ export interface DrawState {
   edgeBottom: number;
   time: number;
   ripple: boolean;
+  /** A light reflected on the water: where across the frame (0–1), how bright. */
+  glint?: { x: number; strength: number };
 }
 
 const same = (a: Weights, b: Weights) =>
@@ -282,6 +298,7 @@ export class DayScene {
       'u_time',
       'u_ripple',
       'u_res',
+      'u_glint',
     ])
       this.u[name] = gl.getUniformLocation(prog, name);
 
@@ -311,7 +328,14 @@ export class DayScene {
         if (gl.isContextLost()) return;
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, t);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          img,
+        );
         // Mipmaps: smaller, pre-blurred copies the blur reads from.
         gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(
@@ -373,6 +397,7 @@ export class DayScene {
     gl.uniform1f(this.u.u_time, s.time);
     gl.uniform1f(this.u.u_ripple, s.ripple ? 1 : 0);
     gl.uniform2f(this.u.u_res, c.width, c.height);
+    gl.uniform2f(this.u.u_glint, s.glint?.x ?? 0, s.glint?.strength ?? 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -392,7 +417,11 @@ const smooth = (a: number, b: number, x: number) => {
  * How much of each photo to use at a (fractional) local hour, given today's
  * sunrise and sunset. At most two looks are ever mixed.
  */
-export function lookWeights(h: number, sunrise: number, sunset: number): Weights {
+export function lookWeights(
+  h: number,
+  sunrise: number,
+  sunset: number,
+): Weights {
   // Key moments: [hour, look index]. Night 0, dawn 1, day 2, dusk 3.
   const keys: [number, number][] = [
     [sunrise - 1.4, 0],
