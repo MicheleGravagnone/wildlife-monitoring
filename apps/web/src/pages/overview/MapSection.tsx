@@ -12,7 +12,7 @@ import { useNavigate } from 'react-router';
 import { useParkStats } from '../../api/hooks';
 import { Loader } from '../../components/Loader';
 import { LoadError } from '../../components/ui';
-import { useViewportWidth } from '../../lib/hooks';
+import { useReducedMotion, useViewportWidth } from '../../lib/hooks';
 import {
   buildings,
   outline,
@@ -20,26 +20,36 @@ import {
   river,
   roads,
 } from '../../lib/lodzMap';
-import { parkLook } from '../../lib/parks';
+import { PARKS, parkLook } from '../../lib/parks';
 import { SPECIES } from '../../lib/species';
 import { ago } from '../../lib/time';
 import { labelSide, rankParks, sightingsText, type AtlasPark } from './atlas';
+import { smooth } from './flight';
 import type { Daylight } from '../../lib/timeTheme';
 import type { OverviewData } from './Overview';
 
 const HeatMap = lazy(() => import('./HeatMap'));
 
+/** North to south: the order the park lights come up as the map surfaces. */
+const NORTH_FIRST = [...PARKS].sort((a, b) => b.lat - a.lat).map((p) => p.slug);
+
 /** Below this width the panels leave the map and stack around it. */
-const WIDE = 1280;
-const WIDE_INSETS = { top: 100, right: 430, bottom: 190, left: 430 };
+const WIDE = 1100;
+const WIDE_INSETS = { top: 110, right: 430, bottom: 170, left: 430 };
+const SNUG = 1360;
+const SNUG_INSETS = { top: 90, right: 320, bottom: 170, left: 340 };
 const NARROW_INSETS = { top: 40, right: 40, bottom: 40, left: 40 };
 
 export function MapSection({ data }: { data: OverviewData }) {
   const navigate = useNavigate();
-  const wide = useViewportWidth() >= WIDE;
+  const width = useViewportWidth();
+  const wide = width >= WIDE;
+  const wideInsets = width >= SNUG ? WIDE_INSETS : SNUG_INSETS;
   const [species, setSpecies] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
+
+  const flight = useFlight(() => setSelected(null));
 
   const filtered = useParkStats({
     from: data.from,
@@ -64,15 +74,23 @@ export function MapSection({ data }: { data: OverviewData }) {
 
   const pick = (name: string) => setSelected((s) => (s === name ? null : name));
 
-  // Mouse only: a tap would otherwise "hover" and then select in one go.
-  const hover = (name: string) => ({
-    onPointerEnter: (e: { pointerType: string }) => {
-      if (e.pointerType === 'mouse') setHovered(name);
-    },
-    onPointerLeave: () => setHovered(null),
-    onFocus: () => setHovered(name),
-    onBlur: () => setHovered(null),
-  });
+  // Previews only where the panel floats beside the list. Stacked, the panel
+  // sits above it, so previewing would move the row out from under the finger
+  // or pointer before the click landed. Taps never preview, and focus only
+  // does when it came from the keyboard.
+  const hover = (name: string) =>
+    wide
+      ? {
+          onPointerEnter: (e: { pointerType: string }) => {
+            if (e.pointerType === 'mouse') setHovered(name);
+          },
+          onPointerLeave: () => setHovered(null),
+          onFocus: (e: { currentTarget: Element }) => {
+            if (e.currentTarget.matches(':focus-visible')) setHovered(name);
+          },
+          onBlur: () => setHovered(null),
+        }
+      : {};
 
   const marker = (p: AtlasPark) => {
     const name = p.park.name;
@@ -81,6 +99,7 @@ export function MapSection({ data }: { data: OverviewData }) {
         type="button"
         className="wm-pin"
         data-side={labelSide(p.park)}
+        data-park={p.park.slug}
         data-on={activeName === name || undefined}
         data-quiet={(!offline && !p.sightings) || undefined}
         aria-pressed={selected === name}
@@ -88,7 +107,10 @@ export function MapSection({ data }: { data: OverviewData }) {
         onClick={() => pick(name)}
         {...hover(name)}
         style={
-          { '--dot': `${10 + Math.sqrt(p.share) * 10}px` } as CSSProperties
+          {
+            '--dot': `${10 + Math.sqrt(p.share) * 10}px`,
+            '--n': NORTH_FIRST.indexOf(p.park.slug),
+          } as CSSProperties
         }
       >
         <span className="wm-pin-dot" aria-hidden="true" />
@@ -102,8 +124,10 @@ export function MapSection({ data }: { data: OverviewData }) {
 
   const animal = species ?? 'All animals';
 
-  return (
-    <div className="wm-atlas" data-wide={wide || undefined}>
+  // Wide screens lay the panels over the map, so they ride the flight with
+  // it; narrower ones keep them below, as ordinary page.
+  const panels = (
+    <>
       <div className="wm-atlas-head">
         <h2>
           Ten green islands in <em>a city of brick</em>
@@ -112,32 +136,6 @@ export function MapSection({ data }: { data: OverviewData }) {
           The heat follows the animals. Choose a park to move closer, or one
           animal to see where it keeps to.
         </p>
-      </div>
-
-      <div className="wm-atlas-stage">
-        <NearViewport>
-          <Suspense
-            fallback={<Loader overlay size={64} label="Loading the map" />}
-          >
-            <HeatMap
-              parks={ranked}
-              selected={selected}
-              insets={wide ? WIDE_INSETS : NARROW_INSETS}
-              marker={marker}
-              onClear={() => setSelected(null)}
-              fallback={<SchematicMap parks={ranked} marker={marker} />}
-            />
-          </Suspense>
-        </NearViewport>
-        {selected && (
-          <button
-            type="button"
-            className="wm-atlas-out"
-            onClick={() => setSelected(null)}
-          >
-            Whole city
-          </button>
-        )}
       </div>
 
       <div className="wm-atlas-filter">
@@ -229,8 +227,109 @@ export function MapSection({ data }: { data: OverviewData }) {
           />
         )}
       </div>
+    </>
+  );
+
+  return (
+    <div
+      className="wm-atlas"
+      data-wide={wide || undefined}
+      data-lit={flight.lit || undefined}
+      data-arrived={flight.arrived || undefined}
+      data-flat={flight.flat || undefined}
+    >
+      {/* The track is tall; the view sticks inside it while the scroll
+          flies the camera from the woods to the city. The page itself
+          scrolls as ever. */}
+      <div className="wm-flight" ref={flight.track}>
+        <div className="wm-flight-hold" ref={flight.hold}>
+          <div className="wm-atlas-stage">
+            <NearViewport>
+              <Suspense
+                fallback={<Loader overlay size={64} label="Loading the map" />}
+              >
+                <HeatMap
+                  parks={ranked}
+                  selected={selected}
+                  track={flight.track}
+                  onFlight={flight.onFlight}
+                  onFail={flight.ground}
+                  insets={wide ? wideInsets : NARROW_INSETS}
+                  marker={marker}
+                  onClear={() => setSelected(null)}
+                  fallback={<SchematicMap parks={ranked} marker={marker} />}
+                />
+              </Suspense>
+            </NearViewport>
+            {selected && (
+              <button
+                type="button"
+                className="wm-atlas-out"
+                onClick={() => setSelected(null)}
+              >
+                Whole city
+              </button>
+            )}
+          </div>
+
+          <p className="wm-flight-lines">
+            <span ref={flight.first}>
+              That woodland is Arturówek, on the city's northern edge.
+            </span>{' '}
+            <span ref={flight.second}>Rise above it.</span>
+          </p>
+          {wide && panels}
+        </div>
+      </div>
+      {!wide && panels}
     </div>
   );
+}
+
+/** The page's side of the flight: what the map's progress changes around it.
+ * `flat` means no flight (reduced motion, or no real map to fly). */
+function useFlight(onLeave: () => void) {
+  const track = useRef<HTMLDivElement>(null);
+  const hold = useRef<HTMLDivElement>(null);
+  const first = useRef<HTMLSpanElement>(null);
+  const second = useRef<HTMLSpanElement>(null);
+  const still = useReducedMotion();
+  const [broken, setBroken] = useState(false);
+  const [lit, setLit] = useState(false);
+  const [arrived, setArrived] = useState(false);
+  const flat = still || broken;
+
+  const onFlight = (p: number) => {
+    hold.current?.style.setProperty('--ui', smooth(0.74, 0.94, p).toFixed(3));
+    const show = (el: HTMLElement | null, o: number, drift: number) => {
+      if (!el) return;
+      el.style.opacity = o.toFixed(3);
+      el.style.translate = `0 ${drift.toFixed(1)}px`;
+    };
+    show(first.current, 1 - smooth(0.26, 0.36, p), -p * 90);
+    show(
+      second.current,
+      smooth(0.34, 0.44, p) * (1 - smooth(0.62, 0.74, p)),
+      (0.54 - p) * 90,
+    );
+    // The park lights come on during the climb, and stay on.
+    if (p > 0.62) setLit(true);
+    setArrived(p > 0.86);
+    // Scrolling back into the flight hands the camera back to the scroll.
+    if (p < 0.8) onLeave();
+  };
+
+  return {
+    track,
+    hold,
+    first,
+    second,
+    onFlight,
+    flat,
+    lit: lit || flat,
+    arrived: arrived || flat,
+    ground: () => setBroken(true),
+  };
 }
 
 /** "European hedgehog" → "Hedgehog": the nine filters have to fit under the
@@ -336,7 +435,9 @@ function NearViewport({ children }: { children: ReactNode }) {
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) setNear(true);
       },
-      { rootMargin: '600px 0px' },
+      // Early, from the top of the page: the map needs the time to fetch the
+      // whole flight before it is seen.
+      { rootMargin: '250% 0px' },
     );
     io.observe(el);
     return () => io.disconnect();

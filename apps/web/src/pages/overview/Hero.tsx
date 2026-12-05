@@ -45,6 +45,10 @@ export function Hero({
   const mobile = useIsMobile();
   const tablet = useIsTablet();
   const pad = mobile ? 8 : PAD_DESKTOP;
+  const frame = mobile ? 6 : 10;
+  // How far the photo reaches past the framed card, under the frame and the
+  // section's padding, ready to be uncovered.
+  const edge = pad + frame;
   const [intro, setIntro] = useState(shouldPlayIntro);
   useEffect(() => {
     if (!intro) return;
@@ -129,20 +133,28 @@ export function Hero({
     <section
       id="wm-top"
       aria-label="Welcome"
-      style={{ padding: pad, boxSizing: 'border-box' }}
-    >
-      <div
-        style={{
+      style={
+        {
+          padding: pad,
+          boxSizing: 'border-box',
           position: 'relative',
-          // --hp (0 to 1) is how far the hero has scrolled away; Overview
-          // writes it on #wm-top so these styles follow without re-renders.
-          padding: `calc(${mobile ? 6 : 10}px + var(--hp, 0) * ${mobile ? 6 : 14}px)`,
-          borderRadius: `calc(${mobile ? 26 : 36}px + var(--hp, 0) * 22px)`,
-          background: intro ? 'transparent' : 'var(--frame)',
-          transformOrigin: '50% 100%',
-          transform: 'scale(calc(1 - var(--hp, 0) * 0.07))',
-        }}
-      >
+          '--edge': `${edge}px`,
+        } as CSSProperties
+      }
+    >
+      {/* The mint frame is its own layer behind the photo: opening only
+          changes what is clipped, so nothing is laid out again mid-scroll.
+          Overview writes --open (0 framed, 1 open) and --hp on #wm-top. */}
+      {!intro && (
+        <div
+          aria-hidden="true"
+          className="wm-hero-frame"
+          style={{
+            clipPath: `inset(calc((1 - var(--open, 0)) * ${pad}px) round calc((1 - var(--open, 0)) * ${mobile ? 26 : 36}px))`,
+          }}
+        />
+      )}
+      <div style={{ position: 'relative', padding: frame }}>
         {intro && (
           <FrameDraw
             thickness={mobile ? 6 : 10}
@@ -154,8 +166,6 @@ export function Hero({
         <div
           style={{
             position: 'relative',
-            overflow: 'hidden',
-            borderRadius: `calc(${mobile ? 20 : 28}px + var(--hp, 0) * 18px)`,
             // On phones the card grows with its content (see the flow
             // wrapper below) instead of using a fixed height.
             ...(mobile
@@ -163,127 +173,136 @@ export function Hero({
               : {
                   height: `clamp(480px, calc(100svh - ${pad * 2 + 20}px), 1100px)`,
                 }),
-            background: 'var(--bg)',
-            filter: 'brightness(calc(1 - var(--hp, 0) * 0.5))',
           }}
         >
-          <BlendImg
-            className="wm-kb"
-            daylight={data.daylight}
-            layer="forest"
-            alt="Aerial photograph of a road curving through dense conifer forest"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              // Depth: the forest sinks slowly as you scroll away while the
-              // title rises faster and slips under the crowns layer.
-              translate: '0 calc(var(--hp, 0) * 90px)',
-            }}
-          />
           <div
-            aria-hidden="true"
+            className="wm-hero-bleed"
             style={{
-              position: 'absolute',
-              inset: 0,
-              background:
-                'linear-gradient(90deg, color-mix(in srgb, var(--shade) 55%, transparent) 0%, color-mix(in srgb, var(--shade) 12%, transparent) 50%, color-mix(in srgb, var(--shade) 62%, transparent) 100%), linear-gradient(0deg, color-mix(in srgb, var(--shade) 94%, transparent) 0%, color-mix(in srgb, var(--shade) 55%, transparent) 28%, color-mix(in srgb, var(--shade) 0%, transparent) 50%)',
-            }}
-          />
-          {!mobile && <Notch intro={intro} />}
-          {!mobile && <Pager />}
-
-          <h1
-            className="wm-rise"
-            style={{
-              position: 'absolute',
-              translate: '0 calc(var(--hp, 0) * -150px)',
-              zIndex: 2,
-              margin: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              pointerEvents: 'none',
-              fontWeight: 400,
-              ...(mobile
-                ? { left: 22, top: 150 }
-                : { left: tablet ? '9%' : '13%', top: '23%' }),
+              clipPath: `inset(calc((1 - var(--open, 0)) * var(--edge)) round calc((1 - var(--open, 0)) * ${mobile ? 20 : 28}px))`,
             }}
           >
-            <span
+            <BlendImg
+              className="wm-kb"
+              daylight={data.daylight}
+              layer="forest"
+              alt="Aerial photograph of a road curving through dense conifer forest"
               style={{
-                letterSpacing: '-0.02em',
-                lineHeight: 1,
-                color: 'var(--title)',
-                marginLeft: mobile ? 4 : 10,
-                fontSize: mobile
-                  ? 34
-                  : tablet
-                    ? 'clamp(26px, min(3.6vw, 6svh), 44px)'
-                    : 'clamp(30px, min(4.4vw, 7svh), 66px)',
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                // Depth: the forest sinks slowly as you scroll away while the
+                // title rises faster and slips under the crowns layer.
+                translate: '0 calc(var(--hp, 0) * 90px)',
               }}
-            >
-              the city's
-            </span>
-            <span
+            />
+            <div
+              aria-hidden="true"
               style={{
-                fontWeight: 700,
-                letterSpacing: '-0.04em',
-                lineHeight: 0.8,
-                margin: mobile ? '6px 0' : '10px 0 6px',
+                position: 'absolute',
+                inset: 0,
                 background:
-                  'linear-gradient(180deg,var(--title-hi) 0%,var(--title-lo) 100%)',
-                WebkitBackgroundClip: 'text',
-                backgroundClip: 'text',
-                color: 'transparent',
-                fontSize: mobile
-                  ? 132
-                  : tablet
-                    ? 'min(14vw, 30svh)'
-                    : 'clamp(110px, min(21vw, 33svh), 320px)',
+                  'linear-gradient(90deg, color-mix(in srgb, var(--shade) 55%, transparent) 0%, color-mix(in srgb, var(--shade) 12%, transparent) 50%, color-mix(in srgb, var(--shade) 62%, transparent) 100%), linear-gradient(0deg, color-mix(in srgb, var(--shade) 94%, transparent) 0%, color-mix(in srgb, var(--shade) 55%, transparent) 28%, color-mix(in srgb, var(--shade) 0%, transparent) 50%)',
               }}
-            >
-              WILD
-            </span>
-            <span
+            />
+            <div className="wm-hero-box">
+              <h1
+                className="wm-rise"
+                style={{
+                  position: 'absolute',
+                  translate: '0 calc(var(--hp, 0) * -150px)',
+                  zIndex: 2,
+                  margin: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  pointerEvents: 'none',
+                  fontWeight: 400,
+                  ...(mobile
+                    ? { left: 22, top: 150 }
+                    : { left: tablet ? '9%' : '13%', top: '23%' }),
+                }}
+              >
+                <span
+                  style={{
+                    letterSpacing: '-0.02em',
+                    lineHeight: 1,
+                    color: 'var(--title)',
+                    marginLeft: mobile ? 4 : 10,
+                    fontSize: mobile
+                      ? 34
+                      : tablet
+                        ? 'clamp(26px, min(3.6vw, 6svh), 44px)'
+                        : 'clamp(30px, min(4.4vw, 7svh), 66px)',
+                  }}
+                >
+                  the city's
+                </span>
+                <span
+                  style={{
+                    fontWeight: 700,
+                    letterSpacing: '-0.04em',
+                    lineHeight: 0.8,
+                    margin: mobile ? '6px 0' : '10px 0 6px',
+                    background:
+                      'linear-gradient(180deg,var(--title-hi) 0%,var(--title-lo) 100%)',
+                    WebkitBackgroundClip: 'text',
+                    backgroundClip: 'text',
+                    color: 'transparent',
+                    fontSize: mobile
+                      ? 132
+                      : tablet
+                        ? 'min(14vw, 30svh)'
+                        : 'clamp(110px, min(21vw, 33svh), 320px)',
+                  }}
+                >
+                  WILD
+                </span>
+                <span
+                  style={{
+                    letterSpacing: '-0.02em',
+                    lineHeight: 1,
+                    color: 'var(--title)',
+                    alignSelf: 'flex-end',
+                    fontSize: mobile
+                      ? 30
+                      : tablet
+                        ? 'clamp(26px, min(3.6vw, 6svh), 44px)'
+                        : 'clamp(30px, min(4.4vw, 7svh), 66px)',
+                  }}
+                >
+                  side of Łódź
+                </span>
+              </h1>
+            </div>
+            <BlendImg
+              className="wm-kb"
+              daylight={data.daylight}
+              layer="crowns"
+              alt=""
+              aria-hidden="true"
               style={{
-                letterSpacing: '-0.02em',
-                lineHeight: 1,
-                color: 'var(--title)',
-                alignSelf: 'flex-end',
-                fontSize: mobile
-                  ? 30
-                  : tablet
-                    ? 'clamp(26px, min(3.6vw, 6svh), 44px)'
-                    : 'clamp(30px, min(4.4vw, 7svh), 66px)',
+                position: 'absolute',
+                translate: '0 calc(var(--hp, 0) * 90px)',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                pointerEvents: 'none',
+                zIndex: 3,
+                filter: 'brightness(0.86)',
+                WebkitMaskImage:
+                  'radial-gradient(ellipse 32% 19% at 36% 47%, #000 55%, transparent 100%)',
+                maskImage:
+                  'radial-gradient(ellipse 32% 19% at 36% 47%, #000 55%, transparent 100%)',
               }}
-            >
-              side of Łódź
-            </span>
-          </h1>
-          <BlendImg
-            className="wm-kb"
-            daylight={data.daylight}
-            layer="crowns"
-            alt=""
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              translate: '0 calc(var(--hp, 0) * 90px)',
-              inset: 0,
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              pointerEvents: 'none',
-              zIndex: 3,
-              filter: 'brightness(0.86)',
-              WebkitMaskImage:
-                'radial-gradient(ellipse 32% 19% at 36% 47%, #000 55%, transparent 100%)',
-              maskImage:
-                'radial-gradient(ellipse 32% 19% at 36% 47%, #000 55%, transparent 100%)',
-            }}
-          />
+            />
+            {/* As the frame opens, the forest sinks into the page's own
+              colour, which is where the next section begins. */}
+            <div aria-hidden="true" className="wm-hero-sink" />
+          </div>
+          {!mobile && <Notch intro={intro} />}
+          {!mobile && <Pager />}
           {/* Phones stack the visitor card and the summary in normal flow
               under the title, so they can never overlap; wider screens
               keep the absolute composition (display: contents). */}
@@ -592,8 +611,7 @@ function Pager() {
               boxSizing: 'border-box',
               border: '2px solid var(--text)',
               marginBottom: 8,
-              transition:
-                'background .4s, transform .5s var(--spring)',
+              transition: 'background .4s, transform .5s var(--spring)',
               ...(i === section
                 ? { background: 'var(--text)', transform: 'scale(1.3)' }
                 : { background: 'transparent' }),
