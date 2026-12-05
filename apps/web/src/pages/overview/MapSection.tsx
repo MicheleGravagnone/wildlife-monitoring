@@ -2,263 +2,327 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router';
-import { useBubbleProps } from '../../components/Bubble';
+import { useParkStats } from '../../api/hooks';
 import { Loader } from '../../components/Loader';
 import { LoadError } from '../../components/ui';
-import { useIsMobile } from '../../lib/hooks';
+import { useViewportWidth } from '../../lib/hooks';
 import {
   buildings,
-  labels,
   outline,
   parkShapes,
   river,
   roads,
-  streets,
-  trees,
 } from '../../lib/lodzMap';
-import { parkBubble } from '../bubbles';
-import { h2Style, type OverviewData } from './Overview';
+import { parkLook } from '../../lib/parks';
+import { SPECIES } from '../../lib/species';
+import { ago } from '../../lib/time';
+import { labelSide, rankParks, sightingsText, type AtlasPark } from './atlas';
+import type { Daylight } from '../../lib/timeTheme';
+import type { OverviewData } from './Overview';
 
 const HeatMap = lazy(() => import('./HeatMap'));
 
+/** Below this width the panels leave the map and stack around it. */
+const WIDE = 1280;
+const WIDE_INSETS = { top: 100, right: 430, bottom: 190, left: 430 };
+const NARROW_INSETS = { top: 40, right: 40, bottom: 40, left: 40 };
+
 export function MapSection({ data }: { data: OverviewData }) {
-  const mobile = useIsMobile();
   const navigate = useNavigate();
-  const parks = data.parks ?? [];
-  const count = (name: string) =>
-    parks.find((p) => p.parkName === name)?.sightings ?? 0;
-  const max = Math.max(1, ...parks.map((p) => p.sightings));
-  const toJournal = (name: string) =>
-    navigate(`/journal?park=${encodeURIComponent(name)}`);
-  // All ten, busiest first: the heading promises ten, so the list keeps it.
-  const ranked = [...parks].sort((a, b) => b.sightings - a.sightings);
+  const wide = useViewportWidth() >= WIDE;
+  const [species, setSpecies] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+
+  const filtered = useParkStats({
+    from: data.from,
+    species: species ? [species] : undefined,
+  });
+  const stats = species ? filtered.data : data.parks;
+  const offline = data.offline || (!!species && filtered.isError);
+  const ranked = useMemo(() => rankParks(stats), [stats]);
+  const busiest = ranked[0];
+  const total = ranked.reduce((n, p) => n + p.sightings, 0);
+
+  const activeName = hovered ?? selected;
+  const active = ranked.find((p) => p.park.name === activeName);
+  useEffect(() => {
+    if (!selected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelected(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selected]);
+
+  const pick = (name: string) => setSelected((s) => (s === name ? null : name));
+
+  // Mouse only: a tap would otherwise "hover" and then select in one go.
+  const hover = (name: string) => ({
+    onPointerEnter: (e: { pointerType: string }) => {
+      if (e.pointerType === 'mouse') setHovered(name);
+    },
+    onPointerLeave: () => setHovered(null),
+    onFocus: () => setHovered(name),
+    onBlur: () => setHovered(null),
+  });
+
+  const marker = (p: AtlasPark) => {
+    const name = p.park.name;
+    return (
+      <button
+        type="button"
+        className="wm-pin"
+        data-side={labelSide(p.park)}
+        data-on={activeName === name || undefined}
+        data-quiet={(!offline && !p.sightings) || undefined}
+        aria-pressed={selected === name}
+        aria-label={`${name}: ${offline ? 'no data' : sightingsText(p.sightings)}`}
+        onClick={() => pick(name)}
+        {...hover(name)}
+        style={
+          { '--dot': `${10 + Math.sqrt(p.share) * 10}px` } as CSSProperties
+        }
+      >
+        <span className="wm-pin-dot" aria-hidden="true" />
+        <span className="wm-pin-name" aria-hidden="true">
+          {name}
+          {!offline && <b>{p.sightings}</b>}
+        </span>
+      </button>
+    );
+  };
+
+  const animal = species ?? 'All animals';
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '40px 56px',
-        alignItems: 'flex-start',
-      }}
-    >
-      <div
-        style={{
-          flex: '1.6 1 520px',
-          minWidth: 0,
-          padding: 8,
-          borderRadius: 30,
-          background: 'var(--cream)',
-        }}
-      >
-        <div
-          style={{
-            position: 'relative',
-            width: '100%',
-            aspectRatio: '1 / 1',
-            maxHeight: 760,
-            borderRadius: 24,
-            overflow: 'hidden',
-            background:
-              'rgb(from var(--panel) calc(r - 2) calc(g - 3) calc(b - 4))',
-          }}
-        >
-          <NearViewport>
-            <Suspense
-              fallback={<Loader overlay size={64} label="Loading the map" />}
-            >
-              <HeatMap
-                parks={data.parks}
-                bubble={(name) =>
-                  parkBubble(
-                    parks.find((q) => q.parkName === name),
-                    name,
-                    data.rangeLower,
-                    data.now,
-                  )
-                }
-                onPick={toJournal}
-                fallback={
-                  <SchematicMap
-                    data={data}
-                    count={count}
-                    max={max}
-                    toJournal={toJournal}
-                  />
-                }
-              />
-            </Suspense>
-          </NearViewport>
-          <span
-            style={{
-              position: 'absolute',
-              // Top-left: the map's attribution expands along the bottom
-              // edge on phones and used to run over this tag.
-              left: 14,
-              top: 14,
-              zIndex: 2,
-              padding: '5px 9px',
-              borderRadius: 999,
-              background: 'color-mix(in srgb, var(--bg) 60%, transparent)',
-              backdropFilter: 'blur(6px)',
-              WebkitBackdropFilter: 'blur(6px)',
-              fontFamily: 'var(--mono)',
-              fontSize: 11,
-              letterSpacing: '0.1em',
-              color: 'var(--label)',
-              pointerEvents: 'none',
-            }}
+    <div className="wm-atlas" data-wide={wide || undefined}>
+      <div className="wm-atlas-head">
+        <h2>
+          Ten green islands in <em>a city of brick</em>
+        </h2>
+        <p>
+          The heat follows the animals. Choose a park to move closer, or one
+          animal to see where it keeps to.
+        </p>
+      </div>
+
+      <div className="wm-atlas-stage">
+        <NearViewport>
+          <Suspense
+            fallback={<Loader overlay size={64} label="Loading the map" />}
           >
-            HEAT BY PARK · {data.rangeLower.toUpperCase()}
+            <HeatMap
+              parks={ranked}
+              selected={selected}
+              insets={wide ? WIDE_INSETS : NARROW_INSETS}
+              marker={marker}
+              onClear={() => setSelected(null)}
+              fallback={<SchematicMap parks={ranked} marker={marker} />}
+            />
+          </Suspense>
+        </NearViewport>
+        {selected && (
+          <button
+            type="button"
+            className="wm-atlas-out"
+            onClick={() => setSelected(null)}
+          >
+            Whole city
+          </button>
+        )}
+      </div>
+
+      <div className="wm-atlas-filter">
+        <div className="wm-atlas-legend">
+          <span>
+            {animal}, {data.rangeLower}
           </span>
+          <span className="wm-atlas-scale" aria-hidden="true" />
+          <span>
+            {offline
+              ? 'no data'
+              : total
+                ? `brightest: ${sightingsText(busiest.sightings)}`
+                : 'none seen'}
+          </span>
+        </div>
+        <div
+          className="wm-atlas-chips"
+          role="group"
+          aria-label="Show one animal"
+        >
+          {[null, ...SPECIES.map((s) => s.label)].map((s) => (
+            <button
+              key={s ?? 'all'}
+              type="button"
+              aria-pressed={species === s}
+              aria-label={s ?? undefined}
+              onClick={() => setSpecies(s)}
+            >
+              {s ? shortAnimal(s) : 'All animals'}
+            </button>
+          ))}
         </div>
       </div>
-      <div
-        style={{
-          flex: '1 1 300px',
-          minWidth: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 20,
-          paddingTop: mobile ? 0 : 40,
-        }}
-      >
-        <h2 style={h2Style(mobile)}>
-          Ten green
-          <br />
-          islands in
-          <br />
-          <span
-            style={{
-              fontWeight: 300,
-              fontStyle: 'italic',
-              color: 'var(--mint)',
+
+      <ParkPanel
+        park={active}
+        pinned={!!active && active.park.name === selected}
+        busiest={total ? busiest : undefined}
+        total={total}
+        animal={species}
+        offline={offline}
+        daylight={data.daylight}
+        now={data.now}
+        rangeLower={data.rangeLower}
+        onChoose={setSelected}
+        onOpen={(name) =>
+          navigate(
+            `/journal?park=${encodeURIComponent(name)}` +
+              (species ? `&species=${encodeURIComponent(species)}` : ''),
+          )
+        }
+      />
+
+      <div className="wm-atlas-list">
+        <ol>
+          {ranked.map((p) => {
+            const name = p.park.name;
+            return (
+              <li key={name}>
+                <button
+                  type="button"
+                  data-on={activeName === name || undefined}
+                  aria-pressed={selected === name}
+                  onClick={() => pick(name)}
+                  {...hover(name)}
+                >
+                  <span>{name}</span>
+                  <span className="wm-atlas-n">
+                    {offline ? '—' : p.sightings}
+                  </span>
+                  <span
+                    className="wm-atlas-bar"
+                    aria-hidden="true"
+                    style={{ scale: `${p.share} 1` }}
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        {offline && (
+          <LoadError
+            what="park activity"
+            onRetry={() => {
+              data.retry();
+              void filtered.refetch();
             }}
-          >
-            a city of brick
-          </span>
-        </h2>
-        <p
-          style={{
-            margin: 0,
-            fontSize: 15,
-            lineHeight: 1.7,
-            color: 'var(--body)',
-            maxWidth: 380,
-            textWrap: 'pretty',
-          }}
-        >
-          The glow follows the animals. {mobile ? 'Tap' : 'Hover'} a park on
-          the map, or a name below, to see who has been passing through.
-        </p>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            borderTop: '1px solid var(--hairline)',
-          }}
-        >
-          {ranked.map((p) => (
-            <ParkRow
-              key={p.parkName}
-              name={p.parkName}
-              sightings={p.sightings}
-              bubble={() =>
-                parkBubble(p, p.parkName, data.rangeLower, data.now)
-              }
-              onPick={() => toJournal(p.parkName)}
-            />
-          ))}
-          {data.offline && (
-            <div style={{ paddingTop: 16 }}>
-              <LoadError what="park activity" onRetry={data.retry} />
-            </div>
-          )}
-        </div>
+          />
+        )}
       </div>
     </div>
   );
 }
 
-function Hotspot(p: {
-  name: string;
-  x: number;
-  y: number;
-  size: number;
-  sightings: number;
-  bubble: () => ReturnType<typeof parkBubble>;
-  onPick: () => void;
-}) {
-  const bubble = useBubbleProps(p.bubble);
-  return (
-    <button
-      type="button"
-      className="wm-hot"
-      onClick={p.onPick}
-      {...bubble}
-      aria-label={`${p.name}: ${p.sightings} sightings. Open in the journal`}
-      style={{
-        position: 'absolute',
-        left: `${(p.x / 9).toFixed(2)}%`,
-        top: `${(p.y / 9).toFixed(2)}%`,
-        width: p.size,
-        height: p.size,
-        transform: 'translate(-50%,-50%)',
-        borderRadius: '50%',
-        border: 0,
-        padding: 0,
-        cursor: 'pointer',
-        background:
-          'radial-gradient(circle, #F2F1EC 0 24%, color-mix(in srgb, var(--mint) 60%, transparent) 36%, color-mix(in srgb, var(--mint) 0%, transparent) 70%)',
-      }}
-    />
-  );
+/** "European hedgehog" → "Hedgehog": the nine filters have to fit under the
+ * map. The full name stays the accessible one, and shows in the legend. */
+function shortAnimal(label: string): string {
+  const s = label.replace(/^(Red|European|Stone) /, '');
+  return s[0].toUpperCase() + s.slice(1);
 }
 
-function ParkRow(p: {
-  name: string;
-  sightings: number;
-  bubble: () => ReturnType<typeof parkBubble>;
-  onPick: () => void;
+/** The park under the pointer (or chosen), or a word on the whole city. */
+function ParkPanel(p: {
+  park: AtlasPark | undefined;
+  pinned: boolean;
+  busiest: AtlasPark | undefined;
+  total: number;
+  animal: string | null;
+  offline: boolean;
+  daylight: Daylight;
+  now: number;
+  rangeLower: string;
+  onChoose: (name: string) => void;
+  onOpen: (name: string) => void;
 }) {
-  const bubble = useBubbleProps(p.bubble);
+  // With nothing chosen the panel introduces the busiest park, so it never
+  // sits empty and there is always a next step.
+  const shown = p.park ?? p.busiest;
+  if (p.offline || !shown)
+    return (
+      <div className="wm-atlas-panel">
+        <p>
+          {p.offline
+            ? 'Park activity could not be loaded.'
+            : `No ${p.animal?.toLowerCase() ?? 'animal'} was seen in any park in the ${p.rangeLower}.`}
+        </p>
+      </div>
+    );
+  const { park, stats, sightings } = shown;
+  const look = p.daylight.t > 0.5 ? p.daylight.to : p.daylight.from;
+  const { photo } = parkLook(park, look);
+  const mix = (stats?.species ?? []).slice(0, 4);
   return (
-    <button
-      type="button"
-      className="wm-parkrow"
-      onClick={p.onPick}
-      {...bubble}
-      style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'baseline',
-        gap: 12,
-        padding: '11px 0',
-        border: 0,
-        borderBottom:
-          '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
-        background: 'transparent',
-        color: 'var(--text)',
-        cursor: 'pointer',
-        textAlign: 'left',
-      }}
-    >
-      <span style={{ fontSize: 18 }}>{p.name}</span>
-      <span
-        style={{
-          fontFamily: 'var(--mono)',
-          fontSize: 12,
-          color: 'var(--muted)',
-        }}
-      >
-        {p.sightings} sightings
-      </span>
-    </button>
+    <div className="wm-atlas-panel">
+      <div className="wm-atlas-photo">
+        <img key={photo} src={photo} alt={`${park.name}`} loading="lazy" />
+        <span>Photo · {park.credit}</span>
+      </div>
+      <div aria-live="polite">
+        <h3>{park.name}</h3>
+        <p>
+          {!p.park && 'Busiest park. '}
+          {sightings === 0 ? (
+            `No ${p.animal?.toLowerCase() ?? 'animal'} was seen here in the ${p.rangeLower}.`
+          ) : (
+            <>
+              <b>{sightingsText(sightings)}</b>
+              {p.animal ? ` of ${p.animal.toLowerCase()}` : ''} in the{' '}
+              {p.rangeLower}
+              {p.total > 0
+                ? `, ${Math.max(1, Math.round((sightings / p.total) * 100))}% of the city`
+                : ''}
+              .
+            </>
+          )}
+        </p>
+      </div>
+      {!p.animal && mix.length > 0 && (
+        <ul>
+          {mix.map((s) => (
+            <li key={s.speciesLabel}>
+              <span>{s.speciesLabel}</span>
+              <span>{s.sightings}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {stats?.lastSightingAt && (
+        <p className="wm-atlas-last">
+          Last seen: {stats.lastSpeciesLabel?.toLowerCase()},{' '}
+          {ago(p.now, stats.lastSightingAt)}
+        </p>
+      )}
+      <div className="wm-atlas-actions">
+        <button type="button" onClick={() => p.onOpen(park.name)}>
+          Open in the journal
+        </button>
+        {!p.pinned && (
+          <button type="button" onClick={() => p.onChoose(park.name)}>
+            Show on the map
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -284,73 +348,31 @@ function NearViewport({ children }: { children: ReactNode }) {
   );
 }
 
+/** Drawn stand-in for browsers that can't start the real map. */
 function SchematicMap({
-  data,
-  count,
-  max,
-  toJournal,
+  parks,
+  marker,
 }: {
-  data: OverviewData;
-  count: (name: string) => number;
-  max: number;
-  toJournal: (name: string) => void;
+  parks: AtlasPark[];
+  marker: (p: AtlasPark) => ReactNode;
 }) {
-  const parks = data.parks ?? [];
   return (
-    <>
-      <svg
-        viewBox="0 0 900 900"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-        }}
-      >
+    <div className="wm-atlas-schematic">
+      <svg viewBox="0 0 900 900" aria-hidden="true">
         <path
           d={outline}
           fill="rgb(from var(--panel) calc(r + 3) calc(g + 6) calc(b + 3))"
           stroke="color-mix(in srgb, var(--mint) 30%, transparent)"
-          strokeWidth="1.6"
           strokeDasharray="6 7"
         />
-        {parkShapes.map((p) => (
-          <ellipse
-            key={p.name}
-            cx={p.x}
-            cy={p.y}
-            rx={p.rx}
-            ry={p.ry}
-            fill="rgb(from var(--panel) calc(r + 14) calc(g + 30) calc(b + 22))"
-            stroke="rgb(from var(--panel) calc(r + 31) calc(g + 56) calc(b + 42))"
-            strokeWidth="1.2"
-          />
-        ))}
-        {trees.map((t, i) => (
-          <circle
+        {buildings.map((b, i) => (
+          <rect
             key={i}
-            cx={t.x.toFixed(1)}
-            cy={t.y.toFixed(1)}
-            r={t.r.toFixed(1)}
-            fill="rgb(from var(--panel) calc(r + 30) calc(g + 58) calc(b + 42))"
-          />
-        ))}
-        <path
-          d={river}
-          fill="none"
-          stroke="#4E7F86"
-          strokeWidth="4"
-          strokeLinecap="round"
-        />
-        {streets.map((d, i) => (
-          <path
-            key={i}
-            d={d}
-            fill="none"
-            stroke="rgb(from var(--panel) calc(r + 12) calc(g + 16) calc(b + 12))"
-            strokeWidth="1.3"
+            x={b.x}
+            y={b.y}
+            width={b.w}
+            height={b.d}
+            fill="rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))"
           />
         ))}
         {roads.map((r, i) => (
@@ -360,79 +382,50 @@ function SchematicMap({
             fill="none"
             stroke={r.stroke}
             strokeWidth={r.width}
-            strokeLinecap="round"
           />
         ))}
-        {buildings.map((b, i) => (
-          <rect
-            key={i}
-            x={b.x.toFixed(1)}
-            y={b.y.toFixed(1)}
-            width={b.w.toFixed(1)}
-            height={b.d.toFixed(1)}
-            fill="rgb(from var(--panel) calc(r + 10) calc(g + 14) calc(b + 10))"
-          />
-        ))}
-        {labels.map((l) => (
-          <text
-            key={l.t}
-            x={l.x.toFixed(0)}
-            y={l.y.toFixed(0)}
-            fill="color-mix(in srgb, var(--text) 30%, transparent)"
-            fontFamily="JetBrains Mono, monospace"
-            fontSize="14"
-            letterSpacing="4"
-            textAnchor="middle"
-          >
-            {l.t}
-          </text>
-        ))}
-      </svg>
-      <div
-        aria-hidden="true"
-        style={{ position: 'absolute', inset: 0, mixBlendMode: 'screen' }}
-      >
-        {parkShapes.map((p) => {
-          const k = Math.sqrt(count(p.name) / max);
-          const size = 12 + k * 30;
-          const a = 0.22 + k * 0.6;
+        <path d={river} fill="none" stroke="#4E7F86" strokeWidth="4" />
+        <defs>
+          <radialGradient id="wm-heat">
+            <stop offset="0" stopColor="var(--title-hi)" />
+            <stop offset="0.4" stopColor="var(--mint)" stopOpacity="0.5" />
+            <stop offset="1" stopColor="var(--mint)" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {parks.map(({ park, share }) => {
+          const s = parkShapes.find((q) => q.name === park.name);
           return (
-            <div
-              key={p.name}
-              style={{
-                position: 'absolute',
-                left: `${(p.x / 9).toFixed(2)}%`,
-                top: `${(p.y / 9).toFixed(2)}%`,
-                width: `${size.toFixed(1)}%`,
-                height: `${size.toFixed(1)}%`,
-                transform: 'translate(-50%,-50%)',
-                borderRadius: '50%',
-                transition: 'width .8s var(--ios), height .8s var(--ios)',
-                background: `radial-gradient(circle, color-mix(in srgb, var(--title-hi) ${(a * 90).toFixed(0)}%, transparent) 0%, color-mix(in srgb, var(--mint) ${(a * 60).toFixed(0)}%, transparent) 22%, rgb(from var(--muted) calc(r - 39) calc(g + 9) calc(b - 18) / ${(a * 0.3).toFixed(2)}) 45%, transparent 70%)`,
-              }}
-            />
+            s && (
+              <circle
+                key={park.slug}
+                cx={s.x}
+                cy={s.y}
+                r={40 + Math.sqrt(share) * 90}
+                fill="url(#wm-heat)"
+                opacity={share ? 0.3 + share * 0.6 : 0}
+              />
+            )
           );
         })}
-      </div>
-      {parkShapes.map((p) => (
-        <Hotspot
-          key={p.name}
-          name={p.name}
-          x={p.x}
-          y={p.y}
-          size={14 + Math.sqrt(count(p.name) / max) * 16}
-          sightings={count(p.name)}
-          bubble={() =>
-            parkBubble(
-              parks.find((q) => q.parkName === p.name),
-              p.name,
-              data.rangeLower,
-              data.now,
-            )
-          }
-          onPick={() => toJournal(p.name)}
-        />
-      ))}
-    </>
+      </svg>
+      {parks.map((p) => {
+        const s = parkShapes.find((q) => q.name === p.park.name);
+        return (
+          s && (
+            <div
+              key={p.park.slug}
+              style={{
+                position: 'absolute',
+                left: `${s.x / 9}%`,
+                top: `${s.y / 9}%`,
+                transform: 'translate(-50%,-50%)',
+              }}
+            >
+              {marker(p)}
+            </div>
+          )
+        );
+      })}
+    </div>
   );
 }

@@ -33,6 +33,8 @@ export interface OverviewData {
   range: Range;
   rangeLower: string;
   now: number;
+  /** Start of the chosen range, for sections that run their own queries. */
+  from: string;
   /** Where the daylight cycle is: which two looks to blend, and how far. */
   daylight: Daylight;
   summary: StatsSummary | undefined;
@@ -56,9 +58,9 @@ export function Overview() {
   const parks = useParkStats({ from });
   const hourly = useHourly({ from });
 
-  // Scroll progress is written straight to CSS variables (--hp on the hero,
-  // --gp on the field guide) instead of React state, so scrolling never
-  // re-renders the page. Reduced motion pins both to 0.
+  // Scroll progress is written straight to a CSS variable (--hp on the hero)
+  // instead of React state, so scrolling never re-renders the page. Reduced
+  // motion pins it to 0.
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   const [seen, setSeen] = useState<Record<number, boolean>>({ 0: true });
@@ -108,19 +110,6 @@ export function Overview() {
         hero.style.setProperty('--hp', hp.toFixed(4));
       }
 
-      const g = document.getElementById('wm-guide');
-      if (g) {
-        const r = g.getBoundingClientRect();
-        if (still) g.style.setProperty('--gp', '0');
-        else if (r.bottom > -200 && r.top < vh + 200) {
-          const gp = Math.max(
-            -1.2,
-            Math.min(1.2, (vh / 2 - (r.top + r.height / 2)) / vh),
-          );
-          g.style.setProperty('--gp', gp.toFixed(4));
-        }
-      }
-
       const { attached } = landing.get();
       if (attached && y > 40) landing.set({ attached: false });
       else if (!attached && y < 20) landing.set({ attached: true });
@@ -150,6 +139,7 @@ export function Overview() {
     range,
     rangeLower: `last ${RANGE_WORDS[range]}`,
     now,
+    from,
     daylight,
     summary: summary.data,
     species: species.data,
@@ -179,8 +169,10 @@ export function Overview() {
       <section
         id="wm-guide"
         aria-label="Field guide"
-        className={secCls(1)}
-        style={sectionStyle}
+        // Full-bleed, unlike the other sections. Its entrance is its own: the
+        // animals rise one after another.
+        className={seen[1] ? 'wm-clearing-in' : 'wm-sec-wait'}
+        style={{ padding: mobile ? '16px 0' : '24px 0' }}
       >
         <Guide data={data} />
       </section>
@@ -188,8 +180,12 @@ export function Overview() {
         id="wm-map"
         aria-label="Where they move"
         className={secCls(2)}
-        // Above the pond, which reaches up behind it.
-        style={{ ...sectionStyle, position: 'relative', zIndex: 1 }}
+        // Full-bleed, and above the pond, which reaches up behind it.
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          padding: mobile ? '40px 0' : '36px 0 60px',
+        }}
       >
         <MapSection data={data} />
       </section>

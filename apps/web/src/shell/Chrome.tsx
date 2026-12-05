@@ -265,6 +265,12 @@ export const CREDITS = [
     page: 'https://commons.wikimedia.org/wiki/File:R%C3%A5bock_i_n%C3%A4rbild.jpg',
   },
   {
+    what: 'Roe deer, field guide',
+    artist: 'Bengt Nyman',
+    lic: 'CC BY-SA 2.0',
+    page: 'https://commons.wikimedia.org/wiki/File:NZ8_9576_(53548188987)_(cropped).jpg',
+  },
+  {
     what: 'Red squirrel',
     artist: 'Jakub Hałun',
     lic: 'CC BY 4.0',
@@ -460,6 +466,19 @@ export function Footer() {
               </a>
             ))}
             </div>
+            <p
+              style={{
+                margin: '10px 0 0',
+                fontSize: 12,
+                lineHeight: 1.6,
+                color: 'var(--muted)',
+              }}
+            >
+              Modified: the eight animals in the field guide are cut out of
+              their photos (the roe deer from Bengt Nyman’s) and relit by script
+              for each time of day. Each cutout is shared under its photo’s
+              licence.
+            </p>
           </details>
         </div>
       </div>

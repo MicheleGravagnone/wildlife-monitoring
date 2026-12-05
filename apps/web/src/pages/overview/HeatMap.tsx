@@ -3,83 +3,97 @@ import {
   Marker,
   NavigationControl,
   setWorkerUrl,
+  type GeoJSONSource,
   type HeatmapLayerSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { ParkStats } from '../../api/types';
-import { useBubbleProps, type BubbleContent } from '../../components/Bubble';
 import { Loader } from '../../components/Loader';
 import { PARKS } from '../../lib/parks';
 import { mapStyle, useMapDaylight } from '../live/mapStyle';
+import { heatData, type AtlasPark } from './atlas';
 
 setWorkerUrl(workerUrl);
 
 const SOURCE = 'park-heat';
+const HEAT_OPACITY = 0.92;
 
-/** The density layer, in its day colours (retoned by useMapDaylight). */
+/** The density layer, in its day colours (retoned by useMapDaylight). It runs
+ * from forest green through mint to a warm core, so "busy" reads as heat. */
 const HEAT_LAYER: HeatmapLayerSpecification = {
   id: SOURCE,
   type: 'heatmap',
   source: SOURCE,
   paint: {
     'heatmap-weight': ['get', 'w'],
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 14, 3],
+    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 9, 1.5, 14, 2.4],
     'heatmap-radius': [
       'interpolate',
       ['exponential', 2],
       ['zoom'],
       9,
-      40,
+      34,
       11,
-      105,
+      96,
+      12.5,
+      180,
       14,
-      600,
+      400,
     ],
     'heatmap-color': [
       'interpolate',
       ['linear'],
       ['heatmap-density'],
       0,
-      'rgba(120,190,150,0)',
-      0.15,
-      'rgba(120,190,150,0.25)',
-      0.4,
-      'rgba(190,227,201,0.55)',
-      0.7,
-      'rgba(226,244,231,0.8)',
+      'rgba(60,130,100,0)',
+      0.12,
+      'rgba(60,140,105,0.35)',
+      0.35,
+      'rgba(110,190,140,0.6)',
+      0.6,
+      'rgba(190,227,201,0.78)',
+      0.82,
+      'rgba(236,226,168,0.9)',
       1,
-      'rgba(242,241,236,0.95)',
+      'rgba(255,214,140,0.97)',
     ],
-    'heatmap-opacity': 0.9,
+    'heatmap-opacity': HEAT_OPACITY,
+    'heatmap-opacity-transition': { duration: 380 },
   },
 };
 
-function heatData(parks: ParkStats[] | undefined) {
-  const max = Math.max(1, ...(parks ?? []).map((p) => p.sightings));
-  return {
-    type: 'FeatureCollection' as const,
-    features: PARKS.map((p) => ({
-      type: 'Feature' as const,
-      properties: {
-        w: (parks?.find((s) => s.parkName === p.name)?.sightings ?? 0) / max,
-      },
-      geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] },
-    })),
-  };
+const CITY_BOUNDS: [[number, number], [number, number]] = [
+  [19.39, 51.748],
+  [19.525, 51.84],
+];
+
+const still = () =>
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+export interface MapInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
 }
 
 export default function HeatMap({
   parks,
-  bubble,
-  onPick,
+  selected,
+  insets,
+  marker,
+  onClear,
   fallback,
 }: {
-  parks: ParkStats[] | undefined;
-  bubble: (name: string) => BubbleContent;
-  onPick: (name: string) => void;
+  parks: AtlasPark[];
+  selected: string | null;
+  /** Space the overlaid panels take, so the city and the chosen park are
+   * framed in what is left. Keep the object stable. */
+  insets: MapInsets;
+  marker: (p: AtlasPark) => ReactNode;
+  onClear: () => void;
   fallback: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -91,8 +105,8 @@ export default function HeatMap({
   const [loaded, setLoaded] = useState(false);
   const [styled, setStyled] = useState(false);
   useMapDaylight(map, styled, [HEAT_LAYER]);
-  const latest = useRef(parks);
-  latest.current = parks;
+  const latest = useRef({ parks, insets, onClear });
+  latest.current = { parks, insets, onClear };
 
   useEffect(() => {
     if (!container.current) return;
@@ -101,15 +115,14 @@ export default function HeatMap({
       m = new MapLibre({
         container: container.current,
         style: mapStyle,
-        bounds: [
-          [19.385, 51.745],
-          [19.53, 51.845],
-        ],
-        fitBoundsOptions: { padding: 30 },
+        bounds: CITY_BOUNDS,
+        fitBoundsOptions: { padding: latest.current.insets },
         scrollZoom: false,
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
+        // A one-finger swipe over a full-width map must still scroll the page.
+        dragPan: !window.matchMedia('(pointer: coarse)').matches,
         attributionControl: { compact: true },
       });
     } catch {
@@ -117,16 +130,23 @@ export default function HeatMap({
       return;
     }
     map.current = m;
-    m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    m.touchZoomRotate.disableRotation();
+    m.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+    m.on('click', () => latest.current.onClear());
     const created: Marker[] = [];
     m.once('load', () => setLoaded(true));
     const giveUp = setTimeout(() => setLoaded(true), 10_000);
     m.once('style.load', () => {
-      m.addSource(SOURCE, { type: 'geojson', data: heatData(latest.current) });
+      m.addSource(SOURCE, {
+        type: 'geojson',
+        data: heatData(latest.current.parks),
+      });
       m.addLayer(HEAT_LAYER, 'wood-outline');
       setStyled(true);
       const els = PARKS.map((p) => {
         const el = document.createElement('div');
+        // A click on a park must not also count as a click on the map.
+        el.addEventListener('click', (e) => e.stopPropagation());
         created.push(
           new Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(m),
         );
@@ -142,70 +162,79 @@ export default function HeatMap({
     };
   }, []);
 
+  // New numbers (another animal or time range): dip the heat, swap, bring it
+  // back, so the glow visibly moves instead of jumping.
+  const key = parks.map((p) => `${p.park.slug}:${p.share.toFixed(3)}`).sort();
+  const heatKey = key.join();
+  const shown = useRef(heatKey);
   useEffect(() => {
-    const src = map.current?.getSource(SOURCE) as
-      { setData?: (d: unknown) => void } | undefined;
-    src?.setData?.(heatData(parks));
-  }, [parks]);
+    const m = map.current;
+    if (!m || !styled || shown.current === heatKey) return;
+    shown.current = heatKey;
+    const swap = () => {
+      void (m.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(
+        heatData(latest.current.parks),
+      );
+      m.setPaintProperty(SOURCE, 'heatmap-opacity', HEAT_OPACITY);
+    };
+    if (still()) {
+      swap();
+      return;
+    }
+    m.setPaintProperty(SOURCE, 'heatmap-opacity', 0);
+    const t = setTimeout(swap, 390);
+    return () => {
+      clearTimeout(t);
+      shown.current = '';
+    };
+  }, [heatKey, styled]);
+
+  // The camera glides to the chosen park, and back out to the whole city.
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const go = (animate: boolean) => {
+      const padding = latest.current.insets;
+      const city = m.cameraForBounds(CITY_BOUNDS, { padding });
+      if (!city) return;
+      const p = PARKS.find((q) => q.name === selected);
+      const duration = animate && !still() ? 1400 : 0;
+      if (p)
+        m.easeTo({
+          center: [p.lon, p.lat],
+          zoom: (city.zoom ?? 11) + 1.25,
+          // Offset rather than camera padding, which MapLibre would keep.
+          offset: [
+            (padding.left - padding.right) / 2,
+            (padding.top - padding.bottom) / 2,
+          ],
+          duration,
+        });
+      else m.fitBounds(CITY_BOUNDS, { padding, duration });
+    };
+    go(true);
+    const refit = () => go(false);
+    m.on('resize', refit);
+    return () => {
+      m.off('resize', refit);
+    };
+  }, [selected, insets]);
 
   if (failed) return <>{fallback}</>;
 
-  const max = Math.max(1, ...(parks ?? []).map((p) => p.sightings));
   return (
     <>
       <div
         ref={container}
         role="region"
-        aria-label="Map of Łódź showing where animals were sighted"
+        aria-label="Heatmap of sightings across the parks of Łódź"
         style={{ position: 'absolute', inset: 0 }}
       />
       <Loader overlay visible={!loaded} size={64} label="Loading the map" />
       {markers.map(({ name, el }) => {
-        const n = parks?.find((p) => p.parkName === name)?.sightings ?? 0;
-        return createPortal(
-          <ParkHotspot
-            name={name}
-            sightings={n}
-            size={14 + Math.sqrt(n / max) * 16}
-            bubble={() => bubble(name)}
-            onPick={() => onPick(name)}
-          />,
-          el,
-          name,
-        );
+        const p = parks.find((q) => q.park.name === name);
+        return p ? createPortal(marker(p), el, name) : null;
       })}
     </>
-  );
-}
-
-function ParkHotspot(p: {
-  name: string;
-  sightings: number;
-  size: number;
-  bubble: () => BubbleContent;
-  onPick: () => void;
-}) {
-  const bubble = useBubbleProps(p.bubble);
-  return (
-    <button
-      type="button"
-      className="wm-hot wm-hot-marker"
-      onClick={p.onPick}
-      {...bubble}
-      aria-label={`${p.name}: ${p.sightings} sightings. Open in the journal`}
-      style={{
-        position: 'relative',
-        display: 'block',
-        width: p.size,
-        height: p.size,
-        borderRadius: '50%',
-        border: 0,
-        padding: 0,
-        cursor: 'pointer',
-        transition: 'width .6s var(--ios), height .6s var(--ios)',
-        background:
-          'radial-gradient(circle, #F2F1EC 0 24%, color-mix(in srgb, var(--mint) 60%, transparent) 36%, color-mix(in srgb, var(--mint) 0%, transparent) 70%)',
-      }}
-    />
   );
 }
