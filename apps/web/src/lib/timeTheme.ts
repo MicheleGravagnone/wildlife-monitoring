@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useNow } from './hooks';
 import { getPosition, getTimes } from 'suncalc';
 import type { TimeOfDay } from '../api/types';
@@ -87,9 +87,30 @@ export function siteDaylight(now: number): Daylight {
   return daylightAt(now);
 }
 
-/** The current daylight, re-read every minute. */
+let borrowed: Daylight | null = null;
+const borrowers = new Set<() => void>();
+const watchBorrowed = (f: () => void) => {
+  borrowers.add(f);
+  return () => borrowers.delete(f);
+};
+
+/** Lights the whole site as another moment, while something is showing that
+ * moment (the day that runs over the landing map). `null` hands it back. */
+export function borrowDaylight(d: Daylight | null): void {
+  if (
+    d?.from === borrowed?.from &&
+    d?.to === borrowed?.to &&
+    d?.t === borrowed?.t
+  )
+    return;
+  borrowed = d;
+  borrowers.forEach((f) => f());
+}
+
+/** The current daylight, re-read every minute (or the borrowed one). */
 export function useDaylight(): Daylight {
-  return siteDaylight(useNow(60_000));
+  const own = siteDaylight(useNow(60_000));
+  return useSyncExternalStore(watchBorrowed, () => borrowed) ?? own;
 }
 
 /** The look that dominates right now (for anything that needs one label). */

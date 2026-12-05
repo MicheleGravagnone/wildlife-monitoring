@@ -31,6 +31,9 @@ const easeOut = (a: number, b: number, x: number) => {
  */
 export const arrivalShift = (s: number) => (s > -1 && s < 0 ? s * s + s : 0);
 
+/** Until here the camera shows its lens to the reader. */
+export const TURN_FROM = -0.4;
+
 export interface Pose {
   /** 0 = still below the view, 1 = up and centred. */
   rise: number;
@@ -45,15 +48,15 @@ export interface Pose {
 }
 
 export function poseAt(s: number): Pose {
-  // One movement: it is already turning as it comes into view, and the turn
-  // runs on into the close-up without a pause between them.
-  const turn = easeOut(-1.0, 0.16, s);
+  // It comes into view lens first, and only once it is well on screen does
+  // it start round, easing into the turn and out into the close-up.
+  const turn = smooth(TURN_FROM, 0.32, s);
   return {
     rise: easeOut(-1.0, 0.1, s),
-    // A turn and a half: past the lens once more, then round to the back.
-    yaw: -2 * Math.PI + 3 * Math.PI * turn,
-    zoom: smooth(-0.22, 0.28, s) * (1 - smooth(0.68, 0.98, s)),
-    live: smooth(0.28, 0.36, s) * (1 - smooth(0.6, 0.67, s)),
+    // One turn, from the lens round to the screen.
+    yaw: Math.PI * turn,
+    zoom: smooth(-0.15, 0.32, s) * (1 - smooth(0.68, 0.98, s)),
+    live: smooth(0.32, 0.4, s) * (1 - smooth(0.6, 0.67, s)),
     away: smooth(0.76, LEAD, s),
   };
 }

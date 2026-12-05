@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -144,6 +145,32 @@ export function useHourly(
         signal,
       }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Sightings by hour for each of these parks, in the same order, once they
+ * have all arrived. */
+export function useParkHours(
+  range: RangeQuery & { species?: string[] },
+  parkNames: string[],
+) {
+  return useQueries({
+    queries: parkNames.map((parkName) => ({
+      queryKey: ['stats', 'hourly', { ...range, parkName }],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api<HourlyActivity>('/stats/hourly-activity', {
+          query: { ...range, parkName },
+          signal,
+        }),
+      placeholderData: keepPreviousData,
+    })),
+    combine: (all) => ({
+      hours: all.every((q) => q.data)
+        ? all.map((q) => q.data!.buckets.map((b) => b.sightings))
+        : undefined,
+      isError: all.some((q) => q.isError),
+      retry: () => all.forEach((q) => void q.refetch()),
+    }),
   });
 }
 

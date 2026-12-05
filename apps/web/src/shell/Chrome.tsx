@@ -373,7 +373,7 @@ export function Footer() {
   return (
     <footer
       style={{
-        // Above the landing page's pond, whose fade reaches down behind it.
+        // Above whatever of the landing page reaches down towards it.
         position: 'relative',
         zIndex: 1,
         maxWidth: 1360,

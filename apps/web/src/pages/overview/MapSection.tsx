@@ -2,14 +2,16 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { useParkStats } from '../../api/hooks';
+import { useParkHours, useParkStats } from '../../api/hooks';
 import { Loader } from '../../components/Loader';
 import { LoadError } from '../../components/ui';
 import { useReducedMotion, useViewportWidth } from '../../lib/hooks';
@@ -25,9 +27,14 @@ import { SPECIES } from '../../lib/species';
 import { ago } from '../../lib/time';
 import { labelSide, rankParks, sightingsText, type AtlasPark } from './atlas';
 import { LEAD } from './cameraRig';
+import { afterIntro } from './intro';
+import { TAIL } from './day';
+import { DayClock } from './DayClock';
 import { smooth } from './flight';
+import { useRewind } from './rewind';
 import { TrailCamera } from './TrailCamera';
 import type { Daylight } from '../../lib/timeTheme';
+import type { MapDay } from './HeatMap';
 import type { OverviewData } from './Overview';
 
 const HeatMap = lazy(() => import('./HeatMap'));
@@ -41,6 +48,9 @@ const WIDE_INSETS = { top: 110, right: 430, bottom: 170, left: 430 };
 const SNUG = 1360;
 const SNUG_INSETS = { top: 90, right: 320, bottom: 170, left: 340 };
 const NARROW_INSETS = { top: 40, right: 40, bottom: 40, left: 40 };
+/** While the day runs: clear of the words and the dial. */
+const WIDE_DAY_INSETS = { top: 120, right: 80, bottom: 150, left: 430 };
+const NARROW_DAY_INSETS = { top: 220, right: 24, bottom: 350, left: 24 };
 
 export function MapSection({ data }: { data: OverviewData }) {
   const navigate = useNavigate();
@@ -52,6 +62,26 @@ export function MapSection({ data }: { data: OverviewData }) {
   const [hovered, setHovered] = useState<string | null>(null);
 
   const flight = useFlight(() => setSelected(null));
+  // The camera lives in an element of its own, so it can move between the
+  // held view and the plain screen above it without starting again.
+  const [camera] = useState(() => {
+    const el = document.createElement('div');
+    el.style.display = 'contents';
+    return el;
+  });
+  const inView = useRef<HTMLDivElement>(null);
+  const resting = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!flight.flat) inView.current?.appendChild(camera);
+    return () => camera.remove();
+  }, [camera, flight.flat]);
+  useRewind({
+    track: flight.track,
+    live: inView,
+    rest: resting,
+    camera,
+    off: flight.flat,
+  });
 
   const filtered = useParkStats({
     from: data.from,
@@ -63,6 +93,23 @@ export function MapSection({ data }: { data: OverviewData }) {
   const busiest = ranked[0];
   const total = ranked.reduce((n, p) => n + p.sightings, 0);
 
+  // The day that follows the landing: each park's count at the hour on show.
+  const parkHours = useParkHours(
+    { from: data.from, species: species ? [species] : undefined },
+    PARK_NAMES,
+  );
+  const night = useRef<((day: MapDay | null) => void) | null>(null);
+  const [hour, setHour] = useState<number | null>(null);
+
+  // While the day runs, the three busiest parks of the hour are named.
+  const leaders =
+    hour === null || !parkHours.hours
+      ? []
+      : PARK_NAMES.map((name, i) => ({ name, n: parkHours.hours![i][hour] }))
+          .filter((p) => p.n > 0)
+          .sort((a, b) => b.n - a.n)
+          .slice(0, 3)
+          .map((p) => p.name);
   const activeName = hovered ?? selected;
   const active = ranked.find((p) => p.park.name === activeName);
   useEffect(() => {
@@ -96,6 +143,24 @@ export function MapSection({ data }: { data: OverviewData }) {
 
   const marker = (p: AtlasPark) => {
     const name = p.park.name;
+    // While the day runs the heat speaks for the parks; only the busiest of
+    // the hour are named, with their counts.
+    if (hour !== null) {
+      const n = parkHours.hours?.[PARK_NAMES.indexOf(name)][hour] ?? 0;
+      return (
+        <div
+          className="wm-hot"
+          data-park={p.park.slug}
+          data-side={labelSide(p.park)}
+        >
+          {leaders.includes(name) && (
+            <span>
+              {name} <b>{n}</b>
+            </span>
+          )}
+        </div>
+      );
+    }
     return (
       <button
         type="button"
@@ -239,6 +304,7 @@ export function MapSection({ data }: { data: OverviewData }) {
       data-lit={flight.lit || undefined}
       data-arrived={flight.arrived || undefined}
       data-flat={flight.flat || undefined}
+      data-day={hour !== null || undefined}
     >
       {/* Without the motion, the camera is simply its screen, above the map. */}
       {flight.flat && (
@@ -251,9 +317,11 @@ export function MapSection({ data }: { data: OverviewData }) {
           />
         </div>
       )}
+      {/* Where the camera rests once the reader has turned back past it. */}
+      <div className="wm-cam-rest" ref={resting} />
       {/* The track is tall; the view sticks inside it while the scroll turns
-          the camera and then flies the map from the woods to the city. The
-          page itself scrolls as ever. */}
+          the camera, flies the map from the woods to the city and runs a day
+          over it. That only on the way down: see rewind.ts. */}
       <div className="wm-flight" ref={flight.track}>
         {/* Where the section links land: on the camera's screen, and on the
             finished map. */}
@@ -261,6 +329,9 @@ export function MapSection({ data }: { data: OverviewData }) {
           <span id="wm-guide" className="wm-mark wm-mark-camera" />
         )}
         <span id="wm-map" className="wm-mark wm-mark-map" />
+        {!flight.flat && (
+          <span id="wm-rhythm" className="wm-mark wm-mark-day" />
+        )}
         <div className="wm-flight-hold" ref={flight.hold}>
           <div className="wm-atlas-stage">
             <NearViewport>
@@ -272,9 +343,12 @@ export function MapSection({ data }: { data: OverviewData }) {
                   selected={selected}
                   track={flight.track}
                   lead={LEAD}
+                  tail={TAIL}
+                  night={night}
                   onFlight={flight.onFlight}
                   onFail={flight.ground}
                   insets={wide ? wideInsets : NARROW_INSETS}
+                  dayInsets={wide ? WIDE_DAY_INSETS : NARROW_DAY_INSETS}
                   marker={marker}
                   onClear={() => setSelected(null)}
                   fallback={<SchematicMap parks={ranked} marker={marker} />}
@@ -293,12 +367,18 @@ export function MapSection({ data }: { data: OverviewData }) {
           </div>
 
           {!flight.flat && (
-            <TrailCamera
-              data={data}
-              track={flight.track}
-              hold={flight.hold}
-              flat={false}
-            />
+            <>
+              <div ref={inView} style={{ display: 'contents' }} />
+              {createPortal(
+                <TrailCamera
+                  data={data}
+                  track={flight.track}
+                  hold={flight.hold}
+                  flat={false}
+                />,
+                camera,
+              )}
+            </>
           )}
           <p className="wm-flight-lines">
             <span ref={flight.first}>
@@ -307,12 +387,49 @@ export function MapSection({ data }: { data: OverviewData }) {
             <span ref={flight.second}>Rise above it.</span>
           </p>
           {wide && panels}
+          {!flight.flat && (
+            <DayClock
+              data={data}
+              species={species}
+              parks={ranked}
+              hours={parkHours.hours}
+              failed={parkHours.isError}
+              retry={parkHours.retry}
+              track={flight.track}
+              night={night}
+              hour={hour}
+              onHour={(h) => {
+                if (h !== null) setSelected(null);
+                setHour(h);
+              }}
+              flat={false}
+            />
+          )}
         </div>
       </div>
       {!wide && panels}
+      {flight.flat && (
+        <div id="wm-rhythm">
+          <DayClock
+            data={data}
+            species={species}
+            parks={ranked}
+            hours={parkHours.hours}
+            failed={parkHours.isError}
+            retry={parkHours.retry}
+            track={flight.track}
+            night={night}
+            hour={null}
+            onHour={() => {}}
+            flat
+          />
+        </div>
+      )}
     </div>
   );
 }
+
+const PARK_NAMES = PARKS.map((p) => p.name);
 
 /** The page's side of the flight: what the map's progress changes around it.
  * `flat` means no flight (reduced motion, or no real map to fly). */
@@ -467,8 +584,12 @@ function NearViewport({ children }: { children: ReactNode }) {
       // whole flight before it is seen.
       { rootMargin: '250% 0px' },
     );
-    io.observe(el);
-    return () => io.disconnect();
+    // But not while the hero is still drawing itself in.
+    const off = afterIntro(() => io.observe(el));
+    return () => {
+      off();
+      io.disconnect();
+    };
   }, [near]);
   return (
     <div ref={ref} style={{ position: 'absolute', inset: 0 }}>

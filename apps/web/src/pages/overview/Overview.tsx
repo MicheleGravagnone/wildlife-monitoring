@@ -11,7 +11,7 @@ import type {
   SpeciesStats,
   StatsSummary,
 } from '../../api/types';
-import { useIsMobile, useNow, useReducedMotion } from '../../lib/hooks';
+import { useNow, useReducedMotion } from '../../lib/hooks';
 import { useSectionPeek, type PageSection } from '../../lib/sections';
 import { landing } from '../../lib/store';
 import { siteDaylight, type Daylight } from '../../lib/timeTheme';
@@ -19,7 +19,6 @@ import { rangeFrom, RANGE_WORDS, type Range } from '../../lib/time';
 import { Footer } from '../../shell/Chrome';
 import { Hero } from './Hero';
 import { MapSection } from './MapSection';
-import { Rhythm } from './Rhythm';
 
 const SECTIONS: PageSection[] = [
   { id: 'wm-top', title: 'Welcome', photo: '/assets/hero-forest.jpg' },
@@ -47,7 +46,6 @@ export interface OverviewData {
 }
 
 export function Overview() {
-  const mobile = useIsMobile();
   const now = useNow(60_000);
   const daylight = siteDaylight(now);
   const [range, setRange] = useState<Range>('7d');
@@ -152,8 +150,7 @@ export function Overview() {
 
   return (
     // One ground for the whole page: sections overlap and dissolve into each
-    // other on it, so nothing shows through between them. `clip` trims the
-    // pond where it reaches past the footer.
+    // other on it, so nothing shows through between them.
     <div
       style={{
         position: 'relative',
@@ -164,25 +161,9 @@ export function Overview() {
       <Hero data={data} onRange={setRange} loading={summary.isPending} />
       <section
         aria-label="Who shares the parks, and where they move"
-        // Above the pond, which reaches up behind it.
-        style={{
-          position: 'relative',
-          zIndex: 1,
-        }}
+        style={{ position: 'relative' }}
       >
         <MapSection data={data} />
-      </section>
-      <section
-        id="wm-rhythm"
-        aria-label="Daily rhythm"
-        style={{
-          maxWidth: 1360,
-          margin: '0 auto',
-          boxSizing: 'border-box',
-          padding: mobile ? '0 16px' : '0 40px',
-        }}
-      >
-        <Rhythm data={data} />
       </section>
       <Footer />
     </div>
