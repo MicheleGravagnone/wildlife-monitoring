@@ -173,7 +173,7 @@ export function Rhythm({ data }: { data: OverviewData }) {
       const H = box.clientHeight || 1;
       // Park Helenów is this pond: its light on the map stays with you as
       // the map scrolls away, as a reflection under the same spot.
-      const pin = document.querySelector('#wm-map .wm-pin[data-park="hel"]');
+      const pin = document.querySelector('.wm-pin[data-park="hel"]');
       let glint: { x: number; strength: number } | undefined;
       if (pin) {
         const a = pin.getBoundingClientRect();
@@ -190,14 +190,11 @@ export function Rhythm({ data }: { data: OverviewData }) {
         focus: still ? 0 : 22 * dpr * smooth(0.12, 0.42, off),
         edgeTop: Math.min(0.45, (fadeTop + 120) / H),
         edgeBottom: Math.min(0.45, (fadeBottom + 100) / H),
-        time: now / 1000,
-        ripple: !still,
       });
 
-      // The water never rests, so keep drawing while the pond is on screen.
-      // With reduced motion, draw only when something changes.
-      if (visible && (!still || scene.moving))
-        raf = requestAnimationFrame(frame);
+      // Nothing moves on its own: draw again only while the light is
+      // changing. Scrolling and resizing ask for their own frames.
+      if (visible && scene.moving) raf = requestAnimationFrame(frame);
     };
     const kick = () => {
       if (!raf) {

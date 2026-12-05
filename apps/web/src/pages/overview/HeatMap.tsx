@@ -161,6 +161,7 @@ export default function HeatMap({
   selected,
   insets,
   track,
+  lead,
   onFlight,
   marker,
   onClear,
@@ -175,6 +176,8 @@ export default function HeatMap({
   /** The tall element whose scroll flies the camera; the map sticks inside
    * it. When it is no taller than the screen there is no flight. */
   track: RefObject<HTMLElement | null>;
+  /** Screens of the track, before the flight, that something else uses. */
+  lead: number;
   /** Told how far the flight has got, every time that changes. */
   onFlight: (p: number) => void;
   marker: (p: AtlasPark) => ReactNode;
@@ -340,8 +343,10 @@ export default function HeatMap({
       const el = track.current;
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const travel = r.height - window.innerHeight;
-      const target = travel > 40 && !still() ? clamp01(-r.top / travel) : 1;
+      const skip = lead * window.innerHeight;
+      const travel = r.height - window.innerHeight - skip;
+      const target =
+        travel > 40 && !still() ? clamp01((-r.top - skip) / travel) : 1;
       const dt = Math.min(64, now - last);
       last = now;
       const before = flown.current;
@@ -371,7 +376,11 @@ export default function HeatMap({
     let settle = () => {};
     const unseen = () => {
       const r = track.current?.getBoundingClientRect();
-      return !!r && (r.top > window.innerHeight || r.bottom < 0);
+      // Hidden above or below, or still covered by what comes before the
+      // flight (the map only shows as that leaves).
+      return (
+        !!r && (-r.top < (lead - 0.65) * window.innerHeight || r.bottom < 0)
+      );
     };
     const settled = () =>
       new Promise<void>((resolve) => {
@@ -427,7 +436,7 @@ export default function HeatMap({
       m.off('resize', redraw);
       cancelAnimationFrame(raf);
     };
-  }, [styled, insets, track]);
+  }, [styled, insets, track, lead]);
 
   // New numbers (another animal  // New numbers (another animal or time range): dip the heat, swap, bring it
   // back, so the glow visibly moves instead of jumping.

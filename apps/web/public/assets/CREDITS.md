@@ -42,3 +42,8 @@ dusk and night. Each one is shared under the same licence as its source:
 | `cut-hare-*` | Charles J. Sharp | CC BY-SA 4.0 |
 
 Sources are the species rows above.
+
+## 3D camera
+
+Modelled in code for this project (`src/pages/overview/cameraModel.ts`); no
+third-party model or texture is used.

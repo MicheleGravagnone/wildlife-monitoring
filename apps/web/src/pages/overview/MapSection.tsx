@@ -24,7 +24,9 @@ import { PARKS, parkLook } from '../../lib/parks';
 import { SPECIES } from '../../lib/species';
 import { ago } from '../../lib/time';
 import { labelSide, rankParks, sightingsText, type AtlasPark } from './atlas';
+import { LEAD } from './cameraRig';
 import { smooth } from './flight';
+import { TrailCamera } from './TrailCamera';
 import type { Daylight } from '../../lib/timeTheme';
 import type { OverviewData } from './Overview';
 
@@ -238,10 +240,27 @@ export function MapSection({ data }: { data: OverviewData }) {
       data-arrived={flight.arrived || undefined}
       data-flat={flight.flat || undefined}
     >
-      {/* The track is tall; the view sticks inside it while the scroll
-          flies the camera from the woods to the city. The page itself
-          scrolls as ever. */}
+      {/* Without the motion, the camera is simply its screen, above the map. */}
+      {flight.flat && (
+        <div id="wm-guide">
+          <TrailCamera
+            data={data}
+            track={flight.track}
+            hold={flight.hold}
+            flat
+          />
+        </div>
+      )}
+      {/* The track is tall; the view sticks inside it while the scroll turns
+          the camera and then flies the map from the woods to the city. The
+          page itself scrolls as ever. */}
       <div className="wm-flight" ref={flight.track}>
+        {/* Where the section links land: on the camera's screen, and on the
+            finished map. */}
+        {!flight.flat && (
+          <span id="wm-guide" className="wm-mark wm-mark-camera" />
+        )}
+        <span id="wm-map" className="wm-mark wm-mark-map" />
         <div className="wm-flight-hold" ref={flight.hold}>
           <div className="wm-atlas-stage">
             <NearViewport>
@@ -252,6 +271,7 @@ export function MapSection({ data }: { data: OverviewData }) {
                   parks={ranked}
                   selected={selected}
                   track={flight.track}
+                  lead={LEAD}
                   onFlight={flight.onFlight}
                   onFail={flight.ground}
                   insets={wide ? wideInsets : NARROW_INSETS}
@@ -272,6 +292,14 @@ export function MapSection({ data }: { data: OverviewData }) {
             )}
           </div>
 
+          {!flight.flat && (
+            <TrailCamera
+              data={data}
+              track={flight.track}
+              hold={flight.hold}
+              flat={false}
+            />
+          )}
           <p className="wm-flight-lines">
             <span ref={flight.first}>
               That woodland is Arturówek, on the city's northern edge.
