@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import { useBubbleProps } from '../../components/Bubble';
-import { eyebrow } from '../../components/ui';
 import { useIsMobile, useIsTablet } from '../../lib/hooks';
 import { SPECIES } from '../../lib/species';
 import { parkBubble, speciesBubble } from '../bubbles';
@@ -10,14 +9,14 @@ import { h2Style, type OverviewData } from './Overview';
 const HABITATS = [
   {
     park: 'Las Łagiewnicki',
-    latin: 'habitat · forest pond',
+    latin: 'forest pond',
     photo: '/assets/hab-lagiewniki.jpg',
     alt: 'A still forest pond in Las Łagiewnicki in early spring',
     pos: '50% 55%',
   },
   {
     park: 'Arturówek',
-    latin: 'habitat · sunlit woodland',
+    latin: 'sunlit woodland',
     photo: '/assets/hab-arturowek.jpg',
     alt: 'Sunlit woodland and a path near the Arturówek ponds',
     pos: '45% 50%',
@@ -122,7 +121,6 @@ export function Guide({ data }: { data: OverviewData }) {
               }
         }
       >
-        <span style={eyebrow}>01 — FIELD GUIDE</span>
         <h2 style={h2Style(mobile)}>
           Who shares
           <br />
@@ -147,9 +145,11 @@ export function Guide({ data }: { data: OverviewData }) {
             maxWidth: 340,
           }}
         >
-          Eight mammals, and the woods and ponds they call home. Hover a
-          portrait for its daily rhythm and favourite park in the{' '}
-          {data.rangeLower}; click to read every sighting.
+          Eight mammals, and the woods and ponds they call home.{' '}
+          {mobile
+            ? 'Tap a portrait to read every sighting'
+            : `Hover a portrait for its daily rhythm and favourite park in the ${data.rangeLower}; click to read every sighting`}
+          .
         </p>
       </div>
       {SLOTS.map((sl, i) => {
@@ -160,7 +160,9 @@ export function Guide({ data }: { data: OverviewData }) {
         return (
           <GuideCard
             key={i}
-            num={String(i + 1).padStart(2, '0')}
+            // Species are numbered by how often they were seen (01 is the
+            // most seen); the two places are labelled as habitats instead.
+            num={hab ? 'HABITAT' : String(idx + 1).padStart(2, '0')}
             title={hab ? hab.park : sp!.s.label}
             latin={hab ? hab.latin : sp!.s.latin}
             photo={hab ? hab.photo : sp!.s.photo}
@@ -172,7 +174,7 @@ export function Guide({ data }: { data: OverviewData }) {
                 : hab
                   ? `${data.parks?.find((p) => p.parkName === hab.park)?.sightings ?? 0} sightings`
                   : sp!.n
-                    ? `${sp!.n} seen`
+                    ? `${sp!.n} sightings`
                     : 'not seen lately'
             }
             dim={!data.offline && !hab && !sp!.n}
@@ -222,8 +224,7 @@ export function Guide({ data }: { data: OverviewData }) {
                       zIndex: z,
                       // --gp is the guide's scroll offset, set by Overview.
                       translate: `0 calc(var(--gp, 0) * ${((z - 2.5) * 20).toFixed(1)}px)`,
-                      transition:
-                        'transform .6s cubic-bezier(.34,1.3,.5,1), box-shadow .6s',
+                      transition: 'transform .6s var(--spring), box-shadow .6s',
                     }
             }
             parallax={!mobile}
@@ -308,7 +309,7 @@ function GuideCard(p: {
           top: 14,
           left: 14,
           fontFamily: 'var(--mono)',
-          fontSize: 10,
+          fontSize: 11,
           letterSpacing: '0.12em',
           padding: '5px 9px',
           borderRadius: 999,
@@ -318,7 +319,8 @@ function GuideCard(p: {
           WebkitBackdropFilter: 'blur(6px)',
         }}
       >
-        {p.num} · {p.countLabel}
+        {/* Small phone cards drop the rank so the count stays on one line. */}
+        {p.mobile && !p.big ? p.countLabel : `${p.num} · ${p.countLabel}`}
       </span>
       <span
         style={{

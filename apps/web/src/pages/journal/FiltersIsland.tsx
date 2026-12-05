@@ -16,7 +16,7 @@ import { fmtDate, fmtDay } from '../../lib/time';
 import { activeCount, DEFAULT_FILTERS, type JournalFilters } from './filters';
 
 const W = 280;
-const SPRING = 'cubic-bezier(.34,1.3,.5,1)';
+const SPRING = 'var(--spring)';
 
 export function FiltersIsland({
   filters: f,

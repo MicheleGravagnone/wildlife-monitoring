@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { ClassificationStatus, SensorStatus } from '../api/types';
+import { ago } from '../lib/time';
 
 export function Chip({
   on,
@@ -330,4 +331,46 @@ export function LoadError({
       )}
     </div>
   );
+}
+
+/** Section heading on the staff pages (Sensors, System). */
+export const staffH2: CSSProperties = {
+  margin: 0,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  fontSize: 20,
+  fontWeight: 500,
+  color: 'var(--text)',
+};
+
+/** A small count beside a heading, for problems only (rust = errors). */
+export function CountTag({ n, label }: { n: number; label: string }) {
+  if (n <= 0) return null;
+  return (
+    <span
+      aria-label={`${n} ${label}`}
+      style={{
+        minWidth: 22,
+        height: 22,
+        padding: '0 7px',
+        boxSizing: 'border-box',
+        display: 'inline-grid',
+        placeItems: 'center',
+        borderRadius: 99,
+        fontSize: 12,
+        fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums',
+        background: 'var(--terracotta)',
+        color: '#F2F1EC',
+      }}
+    >
+      {n}
+    </span>
+  );
+}
+
+/** "just now" for a fresh poll, otherwise "12 s ago". */
+export function checkedAgo(now: number, at: number): string {
+  return now - at < 10_000 ? 'just now' : ago(now, at);
 }

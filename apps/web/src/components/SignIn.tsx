@@ -81,8 +81,22 @@ function SignInSheet({
     return () => prev?.focus?.({ preventScroll: true });
   }, []);
 
+  // Empty fields get the same inline message as a wrong password, next to
+  // the form, instead of the browser's own bubble.
+  const [missing, setMissing] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !password) {
+      setMissing(
+        !email.trim() && !password
+          ? 'Enter your work email and password.'
+          : !email.trim()
+            ? 'Enter your work email.'
+            : 'Enter your password.',
+      );
+      return;
+    }
+    setMissing(null);
     login.mutate(
       { email, password },
       {
@@ -96,13 +110,14 @@ function SignInSheet({
 
   const err = login.error;
   const message =
-    err instanceof ApiRequestError && err.status === 401
+    missing ??
+    (err instanceof ApiRequestError && err.status === 401
       ? 'That email and password don’t match.'
       : err instanceof ApiRequestError && err.status === 429
         ? 'Too many attempts. Wait a minute and try again.'
         : err
           ? 'Couldn’t sign in. Check your connection and try again.'
-          : null;
+          : null);
 
   return createPortal(
     <div
@@ -189,6 +204,8 @@ function SignInSheet({
         </div>
         <form
           onSubmit={submit}
+          noValidate
+          className="wm-signin"
           style={{
             flex: '1 1 300px',
             display: 'flex',
@@ -206,7 +223,7 @@ function SignInSheet({
               fontSize: 11,
               fontWeight: 400,
               letterSpacing: '0.18em',
-              color: '#B5412F',
+              color: 'var(--bg)',
             }}
           >
             STAFF ACCESS
@@ -236,8 +253,8 @@ function SignInSheet({
             <input
               ref={emailRef}
               type="email"
-              required
               autoComplete="username"
+              aria-invalid={missing != null && !email.trim()}
               placeholder="you@example.org"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -257,9 +274,8 @@ function SignInSheet({
             Password
             <input
               type="password"
-              required
               autoComplete="current-password"
-              placeholder="••••••••"
+              aria-invalid={missing != null && !password}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               style={input}
@@ -295,8 +311,10 @@ function SignInSheet({
                 height: 48,
                 borderRadius: 999,
                 border: 0,
-                background: '#B5412F',
-                color: '#FFFFFF',
+                // The site's own dark ink, like the active tab in the nav:
+                // rust is kept for live and for errors.
+                background: 'var(--bg)',
+                color: '#F2F1EC',
                 cursor: login.isPending ? 'progress' : 'pointer',
                 fontWeight: 500,
                 opacity: login.isPending ? 0.75 : 1,

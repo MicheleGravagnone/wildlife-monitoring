@@ -279,9 +279,9 @@ export function Hero({
               zIndex: 3,
               filter: 'brightness(0.86)',
               WebkitMaskImage:
-                'radial-gradient(ellipse 30% 26% at 32% 42%, #000 55%, transparent 100%)',
+                'radial-gradient(ellipse 32% 19% at 36% 47%, #000 55%, transparent 100%)',
               maskImage:
-                'radial-gradient(ellipse 30% 26% at 32% 42%, #000 55%, transparent 100%)',
+                'radial-gradient(ellipse 32% 19% at 36% 47%, #000 55%, transparent 100%)',
             }}
           />
           {/* Phones stack the visitor card and the summary in normal flow
@@ -326,16 +326,15 @@ export function Hero({
                     flexDirection: 'column',
                     gap: 10,
                     fontFamily: 'var(--mono)',
-                    fontSize: 10,
+                    fontSize: 11,
                     letterSpacing: '0.12em',
                     color: 'var(--muted)',
                     flex: 'none',
-                    width: 120,
+                    width: 132,
                   }}
                 >
                   <span>{summary?.activeDeployments ?? '–'} CAMERA TRAPS</span>
                   <span>{summary?.parks ?? '–'} GREEN SPACES</span>
-                  <span>AY 2026 / 27</span>
                 </div>
               )}
               {data.offline ? (
@@ -535,7 +534,7 @@ function Notch({ intro }: { intro: boolean }) {
         transformOrigin: '50% 0',
         transform: `translateX(-50%) scaleY(${land.attached ? 1 : 0})`,
         opacity: land.attached ? 1 : 0,
-        transition: `transform .55s ${ease}, opacity .4s ${ease}, width .6s cubic-bezier(.34,1.32,.5,1)`,
+        transition: `transform .55s ${ease}, opacity .4s ${ease}, width .6s var(--spring)`,
       }}
     />
   );
@@ -594,7 +593,7 @@ function Pager() {
               border: '2px solid var(--text)',
               marginBottom: 8,
               transition:
-                'background .4s, transform .5s cubic-bezier(.34,1.32,.5,1)',
+                'background .4s, transform .5s var(--spring)',
               ...(i === section
                 ? { background: 'var(--text)', transform: 'scale(1.3)' }
                 : { background: 'transparent' }),

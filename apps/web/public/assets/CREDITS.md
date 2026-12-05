@@ -17,7 +17,7 @@
 | Park na Zdrowiu | Darekm135 | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Park_na_Zdrowiu_w_%C5%81odzi.JPG |
 | Ogród Botaniczny | Darekm135; relit for dawn, dusk and night (lighting from Gemini-edited versions transferred onto the original) | CC BY-SA 3.0 (derivative: lighting edited) | https://commons.wikimedia.org/wiki/File:Ogr%C3%B3d_Botaniczny_w_%C5%81odzi_(12).JPG |
 | Park Julianowski | Darek Sołtysiński | CC BY-SA 3.0 | https://commons.wikimedia.org/wiki/File:Park_Julianowski_-_stycze%C5%84_2012r._-_panoramio.jpg |
-| Park Helenów | Piastu; relit for dawn, dusk and night (lighting from Gemini-edited versions transferred onto the original) | CC BY-SA 4.0 (derivative: lighting edited) | https://commons.wikimedia.org/wiki/File:Stawy,_Park_Helen%C3%B3w,_%C5%81%C3%B3d%C5%BA_01.jpg |
+| Park Helenów | Piastu; dawn, dusk and night are Gemini-edited versions of the original, scaled and shifted to line up with it pixel for pixel | CC BY-SA 4.0 (derivative: lighting edited) | https://commons.wikimedia.org/wiki/File:Stawy,_Park_Helen%C3%B3w,_%C5%81%C3%B3d%C5%BA_01.jpg |
 | Park Staromiejski | Аимаина хикари | CC0 | https://commons.wikimedia.org/wiki/File:%C5%81%C3%B3d%C5%BA_Park_Staromiejski_05.jpg |
 | Park Źródliska | Stevenlodz | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:%C5%81%C3%B3d%C5%BA_park_%C5%B9r%C3%B3dliska_(a).JPG |
 | Park Poniatowskiego | Darekm135 | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Park_Poniatowskiego_in_%C5%81%C3%B3d%C5%BA_(10).JPG |
