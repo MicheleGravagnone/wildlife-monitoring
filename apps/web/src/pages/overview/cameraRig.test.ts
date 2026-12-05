@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalShift, FACING, LEAD, poseAt } from './cameraRig';
+import { arrivalShift, FACING, LEAD, poseAt, TURN_FROM } from './cameraRig';
 
 describe('poseAt', () => {
   it('arrives lens first', () => {
@@ -8,8 +8,15 @@ describe('poseAt', () => {
     expect(Math.cos(p.yaw)).toBeCloseTo(1);
   });
 
-  it('is moving from the start, with no standstill on the way round', () => {
-    for (let s = -1; s < 0.05; s += 0.05)
+  it('keeps its lens to the reader until it is well on screen', () => {
+    for (let s = -1; s <= TURN_FROM; s += 0.05)
+      expect(poseAt(s).yaw).toBeCloseTo(0);
+    // Still arriving all the while, so nothing stands still.
+    expect(poseAt(TURN_FROM).rise).toBeGreaterThan(poseAt(-1).rise);
+  });
+
+  it('then turns without a standstill on the way round', () => {
+    for (let s = TURN_FROM; s < 0.24; s += 0.05)
       expect(poseAt(s + 0.05).yaw).toBeGreaterThan(poseAt(s).yaw);
   });
 

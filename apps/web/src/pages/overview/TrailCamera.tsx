@@ -11,7 +11,9 @@ import { ago } from '../../lib/time';
 import { fieldNotes, USUALLY, type FieldNote } from './clearing';
 import { arrivalShift, clamp, FACING, LEAD, poseAt, smooth } from './cameraRig';
 import type { Button, CameraScene, Box } from './cameraScene';
+import { afterIntro } from './intro';
 import type { OverviewData } from './Overview';
+import { scrollToTravel, travelled } from './rewind';
 
 const BUTTONS: Button[] = ['prev', 'open', 'next'];
 /** Views narrower than this (width over height) get the upright layout. */
@@ -211,6 +213,8 @@ function useCameraRig(p: {
     let last = performance.now();
     let colors = '';
     let drawn = 0;
+    /** The furthest the camera has played: it never winds back on screen. */
+    let reached = -1;
 
     const set = (node: HTMLElement, b: Box) => {
       node.style.left = `${b.x}px`;
@@ -223,11 +227,15 @@ function useCameraRig(p: {
       raf = 0;
       const vh = window.innerHeight;
       const r = el.getBoundingClientRect();
-      const target = clamp(-r.top / vh, -1, 2.2);
+      // Cut from the held view and standing above it as an ordinary screen.
+      const resting = !!box.closest('.wm-cam-rest');
+      if (r.top >= vh - 2 && !resting) reached = -1;
+      reached = Math.max(reached, clamp(travelled(el) / vh, -1, 2.2));
+      const target = resting ? FACING : reached;
       const dt = Math.min(64, now - last);
       last = now;
       let s =
-        shown === null
+        shown === null || resting
           ? target
           : shown + (target - shown) * (1 - Math.exp(-dt / 110));
       if (Math.abs(target - s) < 0.001) s = target;
@@ -235,9 +243,12 @@ function useCameraRig(p: {
       const pose = poseAt(s);
       // Tied to the real scroll position, not the eased one, or it would
       // wobble against the page it is riding on.
-      box.style.transform = `translate3d(0, ${(arrivalShift(-r.top / vh) * vh).toFixed(1)}px, 0)`;
+      const cut = Number(el.dataset.cut ?? 0) > 0;
+      const shift = resting || cut ? 0 : arrivalShift(-r.top / vh);
+      box.style.transform = `translate3d(0, ${(shift * vh).toFixed(1)}px, 0)`;
       // The map under the camera shows only as the camera leaves.
-      hold.current?.style.setProperty('--away', pose.away.toFixed(3));
+      if (!resting)
+        hold.current?.style.setProperty('--away', pose.away.toFixed(3));
       box.style.visibility = pose.away >= 1 ? 'hidden' : 'visible';
       // The heading gives way as the camera comes close.
       if (title.current)
@@ -320,12 +331,13 @@ function useCameraRig(p: {
         latest.current.onFail();
       }
     };
-    void load();
+    const calledOff = afterIntro(() => void load());
     window.addEventListener('scroll', run, { passive: true });
     window.addEventListener('resize', run);
     run();
     return () => {
       gone = true;
+      calledOff();
       window.removeEventListener('scroll', run);
       window.removeEventListener('resize', run);
       cancelAnimationFrame(raf);
@@ -337,13 +349,10 @@ function useCameraRig(p: {
   /** Keyboard focus on the screen or buttons brings the camera round. */
   const face = () => {
     const el = track.current;
-    if (flat || !el) return;
+    if (flat || !el || root.current?.closest('.wm-cam-rest')) return;
     const vh = window.innerHeight;
-    const s = -el.getBoundingClientRect().top / vh;
-    if (poseAt(s).live > 0.9) return;
-    window.scrollTo({
-      top: window.scrollY + el.getBoundingClientRect().top + FACING * vh,
-    });
+    if (poseAt(travelled(el) / vh).live > 0.9) return;
+    scrollToTravel(el, FACING * vh, false);
   };
 
   return { root, canvas, screen, info, title, hint, buttons, face };

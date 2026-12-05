@@ -61,6 +61,9 @@ export const PAD = {
   reach: 0.29,
   key: 0.19,
 };
+/** The camera's highest and lowest points, for framing it whole. */
+export const CROWN = 1.62 + DROP;
+export const FOOT = BOTTOM + DROP;
 /** Half the depth, for framing the back. */
 export const BACK = DEPTH / 2 + 0.18;
 export const FLOOR = BOTTOM + DROP - 0.16;
@@ -179,22 +182,22 @@ export function buildCamera() {
   const hump = new Shape();
   hump.moveTo(-0.84, 0);
   hump.lineTo(0.84, 0);
-  hump.lineTo(0.57, 0.66);
-  hump.quadraticCurveTo(0.54, 0.74, 0.45, 0.74);
-  hump.lineTo(-0.45, 0.74);
-  hump.quadraticCurveTo(-0.54, 0.74, -0.57, 0.66);
+  hump.lineTo(0.57, 0.52);
+  hump.quadraticCurveTo(0.54, 0.6, 0.45, 0.6);
+  hump.lineTo(-0.45, 0.6);
+  hump.quadraticCurveTo(-0.54, 0.6, -0.57, 0.52);
   hump.closePath();
   add(slab(hump, DEPTH + 0.1, 0.055), m.paint, [0, TOP - 0.05, 0.04]);
-  box(1.0, 0.36, 0.05, 0.02, m.black, [0, 1.35, DEPTH / 2 + 0.09]);
-  print('TROP', 0.92, 0.2, [0, 1.35, DEPTH / 2 + 0.12], undefined, 0.05);
+  box(1.0, 0.32, 0.05, 0.02, m.black, [0, 1.27, DEPTH / 2 + 0.09]);
+  print('TROP', 0.92, 0.2, [0, 1.27, DEPTH / 2 + 0.12], undefined, 0.05);
 
   // Hot shoe.
-  box(0.74, 0.06, 0.72, 0.015, m.steel, [0, 1.685, -0.04]);
+  box(0.74, 0.06, 0.72, 0.015, m.steel, [0, 1.545, -0.04]);
   for (const side of [-1, 1]) {
-    box(0.09, 0.1, 0.72, 0.012, m.steel, [side * 0.34, 1.745, -0.04]);
-    box(0.17, 0.03, 0.72, 0.008, m.steel, [side * 0.29, 1.8, -0.04]);
+    box(0.09, 0.07, 0.72, 0.012, m.steel, [side * 0.34, 1.59, -0.04]);
+    box(0.17, 0.03, 0.72, 0.008, m.steel, [side * 0.29, 1.63, -0.04]);
   }
-  box(0.5, 0.012, 0.5, 0.004, m.black, [0, 1.718, -0.04]);
+  box(0.5, 0.012, 0.5, 0.004, m.black, [0, 1.578, -0.04]);
 
   // ---- Top dials ----
   const dial = (
@@ -452,23 +455,23 @@ export function buildCamera() {
       back,
     );
 
-  // Finder: rubber eyecup round the eyepiece.
-  const cup = roundedRect(1.3, 0.82, 0.34);
-  cup.holes.push(roundedRect(0.72, 0.5, 0.2));
-  add(slab(cup, 0.4, 0.13), m.rubber, [0, 1.19, Z + 0.17], back);
-  box(0.74, 0.52, 0.04, 0.015, m.black, [0, 1.19, Z + 0.1], back);
+  // Finder: a slim rubber eyecup round the eyepiece.
+  const cup = roundedRect(0.94, 0.56, 0.22);
+  cup.holes.push(roundedRect(0.74, 0.4, 0.15));
+  add(slab(cup, 0.16, 0.035), m.rubber, [0, 1.12, Z + 0.12], back);
+  box(0.76, 0.42, 0.04, 0.015, m.black, [0, 1.12, Z + 0.08], back);
   const ocular = add(
-    new SphereGeometry(0.235, 48, 24),
+    new SphereGeometry(0.19, 48, 24),
     m.glass,
-    [0, 1.19, Z + 0.1],
+    [0, 1.12, Z + 0.08],
     back,
   );
   ocular.scale.z = 0.3;
   // Diopter wheel.
   const diopter = add(
-    knurled(0.1, 0.1, 22, 0.012),
+    knurled(0.09, 0.09, 22, 0.012),
     m.knurl,
-    [0.74, 1.2, Z + 0.1],
+    [0.59, 1.12, Z + 0.08],
     back,
   );
   diopter.rotation.z = Math.PI / 2;

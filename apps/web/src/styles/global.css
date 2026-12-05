@@ -298,8 +298,8 @@ input::placeholder {
    A full-width flat heatmap that fades into the page, with the heading, the
    ranked parks and the chosen park laid over it on wide screens. */
 .wm-atlas {
-  /* The map surfaces out of the page above and sinks into the pond below;
-     eased stops, so neither end shows a line. */
+  /* The map surfaces out of the page above and sinks into the footer's
+     ground below; eased stops, so neither end shows a line. */
   --atlas-fade: linear-gradient(
     transparent,
     rgba(0, 0, 0, 0.3) 9%,
@@ -398,8 +398,9 @@ input::placeholder {
 .wm-flight {
   position: relative;
   /* One screen to look, 1.3 for the camera (cameraRig.ts: LEAD), one and a
-     half for the flight. */
-  height: 380vh;
+     half for the flight, 1.85 for the day (day.ts: TAIL). Less what has been
+     cut away behind a reader on the way back up (rewind.ts). */
+  height: calc(565vh - var(--cut, 0px));
 }
 /* The map waits unseen behind the camera, and the flight's words with it. */
 .wm-atlas:not([data-flat]) .wm-atlas-stage {
@@ -416,10 +417,13 @@ input::placeholder {
   height: 1px;
 }
 .wm-mark-camera {
-  top: 40vh;
+  top: calc(40vh - var(--cut, 0px));
 }
 .wm-mark-map {
-  top: 277vh;
+  top: calc(277vh - var(--cut, 0px));
+}
+.wm-mark-day {
+  top: calc(366vh - var(--cut, 0px));
 }
 .wm-atlas[data-flat] .wm-mark-map {
   top: 0;
@@ -430,6 +434,30 @@ input::placeholder {
   height: 100vh;
   height: 100svh;
   min-height: 560px;
+}
+/* Resting above the track, the camera holds the screen for a while too
+   (rewind.ts sets --dwell). */
+.wm-cam-rest {
+  position: relative;
+  height: calc(100vh + var(--dwell, 0px));
+  height: calc(100svh + var(--dwell, 0px));
+  min-height: calc(560px + var(--dwell, 0px));
+}
+.wm-cam-rest .wm-cam {
+  position: sticky;
+  inset: auto;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+}
+.wm-cam-rest:empty,
+.wm-atlas[data-flat] .wm-cam-rest {
+  display: none;
+}
+/* The page moves itself when it cuts the track; the browser must not too. */
+:root:has(.wm-cam-rest) {
+  overflow-anchor: none;
 }
 .wm-atlas[data-flat] .wm-flight {
   height: auto;
@@ -831,6 +859,41 @@ input::placeholder {
   > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
   opacity: var(--ui, 0);
 }
+/* The day takes the panels' place by degrees: they draw off to their own
+   sides as the scroll hands over, and are gone half way. */
+.wm-atlas[data-wide][data-turning]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  opacity: calc(var(--ui, 0) * (1 - var(--day, 0) * 2.4));
+}
+.wm-atlas[data-wide][data-turning]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list) {
+  translate: calc(var(--day, 0) * -120px) 0;
+}
+.wm-atlas[data-wide][data-turning] .wm-flight-hold > .wm-atlas-panel {
+  translate: calc(var(--day, 0) * 120px) 0;
+}
+.wm-atlas[data-wide][data-turning] .wm-flight-hold > .wm-atlas-filter {
+  translate: 0 calc(var(--day, 0) * 90px);
+}
+.wm-atlas[data-day]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  pointer-events: none;
+}
+.wm-atlas[data-wide][data-turning] .wm-atlas-stage::after {
+  opacity: calc(var(--ui, 0) * (1 - var(--day, 0)));
+}
+.wm-atlas[data-turning] .wm-pin {
+  opacity: calc(1 - var(--day, 0) * 2);
+}
+.wm-atlas[data-day] .wm-atlas-stage {
+  pointer-events: none;
+}
+.wm-atlas[data-turning] .maplibregl-ctrl-group {
+  opacity: calc(1 - var(--day, 0) * 2);
+}
 .wm-atlas[data-wide][data-flat] .wm-flight-hold {
   --ui: 1 !important;
 }
@@ -983,19 +1046,6 @@ input::placeholder {
     transform: none;
   }
 }
-.wm-petal {
-  transition:
-    filter 0.3s,
-    opacity 0.3s,
-    transform 0.45s var(--spring);
-}
-.wm-petal:hover,
-.wm-petal:focus-visible {
-  filter: brightness(1.15);
-  opacity: 1 !important;
-  transform: scale(1.3);
-  z-index: 5;
-}
 .wm-door img {
   transition: transform 1.2s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
@@ -1098,16 +1148,6 @@ input::placeholder {
   }
 }
 
-.wm-frame-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: wm-frame-draw 1.8s cubic-bezier(0.65, 0, 0.35, 1) forwards;
-}
-@keyframes wm-frame-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 .wm-notch-in {
   transform-origin: 50% 0;
   animation: wm-notch-in 0.75s cubic-bezier(0.65, 0, 0.35, 1) both;
@@ -2035,113 +2075,352 @@ html[data-vt='back'] #main {
   mix-blend-mode: color;
 }
 
-/* ---------- The daily rhythm: the clock at the pond ----------
-   Rhythm.tsx sets on .wm-pond-photo:
-   --over-t / --over-b  how far the pond reaches past the section, up behind
-                        the map and down behind the footer
-   --ft / --fb          how long the fades at the top and bottom are
-   The fades are eased (many stops, not one straight ramp), so there is no
-   line where the photo starts. */
-.wm-pond {
-  position: relative;
-  isolation: isolate;
-}
-.wm-pond-content p {
-  text-shadow:
-    0 1px 3px rgba(3, 6, 5, 0.9),
-    0 0 18px rgba(3, 6, 5, 0.8);
-}
-.wm-pond-photo {
+/* ---------- A day over the map (pages/overview/DayClock.tsx) ----------
+   --day on .wm-atlas runs 0 to 1 as the map's own panels give way to it. */
+.wm-day {
   position: absolute;
-  z-index: -1;
-  left: 50%;
-  width: 100vw;
-  margin-left: -50vw;
-  top: calc(-1 * var(--over-t));
-  bottom: calc(-1 * var(--over-b));
-  pointer-events: none;
-  --pond-mask: linear-gradient(
-    to bottom,
-    transparent 0,
-    rgba(0, 0, 0, 0.03) calc(var(--ft) * 0.2),
-    rgba(0, 0, 0, 0.12) calc(var(--ft) * 0.4),
-    rgba(0, 0, 0, 0.3) calc(var(--ft) * 0.6),
-    rgba(0, 0, 0, 0.62) calc(var(--ft) * 0.8),
-    rgba(0, 0, 0, 0.88) calc(var(--ft) * 0.92),
-    #000 var(--ft),
-    #000 calc(100% - var(--fb)),
-    rgba(0, 0, 0, 0.88) calc(100% - var(--fb) * 0.92),
-    rgba(0, 0, 0, 0.62) calc(100% - var(--fb) * 0.8),
-    rgba(0, 0, 0, 0.3) calc(100% - var(--fb) * 0.6),
-    rgba(0, 0, 0, 0.12) calc(100% - var(--fb) * 0.4),
-    rgba(0, 0, 0, 0.03) calc(100% - var(--fb) * 0.2),
-    transparent 100%
-  );
-  -webkit-mask-image: var(--pond-mask);
-  mask-image: var(--pond-mask);
-}
-.wm-pond-photo > img,
-.wm-pond-photo > canvas,
-.wm-pond-shade {
-  position: absolute;
+  z-index: 3;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 76px 16px 84px;
+  /* Waits until the map's panels have all but left, so words never cross. */
+  opacity: calc(var(--day, 0) * 2.2 - 0.9);
+  visibility: hidden;
+  pointer-events: none;
 }
-.wm-pond-photo > img {
-  object-fit: cover;
-  object-position: 50% 60%;
-  /* Without WebGL the looks cross-fade; with it, the canvas covers them. */
-  transition: opacity 1.6s ease;
+.wm-atlas:not([data-day]) .wm-day:not([data-flat]) * {
+  pointer-events: none !important;
 }
-.wm-pond-photo > canvas {
+.wm-atlas[data-turning] .wm-day,
+.wm-day[data-flat] {
+  visibility: visible;
+}
+.wm-day[data-flat] {
+  position: relative;
+  opacity: 1;
+  padding: 48px 16px 24px;
+}
+/* The words rise and the dial winds into place as the day takes over. */
+.wm-day:not([data-flat]) .wm-day-words {
+  translate: 0 calc((1 - var(--day, 0)) * 56px);
+}
+.wm-day:not([data-flat]) .wm-dial {
+  opacity: calc(var(--day, 0) * 2 - 0.9);
+  translate: 0 calc((1 - var(--day, 0)) * 90px);
+}
+.wm-day:not([data-flat]) .wm-dial svg {
+  rotate: calc((1 - var(--day, 0)) * -50deg);
+}
+/* The one instruction: a drop falling down a hairline, until the day has
+   nearly run. */
+.wm-day-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--label);
+  text-shadow:
+    0 0 8px var(--shade),
+    0 0 3px var(--shade);
+  opacity: calc((0.97 - var(--run, 0)) * 12);
+}
+.wm-day-hint i {
+  position: relative;
+  flex: none;
   display: block;
-  transition: opacity 1.2s ease;
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mint) 34%, transparent);
 }
-/* Legibility only: a soft shadow where the words sit. It darkens, it does
-   not tint, and the middle of the pond is left alone. */
-.wm-pond-shade {
-  background:
-    radial-gradient(
-      ellipse 34% 40% at 71% 52%,
-      rgba(3, 6, 5, 0.66),
-      rgba(3, 6, 5, 0.38) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      ellipse 30% 42% at 29% 52%,
-      rgba(3, 6, 5, 0.28),
-      transparent 100%
-    );
+.wm-day-hint i::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 10px;
+  background: var(--cream);
+  animation: wm-day-drop 1.8s var(--ios) infinite;
 }
-/* The clock's card: frosted glass over the pond, the same panel colours as
-   before but letting the light through. */
-.wm-pond-dial {
-  background: linear-gradient(
-    160deg,
-    rgb(from var(--panel) calc(r + 4) calc(g + 9) calc(b + 6) / 0.62) 0%,
-    rgb(from var(--panel) calc(r - 2) calc(g - 4) calc(b - 4) / 0.72) 100%
-  );
-  -webkit-backdrop-filter: blur(22px) saturate(1.05);
-  backdrop-filter: blur(22px) saturate(1.05);
-  border: 1px solid color-mix(in srgb, var(--mint) 14%, transparent);
-  box-shadow:
-    0 50px 100px -50px rgba(0, 0, 0, 0.8),
-    inset 0 1px 0 rgba(242, 241, 236, 0.07);
-}
-@media (max-width: 759px) {
-  .wm-pond-shade {
-    background: radial-gradient(
-      ellipse 70% 30% at 50% 30%,
-      rgba(3, 6, 5, 0.5),
-      transparent 100%
-    );
+@keyframes wm-day-drop {
+  from {
+    translate: 0 -10px;
+  }
+  to {
+    translate: 0 26px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wm-pond-photo > img,
-  .wm-pond-photo > canvas {
-    transition: none;
+  .wm-day-hint i::after {
+    animation: none;
+  }
+}
+/* On a phone it sits between the dial and the nav. */
+@media (max-width: 759px) {
+  .wm-day:not([data-flat]) {
+    padding-bottom: 118px;
+  }
+  .wm-day-hint {
+    bottom: 82px;
+  }
+}
+/* Night falls around the words and the dial; the city keeps the middle. */
+.wm-day:not([data-flat])::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    var(--bg) 4%,
+    color-mix(in srgb, var(--bg) 80%, transparent) 22%,
+    transparent 36%,
+    transparent 52%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 68%,
+    var(--bg) 90%
+  );
+}
+.wm-day h2 {
+  margin: 0 0 12px;
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-wrap: balance;
+}
+.wm-day h2 em {
+  display: block;
+  font-weight: 300;
+  color: var(--mint);
+}
+.wm-day-words p {
+  max-width: 38ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--label);
+  text-wrap: pretty;
+}
+/* The day's dial: sized to the screen's height, so it never runs into the
+   words above it. */
+.wm-dial {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.wm-dial svg {
+  width: min(340px, 100%, 38vh);
+  min-width: 250px;
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: pan-y;
+  border-radius: 50%;
+  outline-offset: 2px;
+}
+.wm-dial svg:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--mint) 60%, transparent);
+}
+.wm-dial button {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--mint);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.wm-dial-rim,
+.wm-dial-night {
+  fill: none;
+  stroke-width: 1.5;
+}
+.wm-dial-rim {
+  stroke: color-mix(in srgb, var(--mint) 18%, transparent);
+}
+.wm-dial-night {
+  stroke: color-mix(in srgb, var(--mint) 70%, transparent);
+}
+.wm-dial-hour {
+  /* Daylight hours are hollow; the dark ones are filled. */
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--mint) 60%, transparent);
+  stroke-width: 1;
+  transition: fill 0.2s;
+}
+.wm-dial-hour[data-dark] {
+  fill: color-mix(in srgb, var(--mint) 46%, transparent);
+  stroke: none;
+}
+.wm-dial-hour[data-on] {
+  fill: var(--cream);
+  stroke: none;
+  filter: drop-shadow(0 0 5px rgba(242, 241, 236, 0.55));
+}
+.wm-dial-seat {
+  fill: var(--bg);
+}
+.wm-dial-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wm-dial-fixed {
+  color: var(--label);
+}
+.wm-dial-rider > circle {
+  fill: #ffd68c;
+  filter: drop-shadow(0 0 9px rgba(255, 214, 140, 0.8));
+}
+.wm-dial-rider[data-dark] > circle {
+  fill: var(--cream);
+  filter: drop-shadow(0 0 9px rgba(214, 228, 255, 0.8));
+}
+.wm-dial-rider .wm-dial-icon {
+  color: #1a1308;
+}
+.wm-dial-rider .wm-dial-moon,
+.wm-dial-rider[data-dark] .wm-dial-sun {
+  display: none;
+}
+.wm-dial-rider[data-dark] .wm-dial-moon {
+  display: inline;
+}
+.wm-dial-word {
+  font-size: 12px;
+  fill: var(--label);
+}
+.wm-dial-time {
+  font-size: 40px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  fill: var(--cream);
+}
+.wm-dial-count {
+  font-size: 12px;
+  text-anchor: middle;
+  fill: var(--label);
+}
+@media (min-width: 760px) {
+  .wm-day {
+    padding: 92px 40px 28px;
+  }
+  .wm-day h2 {
+    font-size: 48px;
+  }
+  .wm-dial {
+    align-self: flex-start;
+  }
+  .wm-dial svg {
+    width: min(400px, 50vh);
+    min-width: 300px;
+  }
+}
+.wm-atlas[data-wide] .wm-day:not([data-flat]) {
+  padding: 92px 48px 16px;
+}
+.wm-atlas[data-wide] .wm-day:not([data-flat])::before {
+  background: linear-gradient(
+    90deg,
+    var(--bg) 0,
+    color-mix(in srgb, var(--bg) 82%, transparent) 300px,
+    transparent 520px
+  );
+}
+/* A park while the day runs: its glow is the map's heat; the busiest of the
+   hour also get their name. */
+.wm-hot {
+  position: relative;
+  width: 0;
+  height: 0;
+  opacity: calc(var(--day, 1) * 2 - 1);
+}
+.wm-hot span {
+  position: absolute;
+  top: -9px;
+  left: 14px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text);
+  text-shadow:
+    0 0 4px #05080f,
+    0 0 10px #05080f,
+    0 0 3px #05080f;
+}
+.wm-hot span::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -17px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cream);
+}
+.wm-hot[data-side='left'] span {
+  left: auto;
+  right: 14px;
+}
+.wm-hot[data-side='left'] span::before {
+  left: auto;
+  right: -17px;
+}
+.wm-hot[data-side='top'] span,
+.wm-hot[data-side='bottom'] span {
+  left: 0;
+  translate: -50% 0;
+}
+.wm-hot[data-side='top'] span {
+  top: -32px;
+}
+.wm-hot[data-side='bottom'] span {
+  top: 14px;
+}
+.wm-hot[data-side='top'] span::before {
+  left: calc(50% - 3px);
+  top: 23px;
+}
+.wm-hot[data-side='bottom'] span::before {
+  left: calc(50% - 3px);
+  top: -17px;
+}
+.wm-hot b {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--cream);
+}
+/* On a phone the easternmost park's name would run off the screen. */
+@media (max-width: 759px) {
+  .wm-hot[data-park='art'] span {
+    left: auto;
+    right: -8px;
+    top: 14px;
+  }
+  .wm-hot[data-park='art'] span::before {
+    left: auto;
+    right: 5px;
+    top: -17px;
   }
 }
 
@@ -2239,4 +2518,9 @@ html[data-vt='back'] #main {
 }
 .wm-row:hover .wm-row-more svg {
   transform: translateX(3px);
+}
+
+/* While the day runs over the landing map, the page keeps pace with it. */
+:root:has(.wm-atlas[data-day]) {
+  transition-duration: 0.7s;
 }

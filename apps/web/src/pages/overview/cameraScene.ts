@@ -26,7 +26,15 @@ import {
   type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { BACK, buildCamera, FLOOR, PAD, SCREEN } from './cameraModel';
+import {
+  BACK,
+  buildCamera,
+  CROWN,
+  FLOOR,
+  FOOT,
+  PAD,
+  SCREEN,
+} from './cameraModel';
 import type { Pose } from './cameraRig';
 
 export interface Box {
@@ -69,6 +77,8 @@ export class CameraScene {
   private size = { w: 1, h: 1 };
   private whole = 14;
   private close = 7;
+  /** Up close on a wide view: how far down the frame the camera is set. */
+  private settle = 0;
   /** Called when a photo has arrived, so a still view redraws. */
   onLoad?: () => void;
   readonly ready = true;
@@ -160,11 +170,22 @@ export class CameraScene {
     // Whole: the camera fits with room for the heading, however it is turned.
     // Close: the screen takes a set share of the view, the pad beside it.
     this.whole = Math.max(5.7 / (2 * tan), 5.6 / 0.86 / (2 * tan * aspect));
-    const share =
-      aspect > 0.95
-        ? Math.min(0.47, (0.6 * (SCREEN.w / SCREEN.h)) / aspect)
-        : 0.84;
-    this.close = SCREEN.w / share / (2 * tan * aspect) + BACK;
+    if (aspect > 0.95) {
+      // Wide: the whole back fits between the nav at the top and the hint at
+      // the bottom, as large as both of those and the width allow.
+      const share = Math.min(0.47, (0.6 * (SCREEN.w / SCREEN.h)) / aspect);
+      const top = 96;
+      const bottom = 68;
+      const unit = Math.min(
+        (share * w) / SCREEN.w,
+        Math.max(240, h - top - bottom) / (CROWN - FOOT),
+      );
+      this.close = h / unit / (2 * tan) + BACK;
+      this.settle = (top - bottom) / 2;
+    } else {
+      this.close = SCREEN.w / 0.84 / (2 * tan * aspect) + BACK;
+      this.settle = 0;
+    }
     this.eye.updateProjectionMatrix();
   }
 
@@ -187,26 +208,26 @@ export class CameraScene {
       p.yaw + p.away * 0.7,
       -(1 - p.rise) * 0.14 + p.away * 0.08,
     );
-    // Coming close, the eye aims between the screen and the thumb pad; on a
-    // tall view there is only room for the screen.
+    // Coming close, a wide view takes in the whole back; a tall one only has
+    // room for the screen.
     const z = p.zoom;
     const tall = this.size.w / this.size.h < 0.95;
-    const right = PAD.x + 0.45;
-    const aimX = (tall ? SCREEN.x : (SCREEN.x - SCREEN.w / 2 + right) / 2) * z;
-    const aimY = SCREEN.y * z;
+    const aimX = (tall ? SCREEN.x : 0) * z;
+    const aimY = (tall ? SCREEN.y : (CROWN + FOOT) / 2) * z;
     this.eye.position.set(
       aimX,
       aimY,
       this.whole + (this.close - this.whole) * z,
     );
     this.eye.lookAt(aimX, aimY, 0);
-    // The whole camera sits under the heading; up close it takes the middle,
-    // or on a tall view rides higher, with the words underneath.
+    // The whole camera sits under the heading; up close a wide view sets it
+    // clear of the nav, and a tall one rides higher, with the words below.
+    const lift = tall ? this.size.h * 0.13 * z : -this.settle * z;
     this.eye.setViewOffset(
       this.size.w,
       this.size.h,
       0,
-      this.size.h * ((tall ? 0.15 * z : 0) - 0.09 * (1 - z)),
+      lift - this.size.h * 0.09 * (1 - z),
       this.size.w,
       this.size.h,
     );

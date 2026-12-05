@@ -5,8 +5,10 @@ import {
   NavigationControl,
   setWorkerUrl,
   type FillExtrusionLayerSpecification,
+  type FilterSpecification,
   type GeoJSONSource,
   type HeatmapLayerSpecification,
+  type LineLayerSpecification,
 } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -23,6 +25,7 @@ import { PARKS } from '../../lib/parks';
 import { paletteAt, useDaylight } from '../../lib/timeTheme';
 import { mapStyle, useMapDaylight } from '../live/mapStyle';
 import { heatData, type AtlasPark } from './atlas';
+import { darkOf } from './day';
 import {
   clamp01,
   flightCamera,
@@ -31,6 +34,7 @@ import {
   WARM_STOPS,
   type WoodShape,
 } from './flight';
+import { travelled, wholeHeight } from './rewind';
 
 setWorkerUrl(workerUrl);
 
@@ -117,6 +121,61 @@ const TREE_LAYER: FillExtrusionLayerSpecification = {
 
 const EXTRA_LAYERS = [HEAT_LAYER, TREE_LAYER];
 
+const STREETS: FilterSpecification = [
+  'all',
+  [
+    'in',
+    ['get', 'class'],
+    ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary']],
+  ],
+  // Slip roads pile up at junctions into bright knots.
+  ['!=', ['get', 'ramp'], 1],
+];
+
+/** The city after dark: its main streets, from the real map, lit like sodium
+ * lamps. Their colours stay warm in every look, so they are not retoned; only
+ * their opacity follows the dark. */
+const NIGHT_LAYERS: LineLayerSpecification[] = [
+  {
+    id: 'wm-street-glow',
+    type: 'line',
+    source: 'omt',
+    'source-layer': 'transportation',
+    filter: STREETS,
+    layout: { 'line-cap': 'butt', 'line-join': 'round' },
+    paint: {
+      'line-color': '#ff9d3c',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 10, 6, 15, 22],
+      'line-blur': ['interpolate', ['linear'], ['zoom'], 10, 6, 15, 20],
+      'line-opacity': 0,
+    },
+  },
+  {
+    id: 'wm-street-core',
+    type: 'line',
+    source: 'omt',
+    'source-layer': 'transportation',
+    filter: STREETS,
+    layout: { 'line-cap': 'butt', 'line-join': 'round' },
+    paint: {
+      'line-color': '#ffcf8a',
+      'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 15, 2.2],
+      'line-opacity': 0,
+    },
+  },
+];
+
+/** Each night layer's opacity in full dark. */
+const NIGHT_OPACITY: [string, number][] = [
+  ['wm-street-glow', 0.34],
+  ['wm-street-core', 0.66],
+];
+
+function lightCity(m: MapLibre, dark: number) {
+  for (const [id, full] of NIGHT_OPACITY)
+    m.setPaintProperty(id, 'line-opacity', full * dark);
+}
+
 const CITY_BOUNDS: [[number, number], [number, number]] = [
   [19.39, 51.748],
   [19.525, 51.84],
@@ -149,6 +208,14 @@ function frameCity(m: MapLibre, padding: MapInsets, duration: number) {
 const still = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** The map as the day has it: how far the day has taken over, how dark that
+ * moment is, and each park's heat then. */
+export interface MapDay {
+  ui: number;
+  dark: number;
+  parks: AtlasPark[];
+}
+
 export interface MapInsets {
   top: number;
   right: number;
@@ -156,12 +223,23 @@ export interface MapInsets {
   left: number;
 }
 
+/** Each park's heat part way from its own to the day's. */
+function blend(own: AtlasPark[], day: MapDay): AtlasPark[] {
+  return own.map((p) => {
+    const then = day.parks.find((q) => q.park.name === p.park.name);
+    return { ...p, share: p.share + ((then?.share ?? 0) - p.share) * day.ui };
+  });
+}
+
 export default function HeatMap({
   parks,
   selected,
   insets,
+  dayInsets,
   track,
   lead,
+  tail,
+  night,
   onFlight,
   marker,
   onClear,
@@ -173,11 +251,18 @@ export default function HeatMap({
   /** Space the overlaid panels take, so the city and the chosen park are
    * framed in what is left. Keep the object stable. */
   insets: MapInsets;
+  /** The same, for while the day runs over the map. Keep it stable too. */
+  dayInsets: MapInsets;
   /** The tall element whose scroll flies the camera; the map sticks inside
    * it. When it is no taller than the screen there is no flight. */
   track: RefObject<HTMLElement | null>;
   /** Screens of the track, before the flight, that something else uses. */
   lead: number;
+  /** Screens of the track, after the flight, that the day takes. */
+  tail: number;
+  /** Filled in once the map can take it: hands the map over to the day, by
+   * as much as `ui` says (0..1), or gives it back with `null`. */
+  night: RefObject<((day: MapDay | null) => void) | null>;
   /** Told how far the flight has got, every time that changes. */
   onFlight: (p: number) => void;
   marker: (p: AtlasPark) => ReactNode;
@@ -195,11 +280,29 @@ export default function HeatMap({
   const [loaded, setLoaded] = useState(false);
   const [styled, setStyled] = useState(false);
   useMapDaylight(map, styled, EXTRA_LAYERS);
-  const latest = useRef({ parks, insets, onClear, onFlight, onFail, selected });
+  const latest = useRef({
+    parks,
+    insets,
+    dayInsets,
+    onClear,
+    onFlight,
+    onFail,
+    selected,
+  });
+  /** The moment of the day running over the map; null when it is not. */
+  const dayNow = useRef<MapDay | null>(null);
   /** How far the flight is drawn: -1 before the first frame, 1 landed. */
   const flown = useRef(-1);
   useEffect(() => {
-    latest.current = { parks, insets, onClear, onFlight, onFail, selected };
+    latest.current = {
+      parks,
+      insets,
+      dayInsets,
+      onClear,
+      onFlight,
+      onFail,
+      selected,
+    };
   });
 
   useEffect(() => {
@@ -244,6 +347,8 @@ export default function HeatMap({
       });
       m.addLayer(HEAT_LAYER, 'wood-outline');
       m.addSource(TREES, { type: 'geojson', data: plantTrees([]) });
+      // Under the heat, so no lit street cuts across a park's glow.
+      for (const layer of NIGHT_LAYERS) m.addLayer(layer, SOURCE);
       m.addLayer(TREE_LAYER, 'place-labels');
       setStyled(true);
       const els = PARKS.map((p) => {
@@ -264,28 +369,6 @@ export default function HeatMap({
       map.current = null;
     };
   }, []);
-
-  // The sky above the tilted start, in the page's colours.
-  const { from, to, t } = useDaylight();
-  useEffect(() => {
-    const m = map.current;
-    if (!m || !styled) return;
-    const pal = paletteAt({ from, to, t });
-    const css = (k: string, lift = 0) => {
-      const [r, g, b] = pal[k];
-      const [mr, mg, mb] = pal.mint;
-      const mix = (v: number, w: number) => Math.round(v + (w - v) * lift);
-      return `rgb(${mix(r, mr)}, ${mix(g, mg)}, ${mix(b, mb)})`;
-    };
-    m.setSky({
-      'sky-color': css('bg'),
-      'horizon-color': css('bg', 0.3),
-      'fog-color': css('bg', 0.14),
-      'fog-ground-blend': 0.55,
-      'horizon-fog-blend': 0.7,
-      'sky-horizon-blend': 0.75,
-    });
-  }, [styled, from, to, t]);
 
   // Plant the woodland once the tiles at the take-off point are in.
   useEffect(() => {
@@ -309,6 +392,87 @@ export default function HeatMap({
     };
   }, [styled]);
 
+  // The sky above the tilted start, in the page's colours.
+  const { from, to, t } = useDaylight();
+  const light = useRef({ from, to, t });
+  useEffect(() => {
+    light.current = { from, to, t };
+  }, [from, to, t]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !styled) return;
+    const pal = paletteAt({ from, to, t });
+    const css = (k: string, lift = 0) => {
+      const [r, g, b] = pal[k];
+      const [mr, mg, mb] = pal.mint;
+      const mix = (v: number, w: number) => Math.round(v + (w - v) * lift);
+      return `rgb(${mix(r, mr)}, ${mix(g, mg)}, ${mix(b, mb)})`;
+    };
+    m.setSky({
+      'sky-color': css('bg'),
+      'horizon-color': css('bg', 0.3),
+      'fog-color': css('bg', 0.14),
+      'fog-ground-blend': 0.55,
+      'horizon-fog-blend': 0.7,
+      'sky-horizon-blend': 0.75,
+    });
+  }, [styled, from, to, t]);
+
+  // The city's lights follow the page's light, or the day running over it.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !styled) return;
+    lightCity(m, dayNow.current?.dark ?? darkOf({ from, to, t }));
+  }, [styled, from, to, t]);
+
+  // The day over the map: the heat, the city's lights and the framing all
+  // pass from the map's own to the day's as far as the scroll has got, so
+  // neither arrives as a cut.
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !styled) return;
+    /** The view as the day found it. */
+    let from: { center: [number, number]; zoom: number } | null = null;
+    night.current = (day) => {
+      dayNow.current = day;
+      const own = darkOf(light.current);
+      lightCity(m, day ? own + (day.dark - own) * day.ui : own);
+      void (m.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(
+        heatData(day ? blend(latest.current.parks, day) : latest.current.parks),
+      );
+      if (flown.current < 1) {
+        from = null;
+        return;
+      }
+      const { insets, dayInsets } = latest.current;
+      if (!day) {
+        if (from) frameCity(m, insets, 0);
+        from = null;
+        return;
+      }
+      const to = m.cameraForBounds(CITY_BOUNDS, { padding: dayInsets });
+      if (!to?.center || to.zoom === undefined) return;
+      if (!from) {
+        const c = m.getCenter();
+        from = { center: [c.lng, c.lat], zoom: m.getZoom() };
+      }
+      const end = to.center as { lng: number; lat: number };
+      m.stop();
+      m.setMaxBounds(null);
+      m.setMinZoom(0);
+      m.jumpTo({
+        center: [
+          from.center[0] + (end.lng - from.center[0]) * day.ui,
+          from.center[1] + (end.lat - from.center[1]) * day.ui,
+        ],
+        zoom: from.zoom + (to.zoom - from.zoom) * day.ui,
+      });
+    };
+    return () => {
+      night.current = null;
+    };
+  }, [styled, night]);
+
   // The flight itself: scroll progress through the track moves the camera.
   useEffect(() => {
     const m = map.current;
@@ -327,7 +491,8 @@ export default function HeatMap({
       );
       if (p >= 1) {
         // Landed: put the fence back around the city.
-        if (wasFlying) frameCity(m, padding, 0);
+        if (wasFlying)
+          frameCity(m, dayNow.current ? latest.current.dayInsets : padding, 0);
         return;
       }
       m.stop();
@@ -342,11 +507,10 @@ export default function HeatMap({
       raf = 0;
       const el = track.current;
       if (!el) return;
-      const r = el.getBoundingClientRect();
       const skip = lead * window.innerHeight;
-      const travel = r.height - window.innerHeight - skip;
+      const travel = wholeHeight(el) - (1 + tail) * window.innerHeight - skip;
       const target =
-        travel > 40 && !still() ? clamp01((-r.top - skip) / travel) : 1;
+        travel > 40 && !still() ? clamp01((travelled(el) - skip) / travel) : 1;
       const dt = Math.min(64, now - last);
       last = now;
       const before = flown.current;
@@ -375,11 +539,13 @@ export default function HeatMap({
     let warming = false;
     let settle = () => {};
     const unseen = () => {
-      const r = track.current?.getBoundingClientRect();
+      const el = track.current;
       // Hidden above or below, or still covered by what comes before the
       // flight (the map only shows as that leaves).
       return (
-        !!r && (-r.top < (lead - 0.65) * window.innerHeight || r.bottom < 0)
+        !!el &&
+        (travelled(el) < (lead - 0.65) * window.innerHeight ||
+          el.getBoundingClientRect().bottom < 0)
       );
     };
     const settled = () =>
@@ -436,7 +602,7 @@ export default function HeatMap({
       m.off('resize', redraw);
       cancelAnimationFrame(raf);
     };
-  }, [styled, insets, track, lead]);
+  }, [styled, insets, track, lead, tail]);
 
   // New numbers (another animal  // New numbers (another animal or time range): dip the heat, swap, bring it
   // back, so the glow visibly moves instead of jumping.
@@ -449,7 +615,11 @@ export default function HeatMap({
     shown.current = heatKey;
     const swap = () => {
       void (m.getSource(SOURCE) as GeoJSONSource | undefined)?.setData(
-        heatData(latest.current.parks),
+        heatData(
+          dayNow.current
+            ? blend(latest.current.parks, dayNow.current)
+            : latest.current.parks,
+        ),
       );
       m.setPaintProperty(
         SOURCE,

@@ -20,6 +20,7 @@ import { detectionBubble, hourBars } from '../bubbles';
 import { FOCUS_NAME } from '../../lib/viewTransition';
 import { HERO_ART, type Daylight } from '../../lib/timeTheme';
 import { FrameDraw } from './FrameDraw';
+import { settleIntro } from './intro';
 import type { OverviewData } from './Overview';
 
 const PAD_DESKTOP = 22;
@@ -51,7 +52,10 @@ export function Hero({
   const edge = pad + frame;
   const [intro, setIntro] = useState(shouldPlayIntro);
   useEffect(() => {
-    if (!intro) return;
+    if (!intro) {
+      settleIntro();
+      return;
+    }
     const t = setTimeout(() => setIntro(false), INTRO_MS + 200);
     return () => clearTimeout(t);
   }, [intro]);
@@ -158,6 +162,7 @@ export function Hero({
         {intro && (
           <FrameDraw
             thickness={mobile ? 6 : 10}
+            inner={mobile ? 20 : 28}
             radius={mobile ? 26 : 36}
             duration={INTRO_MS}
             onDone={() => setIntro(false)}
