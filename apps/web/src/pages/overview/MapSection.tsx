@@ -9,7 +9,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useBubbleProps } from '../../components/Bubble';
 import { Loader } from '../../components/Loader';
-import { eyebrow, LoadError } from '../../components/ui';
+import { LoadError } from '../../components/ui';
 import { useIsMobile } from '../../lib/hooks';
 import {
   buildings,
@@ -35,7 +35,8 @@ export function MapSection({ data }: { data: OverviewData }) {
   const max = Math.max(1, ...parks.map((p) => p.sightings));
   const toJournal = (name: string) =>
     navigate(`/journal?park=${encodeURIComponent(name)}`);
-  const top6 = [...parks].sort((a, b) => b.sightings - a.sightings).slice(0, 6);
+  // All ten, busiest first: the heading promises ten, so the list keeps it.
+  const ranked = [...parks].sort((a, b) => b.sightings - a.sightings);
 
   return (
     <div
@@ -107,7 +108,7 @@ export function MapSection({ data }: { data: OverviewData }) {
               backdropFilter: 'blur(6px)',
               WebkitBackdropFilter: 'blur(6px)',
               fontFamily: 'var(--mono)',
-              fontSize: 10,
+              fontSize: 11,
               letterSpacing: '0.1em',
               color: 'var(--label)',
               pointerEvents: 'none',
@@ -127,7 +128,6 @@ export function MapSection({ data }: { data: OverviewData }) {
           paddingTop: mobile ? 0 : 40,
         }}
       >
-        <span style={eyebrow}>02 — WHERE THEY MOVE</span>
         <h2 style={h2Style(mobile)}>
           Ten green
           <br />
@@ -150,10 +150,11 @@ export function MapSection({ data }: { data: OverviewData }) {
             lineHeight: 1.7,
             color: 'var(--body)',
             maxWidth: 380,
+            textWrap: 'pretty',
           }}
         >
-          The glow follows the animals. Hover a park on the map, or a name
-          below, to see who has been passing through.
+          The glow follows the animals. {mobile ? 'Tap' : 'Hover'} a park on
+          the map, or a name below, to see who has been passing through.
         </p>
         <div
           style={{
@@ -162,7 +163,7 @@ export function MapSection({ data }: { data: OverviewData }) {
             borderTop: '1px solid var(--hairline)',
           }}
         >
-          {top6.map((p) => (
+          {ranked.map((p) => (
             <ParkRow
               key={p.parkName}
               name={p.parkName}
@@ -237,7 +238,7 @@ function ParkRow(p: {
         justifyContent: 'space-between',
         alignItems: 'baseline',
         gap: 12,
-        padding: '14px 0',
+        padding: '11px 0',
         border: 0,
         borderBottom:
           '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',

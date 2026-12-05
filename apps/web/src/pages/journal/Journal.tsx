@@ -18,7 +18,7 @@ import { HERO_ART, PERIODS, siteDaylight } from '../../lib/timeTheme';
 import { FOCUS_NAME, withViewTransition } from '../../lib/viewTransition';
 import { useSectionPeek, type PageSection } from '../../lib/sections';
 import { ALL_PARKS_ART, parkLook, PARKS } from '../../lib/parks';
-import { speciesFor } from '../../lib/species';
+import { SPECIES, speciesFor } from '../../lib/species';
 import { fmtDay, fmtTime } from '../../lib/time';
 import { labelOf, subLabelOf } from '../bubbles';
 import { DetectionDrawer } from './DetectionDrawer';
@@ -31,7 +31,7 @@ import {
 } from './filters';
 import { FiltersIsland } from './FiltersIsland';
 
-const SPRING = 'cubic-bezier(.34,1.3,.5,1)';
+const SPRING = 'var(--spring)';
 const FILTER_W = 280;
 
 const SECTIONS: PageSection[] = [
@@ -46,6 +46,14 @@ export function Journal() {
   const now = useNow(60_000);
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
+  // A search for an animal Trop does not know gets its own empty-state
+  // message, instead of advice to widen the period.
+  const qn = filters.q.trim().toLowerCase();
+  const unknownQuery =
+    qn.length > 0 &&
+    !SPECIES.some((x) =>
+      [x.label, x.latin, x.key].some((t) => t.toLowerCase().includes(qn)),
+    );
   useSectionPeek(SECTIONS);
   const selectedId = params.get('id');
   const [filtersOpen, setFiltersOpen] = useState(
@@ -546,7 +554,7 @@ export function Journal() {
           <span
             style={{
               fontFamily: 'var(--mono)',
-              fontSize: 10,
+              fontSize: 11,
               letterSpacing: '0.14em',
               color: 'var(--muted)',
             }}
@@ -632,8 +640,11 @@ export function Journal() {
                 color: 'var(--body)',
               }}
             >
-              No sighting matches every filter at once. Try a wider period, or
-              start again from the whole journal.
+              {unknownQuery
+                ? `No animal called “${filters.q.trim()}” lives in the parks we watch. Try ${SPECIES.slice(0, 3)
+                    .map((x) => x.label.toLowerCase())
+                    .join(', ')} or ${SPECIES[3].label.toLowerCase()}.`
+                : 'No sighting matches every filter at once. Try a wider period, or start again from the whole journal.'}
             </span>
             <button
               type="button"
@@ -669,6 +680,20 @@ export function Journal() {
   );
 }
 
+/** A steady, per-sighting framing of the species photo: zoom 1.1–1.5 and a
+ * focal point within about 20% of the photo's own subject position. */
+function cardFrame(id: string, pos = '50% 50%') {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  const r = (n: number) => ((h >>> (n * 8)) & 255) / 255;
+  const [px, py] = pos.split(' ').map((v) => parseFloat(v) || 50);
+  const clampPct = (v: number) => Math.min(90, Math.max(10, v));
+  return {
+    zoom: 1.1 + r(0) * 0.4,
+    origin: `${clampPct(px + (r(1) - 0.5) * 40).toFixed(1)}% ${clampPct(py + (r(2) - 0.5) * 32).toFixed(1)}%`,
+  };
+}
+
 function JournalCard({
   d,
   index,
@@ -691,6 +716,7 @@ function JournalCard({
     backdropFilter: 'blur(8px)',
     WebkitBackdropFilter: 'blur(8px)',
   };
+  const frame = cardFrame(d.id, sp?.pos);
   const status =
     staff && d.classificationStatus !== 'IDENTIFIED'
       ? d.classificationStatus
@@ -717,19 +743,34 @@ function JournalCard({
       }}
     >
       {sp ? (
-        <img
-          src={sp.photo}
-          alt=""
-          loading="lazy"
+        // Each species has one reference photo, so a filtered page used to
+        // show the same picture a dozen times. Every sighting now gets its
+        // own framing of it, picked from its id: a different zoom and a
+        // different point of the animal in the middle, as a camera at a
+        // different spot would have caught it. A crop, never a colour change.
+        <span
+          aria-hidden="true"
           style={{
             position: 'absolute',
             inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: sp.pos,
+            transform: `scale(${frame.zoom.toFixed(3)})`,
+            transformOrigin: frame.origin,
           }}
-        />
+        >
+          <img
+            src={sp.photo}
+            alt=""
+            loading="lazy"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: sp.pos,
+            }}
+          />
+        </span>
       ) : (
         <span
           aria-hidden="true"
@@ -757,6 +798,7 @@ function JournalCard({
             'linear-gradient(0deg, color-mix(in srgb, var(--shade) 92%, transparent) 0%, color-mix(in srgb, var(--shade) 35%, transparent) 45%, color-mix(in srgb, var(--shade) 0%, transparent) 70%)',
         }}
       />
+      <span aria-hidden="true" className="wm-trap-frame wm-trap-sm" />
       <span
         style={{
           position: 'absolute',

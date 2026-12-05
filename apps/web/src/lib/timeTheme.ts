@@ -14,7 +14,7 @@ import { LODZ } from './sun';
  * and the page palette is mixed in the same proportion, refreshed every
  * minute, so the page drifts with the real light.
  *
- * Previews: `?tod=dusk` pins one look, `?hour=17.5` pretends it is 17:30 today.
+ * Previews: `?look=dusk` pins one look, `?hour=17.5` pretends it is 17:30 today.
  * The preview sticks for the rest of the visit, so you can browse every page
  * in it.
  */
@@ -62,7 +62,7 @@ let preview: { tod?: TimeOfDay; hour?: number } | null = null;
 function readPreview() {
   if (preview) return preview;
   const q = new URLSearchParams(window.location.search);
-  const forced = q.get('tod') as TimeOfDay | null;
+  const forced = q.get('look') as TimeOfDay | null;
   const hour = Number(q.get('hour'));
   preview = {
     tod: forced && PERIODS.includes(forced) ? forced : undefined,
@@ -71,7 +71,11 @@ function readPreview() {
   return preview;
 }
 
-/** The site's daylight at `now`, honouring the ?tod= and ?hour= previews. */
+/**
+ * The site's daylight at `now`, honouring the ?look= and ?hour= previews.
+ * (Not ?tod=: that is the Journal's time-of-day filter, and a shared filter
+ * link must not relight the whole site.)
+ */
 export function siteDaylight(now: number): Daylight {
   const { tod, hour } = readPreview();
   if (tod) return { from: tod, to: tod, t: 0 };
@@ -261,6 +265,7 @@ export function useDaylightPalette(d: Daylight): void {
     for (const k of Object.keys(a))
       root.style.setProperty(`--${k}`, mix(a[k], b[k], t));
     root.dataset.tod = t < 0.5 ? from : to;
+    paintBrowserChrome(mix(a.bg, b.bg, t));
   }, [from, to, t]);
   useEffect(
     () => () => {
@@ -271,4 +276,37 @@ export function useDaylightPalette(d: Daylight): void {
     },
     [],
   );
+}
+
+/** The tab icon's colour: a light leaf green in every look, so it reads
+ * as Trop on any browser tab bar (the night blue read as purple there). */
+export const FAVICON_GREEN = '#d4eedb';
+let faviconDone = false;
+
+/**
+ * The parts of the browser outside the page: the phone's address bar
+ * (theme-color) follows the page background; the tab icon is painted once
+ * in FAVICON_GREEN. The icon is single-colour line art, so filling its shape
+ * keeps the drawing. index.html does the same before the app loads.
+ */
+function paintBrowserChrome(bg: string): void {
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', bg);
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link || faviconDone || link.href.startsWith('data:')) return;
+  faviconDone = true;
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, 64, 64);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = FAVICON_GREEN;
+    ctx.fillRect(0, 0, 64, 64);
+    link.href = cv.toDataURL('image/png');
+  };
+  img.src = '/assets/favicon.png';
 }

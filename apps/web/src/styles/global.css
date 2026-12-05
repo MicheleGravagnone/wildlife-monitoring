@@ -186,7 +186,7 @@ input:focus-visible,
 select:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--coral);
+  outline: 2px solid var(--frame);
   outline-offset: 3px;
 }
 ::selection {
@@ -195,6 +195,13 @@ a:focus-visible,
 }
 input::placeholder {
   color: rgb(from var(--muted) calc(r - 18) calc(g - 16) calc(b - 17));
+}
+/* The sign-in card is light, so its hints need a darker ink (4.5:1 on white). */
+.wm-signin input::placeholder {
+  color: #5f6b66;
+}
+.wm-signin input[aria-invalid='true'] {
+  border-color: #9e3423 !important;
 }
 .sr-only {
   position: absolute;
@@ -279,7 +286,7 @@ input::placeholder {
 }
 .wm-collage .wm-photo {
   transition:
-    transform 0.6s cubic-bezier(0.34, 1.3, 0.5, 1),
+    transform 0.6s var(--spring),
     box-shadow 0.6s;
 }
 .wm-collage .wm-photo:hover,
@@ -345,7 +352,7 @@ input::placeholder {
   transition:
     filter 0.3s,
     opacity 0.3s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform 0.45s var(--spring);
 }
 .wm-petal:hover,
 .wm-petal:focus-visible {
@@ -502,12 +509,14 @@ input::placeholder {
   position: relative;
   display: block;
 }
-.wm-loader-mark img {
+/* The logo is single-colour line art, used as a mask and painted with
+   --mint so the loader follows the time of day (as BrandMark does). */
+.wm-loader-logo {
   position: absolute;
   inset: 4%;
-  width: 92%;
-  height: 92%;
-  object-fit: contain;
+  background: var(--mint);
+  -webkit-mask: url(/assets/logo.png) center / contain no-repeat;
+  mask: url(/assets/logo.png) center / contain no-repeat;
   animation: wm-breathe 2.2s ease-in-out infinite;
 }
 .wm-loader-arc {
@@ -742,7 +751,7 @@ input::placeholder {
   }
 }
 .wm-fisland-in {
-  animation: wm-fisland 0.85s cubic-bezier(0.34, 1.3, 0.5, 1) both;
+  animation: wm-fisland 0.85s var(--ios) both;
 }
 @keyframes wm-fisland {
   0% {
@@ -756,7 +765,7 @@ input::placeholder {
 }
 .wm-jcard .wm-go {
   transition:
-    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.5s var(--spring),
     background 0.3s,
     color 0.3s;
 }
@@ -769,10 +778,13 @@ input::placeholder {
 .wm-sec-in {
   animation: wm-sec-in 0.9s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
+/* A section arrives once, quickly, as it comes into view: a short rise and
+   no blur, so its text is readable the moment it is on screen. (It used to
+   settle over a long scroll range, blurred, and un-settle on the way back.) */
 @keyframes wm-sec-in {
   0% {
     opacity: 0;
-    transform: translateY(48px) scale(0.96);
+    transform: translateY(28px);
   }
   100% {
     opacity: 1;
@@ -781,32 +793,6 @@ input::placeholder {
 }
 .wm-sec-wait {
   opacity: 0;
-}
-/* Where the browser supports scroll-driven animation, a section settles into
-   place as it scrolls into view (and un-settles if you scroll back), instead
-   of popping in once. Other browsers keep the one-shot .wm-sec-in above. */
-@media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .wm-sec-wait,
-    .wm-sec-in {
-      opacity: 1;
-      animation: wm-sec-settle linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 70%;
-    }
-  }
-}
-@keyframes wm-sec-settle {
-  from {
-    opacity: 0.2;
-    transform: translateY(64px) scale(0.965);
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
 }
 .wm-fadein {
   animation: wm-fadein 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
@@ -1032,7 +1018,7 @@ html[data-vt='back'] #main {
   .wm-ground-pulse,
   .wm-intro-veil,
   .wm-notch-in,
-  .wm-loader-mark img,
+  .wm-loader-logo,
   .wm-loader-arc,
   .wm-livebtn,
   .wm-scan,
@@ -1085,6 +1071,21 @@ html[data-vt='back'] #main {
     linear-gradient(var(--c), var(--c)) bottom right / 1.5px 26px;
   background-repeat: no-repeat;
 }
+/* The same frame, smaller, on each journal card: every sighting reads as a
+   frame from one of the park cameras. */
+.wm-trap-frame.wm-trap-sm {
+  inset: 9px;
+  --c: rgba(242, 241, 236, 0.42);
+  background-size:
+    16px 1.5px,
+    1.5px 16px,
+    16px 1.5px,
+    1.5px 16px,
+    16px 1.5px,
+    1.5px 16px,
+    16px 1.5px,
+    1.5px 16px;
+}
 .wm-rec {
   display: inline-block;
   width: 7px;
@@ -1126,4 +1127,205 @@ html[data-vt='back'] #main {
   inset: 0;
   background: var(--tint);
   mix-blend-mode: color;
+}
+
+/* ---------- The daily rhythm: the clock at the pond ----------
+   Rhythm.tsx sets on .wm-pond-photo:
+   --over-t / --over-b  how far the pond reaches past the section, up behind
+                        the map and down behind the footer
+   --ft / --fb          how long the fades at the top and bottom are
+   The fades are eased (many stops, not one straight ramp), so there is no
+   line where the photo starts. */
+.wm-pond {
+  position: relative;
+  isolation: isolate;
+}
+.wm-pond-photo {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  width: 100vw;
+  margin-left: -50vw;
+  top: calc(-1 * var(--over-t));
+  bottom: calc(-1 * var(--over-b));
+  pointer-events: none;
+  --pond-mask: linear-gradient(
+    to bottom,
+    transparent 0,
+    rgba(0, 0, 0, 0.03) calc(var(--ft) * 0.2),
+    rgba(0, 0, 0, 0.12) calc(var(--ft) * 0.4),
+    rgba(0, 0, 0, 0.3) calc(var(--ft) * 0.6),
+    rgba(0, 0, 0, 0.62) calc(var(--ft) * 0.8),
+    rgba(0, 0, 0, 0.88) calc(var(--ft) * 0.92),
+    #000 var(--ft),
+    #000 calc(100% - var(--fb)),
+    rgba(0, 0, 0, 0.88) calc(100% - var(--fb) * 0.92),
+    rgba(0, 0, 0, 0.62) calc(100% - var(--fb) * 0.8),
+    rgba(0, 0, 0, 0.3) calc(100% - var(--fb) * 0.6),
+    rgba(0, 0, 0, 0.12) calc(100% - var(--fb) * 0.4),
+    rgba(0, 0, 0, 0.03) calc(100% - var(--fb) * 0.2),
+    transparent 100%
+  );
+  -webkit-mask-image: var(--pond-mask);
+  mask-image: var(--pond-mask);
+}
+.wm-pond-photo > img,
+.wm-pond-photo > canvas,
+.wm-pond-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wm-pond-photo > img {
+  object-fit: cover;
+  object-position: 50% 60%;
+  /* Without WebGL the looks cross-fade; with it, the canvas covers them. */
+  transition: opacity 1.6s ease;
+}
+.wm-pond-photo > canvas {
+  display: block;
+  transition: opacity 1.2s ease;
+}
+/* Legibility only: a soft shadow where the words sit. It darkens, it does
+   not tint, and the middle of the pond is left alone. */
+.wm-pond-shade {
+  background:
+    radial-gradient(
+      ellipse 34% 40% at 71% 52%,
+      rgba(3, 6, 5, 0.5),
+      rgba(3, 6, 5, 0.22) 55%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 30% 42% at 29% 52%,
+      rgba(3, 6, 5, 0.28),
+      transparent 100%
+    );
+}
+/* The clock's card: frosted glass over the pond, the same panel colours as
+   before but letting the light through. */
+.wm-pond-dial {
+  background: linear-gradient(
+    160deg,
+    rgb(from var(--panel) calc(r + 4) calc(g + 9) calc(b + 6) / 0.62) 0%,
+    rgb(from var(--panel) calc(r - 2) calc(g - 4) calc(b - 4) / 0.72) 100%
+  );
+  -webkit-backdrop-filter: blur(22px) saturate(1.05);
+  backdrop-filter: blur(22px) saturate(1.05);
+  border: 1px solid color-mix(in srgb, var(--mint) 14%, transparent);
+  box-shadow:
+    0 50px 100px -50px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(242, 241, 236, 0.07);
+}
+@media (max-width: 759px) {
+  .wm-pond-shade {
+    background: radial-gradient(
+      ellipse 70% 30% at 50% 30%,
+      rgba(3, 6, 5, 0.5),
+      transparent 100%
+    );
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-pond-photo > img,
+  .wm-pond-photo > canvas {
+    transition: none;
+  }
+}
+
+/* Footer photo credits: a quiet disclosure with a drawn chevron. */
+:is(.wm-credits, .wm-more) > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--label);
+  border-radius: 6px;
+}
+:is(.wm-credits, .wm-more) > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.wm-credits, .wm-more) > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--mint);
+  border-bottom: 1.5px solid var(--mint);
+  transform: rotate(-45deg);
+  transition: transform 0.3s var(--ios);
+}
+:is(.wm-credits, .wm-more)[open] > summary::before {
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+:is(.wm-credits, .wm-more) > summary:hover {
+  color: var(--text);
+}
+
+/* System page: pipeline stages joined by one line (across on desktop, down on phones). */
+.wm-stage-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  z-index: 1;
+}
+.wm-stage::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  right: 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--mint) 22%, transparent);
+}
+.wm-stage[data-last]::before {
+  display: none;
+}
+@media (max-width: 759px) {
+  .wm-stage-node {
+    top: 3px;
+  }
+  .wm-stage::before {
+    top: 15px;
+    left: 5px;
+    right: auto;
+    bottom: 0;
+    width: 2px;
+    height: auto;
+  }
+}
+.wm-more {
+  border-top: 1px solid color-mix(in srgb, var(--mint) 8%, transparent);
+  padding-top: 14px;
+}
+.wm-textlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--mint) 45%, transparent);
+  cursor: pointer;
+}
+.wm-textlink:hover {
+  text-decoration-color: var(--mint);
+}
+.wm-row-more svg {
+  transition: transform 0.3s var(--ios);
+}
+.wm-row:hover .wm-row-more,
+.wm-row:focus-visible .wm-row-more {
+  color: var(--text) !important;
+}
+.wm-row:hover .wm-row-more svg {
+  transform: translateX(3px);
 }

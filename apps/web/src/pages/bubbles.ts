@@ -7,7 +7,6 @@ import type {
 import { isStaffDetection } from '../api/types';
 import type { BubbleContent } from '../components/Bubble';
 import { statusText } from '../components/ui';
-import { shortPark } from '../lib/parks';
 import { NEUTRAL_COLOR, speciesFor } from '../lib/species';
 import { hourTod, todColor } from '../lib/sun';
 import { ago, fmtDay, fmtTime, pad2 } from '../lib/time';
@@ -48,7 +47,7 @@ export function speciesBubble(
     bars: hourBars(s.hourly),
     rows: [
       { k: 'Most active', v: `${pad2(peak)}:00 · ${hourTod(peak)}` },
-      { k: 'Favourite park', v: shortPark(s.topPark) },
+      { k: 'Favourite park', v: s.topPark },
     ],
     note: sp?.note,
   };

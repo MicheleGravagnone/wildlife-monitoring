@@ -157,8 +157,3 @@ export function parkFor(name: string | null | undefined): Park | undefined {
   return name ? byName.get(name) : undefined;
 }
 
-export function shortPark(name: string): string {
-  return name.replace(/^Park (im\. )?/, (m) =>
-    m.includes('im.') ? 'im. ' : '',
-  );
-}

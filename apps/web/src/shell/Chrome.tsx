@@ -67,6 +67,9 @@ export function Brand({
   compact?: boolean;
 }) {
   const mobile = useIsMobile();
+  // On a phone with the user pill showing, the tagline would run under it.
+  const { data: me } = useMe();
+  const tagline = !compact && !(mobile && me);
   const pos: CSSProperties = mobile
     ? { top: 30, left: 30 }
     : { top: onLanding ? 62 : 40, left: onLanding ? 62 : 40 };
@@ -96,7 +99,7 @@ export function Brand({
           }}
         >
           Trop
-          {!compact && (
+          {tagline && (
             <span
               style={{
                 color: 'var(--mint)',
@@ -114,8 +117,8 @@ export function Brand({
           <span
             style={{
               fontFamily: 'var(--mono)',
-              fontSize: 9,
-              letterSpacing: '0.2em',
+              fontSize: 10,
+              letterSpacing: '0.18em',
               color: 'var(--muted)',
               marginTop: 5,
             }}
@@ -364,6 +367,9 @@ export function Footer() {
   return (
     <footer
       style={{
+        // Above the landing page's pond, whose fade reaches down behind it.
+        position: 'relative',
+        zIndex: 1,
         maxWidth: 1360,
         margin: '0 auto',
         boxSizing: 'border-box',
@@ -420,26 +426,28 @@ export function Footer() {
             maxWidth: 760,
           }}
         >
-          <span
-            style={{
-              fontFamily: 'var(--mono)',
-              fontSize: 10,
-              letterSpacing: '0.16em',
-              color: 'var(--mint)',
-            }}
-          >
-            PHOTOGRAPHS · WIKIMEDIA COMMONS
-          </span>
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '4px 16px',
-              fontSize: 11,
-              color: 'var(--muted)',
-              lineHeight: 1.6,
-            }}
-          >
+          {/* The credits stay one click away (a native disclosure, so it
+              works with the keyboard and screen readers), instead of a wall
+              of small print at the end of every page. */}
+          <details className="wm-credits">
+            <summary>
+              Photo credits
+              <span style={{ color: 'var(--muted)' }}>
+                {' '}
+                · {CREDITS.length} photographs from Wikimedia Commons
+              </span>
+            </summary>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '4px 16px',
+                marginTop: 12,
+                fontSize: 12,
+                color: 'var(--muted)',
+                lineHeight: 1.6,
+              }}
+            >
             {CREDITS.map((c) => (
               <a
                 key={c.what}
@@ -451,7 +459,8 @@ export function Footer() {
                 {c.what}: {c.artist}, {c.lic}
               </a>
             ))}
-          </div>
+            </div>
+          </details>
         </div>
       </div>
     </footer>

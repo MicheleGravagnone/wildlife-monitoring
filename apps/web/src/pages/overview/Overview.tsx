@@ -188,15 +188,22 @@ export function Overview() {
         id="wm-map"
         aria-label="Where they move"
         className={secCls(2)}
-        style={sectionStyle}
+        // Above the pond, which reaches up behind it.
+        style={{ ...sectionStyle, position: 'relative', zIndex: 1 }}
       >
         <MapSection data={data} />
       </section>
       <section
         id="wm-rhythm"
         aria-label="Daily rhythm"
-        className={secCls(3)}
-        style={sectionStyle}
+        style={{
+          ...sectionStyle,
+          // The pond behind the clock is full-bleed and fades in behind the
+          // map, so the section only needs side padding; the tight top
+          // margin keeps the clock close to the map.
+          margin: `${mobile ? -24 : -36}px auto 0`,
+          padding: mobile ? '0 16px' : '0 40px',
+        }}
       >
         <Rhythm data={data} />
       </section>

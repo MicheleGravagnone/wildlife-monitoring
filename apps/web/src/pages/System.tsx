@@ -1,33 +1,51 @@
-import type { CSSProperties } from 'react';
 import { useDeadLetters, usePipeline } from '../api/hooks';
-import type { QueueStatus } from '../api/types';
 import { useBubbleProps } from '../components/Bubble';
-import { eyebrow, LoadError } from '../components/ui';
-import { useIsMobile } from '../lib/hooks';
+import { checkedAgo, CountTag, LoadError, staffH2 } from '../components/ui';
+import { useIsMobile, useNow } from '../lib/hooks';
 import { useSectionPeek, type PageSection } from '../lib/sections';
 import { fmtDay, fmtTime, HOUR } from '../lib/time';
 
-const panel: CSSProperties = {
-  background: 'var(--panel)',
-  border: '1px solid color-mix(in srgb, var(--mint) 12%, transparent)',
+type Stage = {
+  title: string;
+  tech: string;
+  /** The queue that holds photos waiting between this stage and the next. */
+  queue?: string;
 };
 
-const FLOW: [string, boolean][] = [
-  ['ESP32 camera traps', false],
-  ['POST /captures · 202', false],
-  ['captures.raw', true],
-  ['Python inference', false],
-  ['detections.classified', true],
-  ['PostgreSQL 17', false],
+const STAGES: Stage[] = [
+  { title: 'Cameras upload', tech: 'ESP32 · POST /captures' },
+  {
+    title: 'Waiting to be identified',
+    tech: 'captures.raw',
+    queue: 'captures.raw',
+  },
+  { title: 'Species model', tech: 'Python inference' },
+  {
+    title: 'Waiting to be saved',
+    tech: 'detections.classified',
+    queue: 'detections.classified',
+  },
+  { title: 'Journal', tech: 'PostgreSQL 17' },
 ];
 
-const QUEUE_NOTE: Record<string, (q: QueueStatus) => string> = {
-  'captures.raw': (q) =>
-    `${q.consumers} inference worker${q.consumers === 1 ? '' : 's'} · prefetch_count ${q.prefetchCount ?? '—'}`,
-  'detections.classified': (q) =>
-    `${q.consumers} backend consumer${q.consumers === 1 ? '' : 's'}`,
-  'captures.dlq': () => 'via captures.dlx · needs review',
+const COMPONENT_NAME: Record<string, string> = {
+  database: 'the journal database',
+  broker: 'the message queue',
+  objectStorage: 'photo storage',
 };
+
+function queueWord(n: number): { word: string; fg: string } {
+  if (n === 0) return { word: 'Clear', fg: 'var(--mint)' };
+  if (n < 20) return { word: 'Moving', fg: 'var(--text)' };
+  return { word: 'Backing up', fg: '#E6D08F' };
+}
+
+/** Seconds from capture to species, in words first. */
+function speedWord(sec: number): string {
+  if (sec < 3) return 'Quick';
+  if (sec < 10) return 'Steady';
+  return 'Slow';
+}
 
 function bytes(n: number | null): string {
   if (n == null) return '—';
@@ -37,73 +55,136 @@ function bytes(n: number | null): string {
 
 const SECTIONS: PageSection[] = [
   { id: 'wm-sys-top', title: 'Trap to journal', photo: '/assets/pk-jul.jpg' },
-  { id: 'wm-sys-queues', title: 'Queues', photo: '/assets/sp-marten.jpg' },
+  {
+    id: 'wm-sys-queues',
+    title: 'Where photos are',
+    photo: '/assets/sp-marten.jpg',
+  },
   {
     id: 'wm-sys-rate',
-    title: 'Throughput and latency',
+    title: 'Pace and speed',
     photo: '/assets/sp-hedgehog.jpg',
   },
-  { id: 'wm-sys-dlq', title: 'Dead letters', photo: '/assets/sp-badger.jpg' },
+  { id: 'wm-sys-dlq', title: 'Set aside', photo: '/assets/sp-badger.jpg' },
 ];
+
+const rule = '1px solid var(--hairline)';
 
 export function System() {
   useSectionPeek(SECTIONS);
   const mobile = useIsMobile();
+  const now = useNow(5000);
   const pipe = usePipeline(true);
   const dlq = useDeadLetters(true);
   const p = pipe.data;
-  const max = Math.max(1, ...(p?.hourlyClassified ?? [1]));
-  const total = p?.hourlyClassified.reduce((a, b) => a + b, 0) ?? 0;
+  const hourly = p?.hourlyClassified ?? Array.from({ length: 24 }, () => 0);
+  const max = Math.max(1, ...hourly);
+  const total = hourly.reduce((a, b) => a + b, 0);
   const down = p
     ? Object.entries(p.components)
         .filter(([, v]) => v === 'down')
-        .map(([k]) => k)
+        .map(([k]) => COMPONENT_NAME[k] ?? k)
     : [];
+  const queue = (name: string) => p?.queues.find((q) => q.name === name);
+  const dead = dlq.data ?? [];
+  const genAt = p ? Date.parse(p.generatedAt) : now;
+  const verdict = !p
+    ? null
+    : down.length
+      ? { text: 'Something is down', dot: 'var(--coral)' }
+      : dead.length
+        ? { text: 'Flowing, with photos set aside', dot: '#D9B95E' }
+        : { text: 'Everything is flowing', dot: 'var(--mint)' };
 
   return (
     <div
       style={{
-        maxWidth: 1360,
+        maxWidth: 1180,
         margin: '0 auto',
         boxSizing: 'border-box',
-        padding: mobile ? '100px 14px 120px' : '140px 40px 80px',
+        padding: mobile ? '100px 16px 120px' : '136px 40px 80px',
       }}
     >
-      <div
+      <header
         id="wm-sys-top"
         style={{
           display: 'flex',
-          flexDirection: 'column',
-          gap: 12,
-          maxWidth: 720,
-          marginBottom: 32,
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          gap: mobile ? 18 : 32,
+          paddingBottom: mobile ? 22 : 28,
+          borderBottom: rule,
         }}
       >
-        <span style={eyebrow}>STAFF · INGESTION PIPELINE</span>
-        <h1
+        <div
           style={{
-            margin: 0,
-            fontWeight: 300,
-            letterSpacing: '-0.03em',
-            lineHeight: 0.95,
-            fontSize: mobile ? 52 : 96,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 10,
+            maxWidth: 560,
           }}
         >
-          trap to{' '}
-          <span style={{ fontWeight: 700, color: 'var(--mint)' }}>JOURNAL</span>
-        </h1>
-        <p
-          style={{
-            margin: 0,
-            fontSize: 15,
-            lineHeight: 1.65,
-            color: 'var(--body)',
-          }}
-        >
-          Queue health for the capture → inference → persistence pipeline on
-          RabbitMQ. Refreshes every 10 seconds.
-        </p>
-      </div>
+          <h1
+            style={{
+              margin: 0,
+              fontWeight: 500,
+              letterSpacing: '-0.02em',
+              lineHeight: 1.05,
+              fontSize: mobile ? 34 : 44,
+              color: 'var(--title)',
+            }}
+          >
+            Trap to journal
+          </h1>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 15,
+              lineHeight: 1.6,
+              color: 'var(--body)',
+              textWrap: 'pretty',
+            }}
+          >
+            How a photo travels from a camera to the journal, and whether
+            anything is stuck on the way.
+          </p>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span
+            aria-live="polite"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              fontSize: mobile ? 20 : 22,
+              fontWeight: 500,
+            }}
+          >
+            {verdict ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: '50%',
+                    background: verdict.dot,
+                  }}
+                />
+                {verdict.text}
+              </>
+            ) : (
+              '…'
+            )}
+          </span>
+          <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+            {pipe.dataUpdatedAt > 0
+              ? `Checked ${checkedAgo(now, pipe.dataUpdatedAt)} · every 10 s`
+              : 'Checks every 10 s'}
+          </span>
+        </div>
+      </header>
 
       {pipe.isError && (
         <LoadError what="pipeline status" onRetry={() => void pipe.refetch()} />
@@ -112,306 +193,309 @@ export function System() {
         <div
           role="alert"
           style={{
-            marginBottom: 16,
+            marginTop: 20,
             padding: '14px 16px',
-            borderRadius: 18,
+            borderRadius: 14,
             background: 'rgba(181,65,47,0.16)',
             border: '1px solid rgba(224,128,106,0.35)',
             color: '#F6C7BC',
-            fontSize: 13,
+            fontSize: 14,
+            lineHeight: 1.5,
           }}
         >
-          Down: {down.join(', ')}.
+          {down.join(' and ').replace(/^./, (c) => c.toUpperCase())}{' '}
+          {down.length === 1 ? 'is' : 'are'} not answering. New photos wait on
+          the cameras until {down.length === 1 ? 'it is' : 'they are'} back.
         </div>
       )}
 
-      <ol
-        aria-label="Pipeline stages"
-        style={{
-          listStyle: 'none',
-          margin: '0 0 22px',
-          padding: 0,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
-        {FLOW.map(([label, hl], i) => (
-          <li
-            key={label}
-            style={{ display: 'flex', alignItems: 'center', gap: 8 }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                height: 34,
-                padding: '0 14px',
-                borderRadius: 999,
-                fontSize: 12,
-                fontWeight: 500,
-                ...(hl
-                  ? { background: 'var(--mint)', color: 'var(--bg)' }
-                  : {
-                      background: 'var(--bg)',
-                      color: 'var(--text)',
-                      border:
-                        '1px solid color-mix(in srgb, var(--mint) 18%, transparent)',
-                    }),
-              }}
-            >
-              {label}
-            </span>
-            {i < FLOW.length - 1 && (
-              <span aria-hidden="true" style={{ color: 'var(--muted)' }}>
-                →
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-
-      <div
+      <section
         id="wm-sys-queues"
+        aria-labelledby="wm-sys-flow"
         style={{
-          display: 'grid',
-          gridTemplateColumns: `repeat(auto-fit, minmax(${mobile ? 220 : 260}px, 1fr))`,
-          gap: 14,
-          marginBottom: 14,
+          padding: mobile ? '26px 0' : '34px 0 38px',
+          borderBottom: rule,
         }}
       >
-        {(p?.queues ?? []).map((q) => {
-          const warn = q.name.endsWith('dlq') && q.messagesReady > 0;
-          return (
-            <div
-              key={q.name}
-              style={{
-                ...panel,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                padding: 20,
-                borderRadius: 24,
-                ...(warn ? { borderColor: 'rgba(224,128,106,0.4)' } : {}),
-              }}
-            >
-              <span
+        <h2
+          id="wm-sys-flow"
+          style={{ ...staffH2, marginBottom: mobile ? 14 : 22 }}
+        >
+          Where photos are right now
+        </h2>
+        <ol
+          style={{
+            listStyle: 'none',
+            margin: 0,
+            padding: 0,
+            display: 'grid',
+            gridTemplateColumns: mobile
+              ? '1fr'
+              : `repeat(${STAGES.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {STAGES.map((st, i) => {
+            const q = st.queue ? queue(st.queue) : undefined;
+            const qw = q ? queueWord(q.messagesReady) : null;
+            const sub =
+              st.queue === 'captures.raw' && q
+                ? `${q.consumers} worker${q.consumers === 1 ? '' : 's'}`
+                : st.title === 'Species model'
+                  ? (p?.modelVersion ?? 'model unknown')
+                  : null;
+            return (
+              <li
+                key={st.title}
+                className="wm-stage"
+                data-last={i === STAGES.length - 1 || undefined}
                 style={{
-                  fontFamily: 'var(--mono)',
-                  fontSize: 13,
-                  color: warn ? '#F0A898' : 'var(--mint)',
-                }}
-              >
-                {q.name}
-              </span>
-              <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                <span style={{ fontSize: 44, fontWeight: 300, lineHeight: 1 }}>
-                  {q.messagesReady}
-                </span>
-                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  messages ready
-                </span>
-              </span>
-              <span style={{ fontSize: 12, color: 'var(--body)' }}>
-                {QUEUE_NOTE[q.name]?.(q) ?? `${q.consumers} consumers`}
-              </span>
-              <span
-                style={{
-                  display: 'block',
-                  height: 5,
-                  borderRadius: 99,
-                  background: 'color-mix(in srgb, var(--text) 8%, transparent)',
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  padding: mobile ? '0 0 22px 26px' : '22px 18px 0 0',
                 }}
               >
                 <span
+                  aria-hidden="true"
+                  className="wm-stage-node"
                   style={{
-                    display: 'block',
-                    height: 5,
-                    borderRadius: 99,
-                    width: `${Math.max(4, Math.min(100, (q.messagesReady / 20) * 100)).toFixed(0)}%`,
-                    background: warn ? 'var(--coral)' : 'var(--mint)',
-                    transition: 'width .8s var(--ios)',
+                    background: q ? 'var(--bg)' : 'var(--mint)',
+                    borderColor: q ? (qw?.fg ?? 'var(--mint)') : 'var(--mint)',
                   }}
                 />
-              </span>
-            </div>
-          );
-        })}
-        {pipe.isPending &&
-          Array.from({ length: 3 }, (_, i) => (
-            <div
-              key={i}
-              className="wm-skeleton"
-              style={{ height: 150, borderRadius: 24 }}
-            />
-          ))}
-      </div>
+                <span
+                  style={{
+                    fontSize: 15,
+                    fontWeight: 500,
+                    color: 'var(--text)',
+                  }}
+                >
+                  {st.title}
+                </span>
+                {q && qw ? (
+                  <span
+                    style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 30,
+                        fontWeight: 300,
+                        lineHeight: 1,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {q.messagesReady}
+                    </span>
+                    <span style={{ fontSize: 13, color: qw.fg }}>
+                      {qw.word}
+                    </span>
+                  </span>
+                ) : st.queue && pipe.isPending ? (
+                  <span
+                    className="wm-skeleton"
+                    style={{ width: 70, height: 30, borderRadius: 8 }}
+                  />
+                ) : null}
+                <span
+                  style={{
+                    fontFamily: 'var(--mono)',
+                    fontSize: 12,
+                    color: 'var(--muted)',
+                  }}
+                >
+                  {st.tech}
+                  {sub ? ` · ${sub}` : ''}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
 
-      <div
+      <section
         id="wm-sys-rate"
-        style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginBottom: 14 }}
+        aria-labelledby="wm-sys-pace"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: mobile
+            ? '1fr'
+            : 'minmax(0, 1.7fr) minmax(260px, 1fr)',
+          gap: mobile ? 30 : 56,
+          padding: mobile ? '26px 0' : '34px 0 38px',
+          borderBottom: rule,
+        }}
       >
         <div
           style={{
-            ...panel,
-            flex: '2 1 420px',
-            padding: 22,
-            borderRadius: 24,
             display: 'flex',
             flexDirection: 'column',
-            gap: 14,
+            gap: 6,
+            minWidth: 0,
           }}
         >
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'baseline',
-              gap: 12,
-            }}
-          >
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 500 }}>
-              Captures classified per hour
-            </h2>
+          <h2 id="wm-sys-pace" style={staffH2}>
+            Photos identified per hour
+          </h2>
+          <p style={{ margin: '0 0 16px', fontSize: 14, color: 'var(--body)' }}>
             <span
               style={{
-                fontFamily: 'var(--mono)',
-                fontSize: 11,
-                color: 'var(--muted)',
+                fontVariantNumeric: 'tabular-nums',
+                color: 'var(--text)',
               }}
             >
-              last 24 h · {total}
-            </span>
-          </div>
+              {total}
+            </span>{' '}
+            in the last 24 hours. Point at a bar for its hour.
+          </p>
           <div
             role="group"
-            aria-label="Captures classified per hour, last 24 hours"
+            aria-label="Photos identified per hour, last 24 hours"
             style={{
               display: 'flex',
               alignItems: 'flex-end',
               gap: 3,
-              height: 140,
+              height: mobile ? 120 : 150,
+              borderBottom: rule,
             }}
           >
-            {(p?.hourlyClassified ?? Array.from({ length: 24 }, () => 0)).map(
-              (c, i) => (
-                <HourBar
-                  key={i}
-                  count={c}
-                  index={i}
-                  max={max}
-                  generatedAt={p?.generatedAt}
-                />
-              ),
-            )}
+            {hourly.map((c, i) => (
+              <HourBar
+                key={i}
+                count={c}
+                index={i}
+                max={max}
+                generatedAt={p?.generatedAt}
+              />
+            ))}
+          </div>
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'relative',
+              height: 18,
+              marginTop: 6,
+              fontFamily: 'var(--mono)',
+              fontSize: 11,
+              color: 'var(--muted)',
+            }}
+          >
+            {[0, 6, 12, 18].map((i) => (
+              <span
+                key={i}
+                style={{ position: 'absolute', left: `${(i / 24) * 100}%` }}
+              >
+                {fmtTime(genAt - (24 - i) * HOUR)}
+              </span>
+            ))}
+            <span
+              style={{ position: 'absolute', right: 0, color: 'var(--mint)' }}
+            >
+              now
+            </span>
           </div>
         </div>
-        <div
-          style={{
-            flex: '1 1 300px',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: 14,
-          }}
-        >
-          {[
-            [
-              'Inference p50',
+        <dl style={{ margin: 0, display: 'flex', flexDirection: 'column' }}>
+          <Stat
+            k="Time to identify a photo"
+            v={
               p?.inferenceLatency.p50 != null
-                ? `${p.inferenceLatency.p50.toFixed(1)} s`
-                : '—',
-              'capture → classified',
-            ],
-            [
-              'Inference p95',
+                ? `${speedWord(p.inferenceLatency.p50)} · ${p.inferenceLatency.p50.toFixed(1)} s`
+                : '—'
+            }
+            sub={
               p?.inferenceLatency.p95 != null
-                ? `${p.inferenceLatency.p95.toFixed(1)} s`
-                : '—',
-              `${p?.inferenceLatency.samples ?? 0} captures · 24 h`,
-            ],
-            [
-              'Ingest 202 p95',
+                ? `The slowest 1 in 20 take ${p.inferenceLatency.p95.toFixed(1)} s (median p50, p95 · ${p.inferenceLatency.samples} photos)`
+                : 'No photos in the last 24 hours'
+            }
+          />
+          <Stat
+            k="Camera upload"
+            v={
               p?.ingestLatencyP95Ms != null
-                ? `${p.ingestLatencyP95Ms} ms`
-                : '—',
-              'radio time saved',
-            ],
-            [
-              'Object storage',
-              bytes(p?.objectStorageBytes ?? null),
-              p?.modelVersion ?? 'model unknown',
-            ],
-          ].map(([k, v, sub]) => (
-            <div
-              key={k}
-              style={{
-                ...panel,
-                padding: 18,
-                borderRadius: 22,
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-              }}
-            >
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{k}</span>
-              <span style={{ fontSize: 28, fontWeight: 300 }}>{v}</span>
-              <span
-                style={{
-                  fontFamily: 'var(--mono)',
-                  fontSize: 10,
-                  color: 'var(--body)',
-                }}
-              >
-                {sub}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+                ? `${p.ingestLatencyP95Ms < 1500 ? 'Quick' : 'Slow'} · ${p.ingestLatencyP95Ms < 1000 ? `${p.ingestLatencyP95Ms} ms` : `${(p.ingestLatencyP95Ms / 1000).toFixed(1)} s`}`
+                : '—'
+            }
+            sub="How long a camera keeps its radio on per photo (p95)"
+          />
+          <Stat
+            k="Photo storage"
+            v={bytes(p?.objectStorageBytes ?? null)}
+            sub="Originals kept for the journal"
+          />
+        </dl>
+      </section>
 
       <section
         id="wm-sys-dlq"
-        style={{ ...panel, padding: 22, borderRadius: 24 }}
+        aria-labelledby="wm-sys-dead"
+        style={{ paddingTop: mobile ? 26 : 34 }}
       >
-        <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 500 }}>
-          Dead-letter queue ·{' '}
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 15 }}>
+        <h2 id="wm-sys-dead" style={staffH2}>
+          Set aside
+          <CountTag n={dead.length} label="photos set aside" />
+        </h2>
+        <p
+          style={{
+            margin: '8px 0 16px',
+            fontSize: 14,
+            lineHeight: 1.6,
+            color: 'var(--body)',
+            maxWidth: '68ch',
+          }}
+        >
+          Photos that failed several times are moved out of the way so the rest
+          keep flowing. Each line says why.{' '}
+          <span
+            style={{
+              fontFamily: 'var(--mono)',
+              fontSize: 12,
+              color: 'var(--muted)',
+            }}
+          >
             captures.dlq
           </span>
-        </h2>
+        </p>
         {dlq.isError && (
           <LoadError what="dead letters" onRetry={() => void dlq.refetch()} />
         )}
-        {(dlq.data ?? []).map((d) => (
+        {dead.map((d) => (
           <div
             key={d.id}
             style={{
               display: 'grid',
-              gridTemplateColumns: mobile ? '1fr auto' : '130px 120px 1fr auto',
-              gap: mobile ? '4px 12px' : 16,
+              gridTemplateColumns: mobile
+                ? '1fr auto'
+                : '150px 130px minmax(0,1fr) auto',
+              gap: mobile ? '4px 12px' : 18,
               alignItems: 'baseline',
-              padding: '12px 0',
+              padding: '13px 0',
               borderTop:
                 '1px solid color-mix(in srgb, var(--mint) 8%, transparent)',
-              fontSize: 13,
+              fontSize: 14,
             }}
           >
             <span
               style={{
-                fontFamily: 'var(--mono)',
-                fontSize: 12,
+                fontSize: 13,
                 color: 'var(--muted)',
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {fmtTime(d.deadLetteredAt)} {fmtDay(d.deadLetteredAt)}
-            </span>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 12 }}>
-              {d.deviceId ?? 'unknown device'}
+              {fmtDay(d.deadLetteredAt)} · {fmtTime(d.deadLetteredAt)}
             </span>
             <span
               style={{
-                color: 'var(--body)',
+                fontFamily: 'var(--mono)',
+                fontSize: 12,
+                textAlign: mobile ? 'right' : undefined,
+              }}
+            >
+              {d.deviceId ?? 'unknown camera'}
+            </span>
+            <span
+              style={{
+                color: 'var(--text)',
                 gridColumn: mobile ? '1 / -1' : undefined,
               }}
             >
@@ -419,21 +503,57 @@ export function System() {
             </span>
             <span
               style={{
-                fontFamily: 'var(--mono)',
-                fontSize: 11,
+                fontSize: 13,
                 color: 'var(--muted)',
+                gridColumn: mobile ? '1 / -1' : undefined,
               }}
             >
-              {d.attempts} attempt{d.attempts === 1 ? '' : 's'}
+              tried {d.attempts} time{d.attempts === 1 ? '' : 's'}
             </span>
           </div>
         ))}
         {dlq.data?.length === 0 && (
-          <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-            Empty. Nothing needs review.
-          </span>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--body)' }}>
+            None. Every photo made it through.
+          </p>
         )}
       </section>
+    </div>
+  );
+}
+
+function Stat({ k, v, sub }: { k: string; v: string; sub: string }) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 4,
+        padding: '14px 0',
+        borderTop: '1px solid color-mix(in srgb, var(--mint) 8%, transparent)',
+      }}
+    >
+      <dt style={{ fontSize: 13, color: 'var(--muted)' }}>{k}</dt>
+      <dd
+        style={{
+          margin: 0,
+          fontSize: 22,
+          fontWeight: 400,
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {v}
+      </dd>
+      <dd
+        style={{
+          margin: 0,
+          fontSize: 13,
+          lineHeight: 1.5,
+          color: 'var(--body)',
+        }}
+      >
+        {sub}
+      </dd>
     </div>
   );
 }
@@ -479,8 +599,8 @@ function HourBar({
           width: '100%',
           borderRadius: '4px 4px 1px 1px',
           height: `${Math.max(3, (count / max) * 100).toFixed(1)}%`,
-          background: current ? 'var(--coral)' : 'var(--mint)',
-          opacity: current ? 1 : 0.75,
+          background: 'var(--mint)',
+          opacity: current ? 1 : 0.45,
           transition: 'height .6s var(--ios)',
         }}
       />
