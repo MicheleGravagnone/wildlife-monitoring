@@ -14,8 +14,8 @@
  *    in everywhere at once: it reaches the sky first and comes down through
  *    the trees to the water (or, as it gets darker, the ground goes first and
  *    the sky last), with a soft, uneven edge.
- *  - The pond moves: inside a matte traced from the photo, the reflections
- *    drift and shimmer.
+ *  - The water is still. A matte traced from the photo says where it is, so
+ *    the park's light from the map can be caught on it.
  *  - A fine grain sits on top.
  *
  * The lamps are lit in the photos themselves (dusk and night), so nothing
@@ -85,8 +85,6 @@ uniform vec4 u_cam;        // ex, ey, fx, fy
 uniform float u_px;        // photo pixels per canvas pixel
 uniform float u_focus;     // blur radius from the rack focus, in canvas pixels
 uniform vec2 u_edge;       // where the soft top and bottom edges start (0–1 of the frame)
-uniform float u_time;      // seconds, for the water and the grain
-uniform float u_ripple;    // 0 freezes the water (reduced motion)
 uniform vec2 u_res;        // canvas pixels
 uniform vec2 u_glint;      // a far light on the water: x across the frame, strength
 
@@ -145,13 +143,7 @@ void main() {
   float local = smoothstep(0.0, 1.0, (u_t - order * S) / (1.0 - S));
   vec4 w = mix(u_wa, u_wb, local);
 
-  // Water: reflections stretch along the surface, so the noise is fine
-  // across rows and broad along them, and it drifts slowly.
   float water = textureLod(u_water, uv, 0.0).r;
-  float t = u_time * u_ripple;
-  float n1 = snoise(vec2(uv.x * 5.0 + t * 0.04, uv.y * 55.0 - t * 0.35));
-  float n2 = snoise(vec2(uv.x * 14.0 - t * 0.06, uv.y * 150.0 + t * 0.6));
-  vec2 d = vec2(n1 * 0.0016 + n2 * 0.0005, n2 * 0.0004) * water;
 
   // Focus: the rack focus for the whole frame, plus a shallow depth of field
   // that softens the top and bottom edges, where the photo meets the page.
@@ -162,7 +154,7 @@ void main() {
 
   vec3 col;
   if (rPhoto < 0.75) {
-    col = photo(uv + d, w, 0.0);
+    col = photo(uv, w, 0.0);
   } else {
     // A disc of taps on a golden-angle spiral, each read from a mip level
     // that matches the gap between taps, so the blur is smooth, not dotted.
@@ -174,19 +166,17 @@ void main() {
       float fi = float(i) + 0.5;
       float a = fi * 2.39996 + spin;
       vec2 o = vec2(cos(a), sin(a)) * sqrt(fi / float(${TAPS}));
-      col += photo(uv + d + o * spread, w, lod);
+      col += photo(uv + o * spread, w, lod);
     }
     col /= float(${TAPS});
   }
 
-  // A faint lift on the ripple crests, so the surface reads as moving
-  // even where the reflection is flat.
-  col += water * smoothstep(0.6, 1.0, n2) * 0.03 * (w.z + 0.6 * (w.y + w.w));
-
   // The park's light from the map above, caught on the pond: a column under
-  // its place on screen, broken up and swayed by the same ripples, only where
-  // the matte says there is water.
+  // its place on screen, broken along the surface as a reflection on still
+  // water is, and only where the matte says there is water.
   if (u_glint.y > 0.0) {
+    float n1 = snoise(vec2(uv.x * 5.0, uv.y * 55.0));
+    float n2 = snoise(vec2(uv.x * 14.0, uv.y * 150.0));
     float dx = (v_uv.x - u_glint.x + n1 * 0.012 + n2 * 0.006) * u_res.x / u_res.y;
     float spread = mix(0.012, 0.05, smoothstep(0.45, 0.85, v_uv.y));
     float column = exp(-dx * dx / (spread * spread));
@@ -197,7 +187,7 @@ void main() {
   }
 
   // Fine grain, a touch stronger in the dark like a real sensor.
-  float g = hash(v_uv * u_res + fract(u_time * 13.0) * 91.0) - 0.5;
+  float g = hash(v_uv * u_res) - 0.5;
   col += g * (0.014 + 0.03 * w.x);
 
   o_col = vec4(col, 1.0);
@@ -210,8 +200,6 @@ export interface DrawState {
   /** Where the soft edges start, as a share of the frame from the top and bottom. */
   edgeTop: number;
   edgeBottom: number;
-  time: number;
-  ripple: boolean;
   /** A light reflected on the water: where across the frame (0–1), how bright. */
   glint?: { x: number; strength: number };
 }
@@ -295,8 +283,6 @@ export class DayScene {
       'u_px',
       'u_focus',
       'u_edge',
-      'u_time',
-      'u_ripple',
       'u_res',
       'u_glint',
     ])
@@ -394,8 +380,6 @@ export class DayScene {
     gl.uniform1f(this.u.u_px, 1 / m.k);
     gl.uniform1f(this.u.u_focus, s.focus);
     gl.uniform2f(this.u.u_edge, s.edgeTop, 1 - s.edgeBottom);
-    gl.uniform1f(this.u.u_time, s.time);
-    gl.uniform1f(this.u.u_ripple, s.ripple ? 1 : 0);
     gl.uniform2f(this.u.u_res, c.width, c.height);
     gl.uniform2f(this.u.u_glint, s.glint?.x ?? 0, s.glint?.strength ?? 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

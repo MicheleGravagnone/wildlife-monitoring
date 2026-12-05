@@ -17,7 +17,6 @@ import { landing } from '../../lib/store';
 import { siteDaylight, type Daylight } from '../../lib/timeTheme';
 import { rangeFrom, RANGE_WORDS, type Range } from '../../lib/time';
 import { Footer } from '../../shell/Chrome';
-import { Guide } from './Guide';
 import { Hero } from './Hero';
 import { MapSection } from './MapSection';
 import { Rhythm } from './Rhythm';
@@ -164,16 +163,7 @@ export function Overview() {
     >
       <Hero data={data} onRange={setRange} loading={summary.isPending} />
       <section
-        id="wm-guide"
-        aria-label="Field guide"
-        // Above the map's flight, which starts under its faded foot.
-        style={{ position: 'relative', zIndex: 2 }}
-      >
-        <Guide data={data} />
-      </section>
-      <section
-        id="wm-map"
-        aria-label="Where they move"
+        aria-label="Who shares the parks, and where they move"
         // Above the pond, which reaches up behind it.
         style={{
           position: 'relative',
