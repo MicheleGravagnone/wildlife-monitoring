@@ -20,6 +20,10 @@ import { Footer } from '../../shell/Chrome';
 import { Hero } from './Hero';
 import { MapSection } from './MapSection';
 
+// The camera's code is the biggest part of the page that waits: fetch it as
+// soon as this one is read, not when the camera first needs it.
+if (typeof window !== 'undefined') void import('./cameraScene').catch(() => {});
+
 const SECTIONS: PageSection[] = [
   { id: 'wm-top', title: 'Welcome', photo: '/assets/hero-forest.jpg' },
   { id: 'wm-guide', title: 'Field guide', photo: '/assets/sp-fox.jpg' },

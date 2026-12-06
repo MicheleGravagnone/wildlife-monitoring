@@ -11,7 +11,6 @@ import { ago } from '../../lib/time';
 import { fieldNotes, USUALLY, type FieldNote } from './clearing';
 import { arrivalShift, clamp, FACING, LEAD, poseAt, smooth } from './cameraRig';
 import type { Button, CameraScene, Box } from './cameraScene';
-import { afterIntro } from './intro';
 import type { OverviewData } from './Overview';
 import { scrollToTravel, travelled } from './rewind';
 
@@ -213,7 +212,8 @@ function useCameraRig(p: {
     let last = performance.now();
     let colors = '';
     let drawn = 0;
-    /** The furthest the camera has played: it never winds back on screen. */
+    /** Where the camera has got to; it follows the scroll both ways, and only
+     * holds still once the sequence has been cut away behind the reader. */
     let reached = -1;
 
     const set = (node: HTMLElement, b: Box) => {
@@ -230,7 +230,7 @@ function useCameraRig(p: {
       // Cut from the held view and standing above it as an ordinary screen.
       const resting = !!box.closest('.wm-cam-rest');
       if (r.top >= vh - 2 && !resting) reached = -1;
-      reached = Math.max(reached, clamp(travelled(el) / vh, -1, 2.2));
+      reached = clamp(travelled(el) / vh, -1, 2.2);
       const target = resting ? FACING : reached;
       const dt = Math.min(64, now - last);
       last = now;
@@ -288,6 +288,7 @@ function useCameraRig(p: {
         }
         scene.setPhoto(latest.current.photo);
         scene.render(pose, now / 1000);
+        box.setAttribute('data-drawn', '');
         cv.style.opacity = String(1 - smooth(0.7, 1, pose.away));
         // On a tall view the screen is too small to hold the words, and its
         // pad too small for a finger: both move below the camera (CSS).
@@ -322,22 +323,30 @@ function useCameraRig(p: {
       try {
         const { CameraScene } = await import('./cameraScene');
         if (gone) return;
-        scene = new CameraScene(cv);
-        scene.onLoad = run;
-        // The photo goes on the screen before the model has even arrived.
-        scene.setPhoto(latest.current.photo);
+        const built = new CameraScene(cv);
+        // Only in use once its shaders are compiled, so no frame waits.
+        await built.warm();
+        if (gone) {
+          built.dispose();
+          return;
+        }
+        scene = built;
+        box.dataset.ready = '';
+        built.onLoad = run;
+        built.setPhoto(latest.current.photo);
         run();
       } catch {
         latest.current.onFail();
       }
     };
-    const calledOff = afterIntro(() => void load());
+    // At once: the hero's drawing-in runs on the compositor, so building the
+    // model beside it costs the reader only the wait for the camera.
+    void load();
     window.addEventListener('scroll', run, { passive: true });
     window.addEventListener('resize', run);
     run();
     return () => {
       gone = true;
-      calledOff();
       window.removeEventListener('scroll', run);
       window.removeEventListener('resize', run);
       cancelAnimationFrame(raf);

@@ -272,6 +272,7 @@ export default function HeatMap({
   fallback: ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const snap = useRef<HTMLCanvasElement>(null);
   const map = useRef<MapLibre | null>(null);
   const [markers, setMarkers] = useState<{ name: string; el: HTMLElement }[]>(
     [],
@@ -561,15 +562,51 @@ export default function HeatMap({
         m.on('idle', done);
         m.triggerRepaint();
       });
+    // The woods show blurred behind the camera, and while the prewarm sends
+    // the camera along the route the live map must not: the stage swaps in a
+    // still of the woods as they stand at take-off (or, if there is none yet,
+    // veils them) until the prewarm is done.
+    const stage = () => container.current?.closest('.wm-atlas-stage');
+    const veil = (on: boolean) => stage()?.toggleAttribute('data-warming', on);
+    /** Copies the map as drawn now onto the still, in the frame it is drawn. */
+    const capture = () =>
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, 1500);
+        m.once('render', () => {
+          clearTimeout(timer);
+          try {
+            const from = m.getCanvas();
+            const to = snap.current;
+            if (to && from.width && from.height) {
+              to.width = from.width;
+              to.height = from.height;
+              to.getContext('2d')?.drawImage(from, 0, 0);
+              stage()?.setAttribute('data-snapped', '');
+            }
+          } catch {
+            // No still: the veil does the job.
+          }
+          resolve();
+        });
+        m.triggerRepaint();
+      });
     const restore = () => {
       if (!warming) return;
       warming = false;
       if (flown.current >= 0) apply(flown.current, true);
       settle();
+      veil(false);
     };
     const warm = async () => {
       await settled();
-      if (over || still() || !unseen()) return;
+      if (over) return;
+      // The still is wanted whether or not there is any prewarming to do: it
+      // also stands behind the camera when it rests above the map.
+      if (flown.current <= 0.001) await capture();
+      if (over || still() || !unseen()) {
+        veil(false);
+        return;
+      }
       warming = true;
       for (const stop of WARM_STOPS) {
         apply(stop, false);
@@ -588,6 +625,7 @@ export default function HeatMap({
       run();
     };
     redraw();
+    veil(true);
     void warm();
     window.addEventListener('scroll', interrupt, { passive: true });
     window.addEventListener('scroll', run, { passive: true });
@@ -684,8 +722,10 @@ export default function HeatMap({
 
   return (
     <>
+      <canvas ref={snap} className="wm-map-still" aria-hidden="true" />
       <div
         ref={container}
+        className="wm-map-host"
         role="region"
         aria-label="Heatmap of sightings across the parks of Łódź"
         style={{ position: 'absolute', inset: 0 }}

@@ -27,7 +27,7 @@ import { SPECIES } from '../../lib/species';
 import { ago } from '../../lib/time';
 import { labelSide, rankParks, sightingsText, type AtlasPark } from './atlas';
 import { LEAD } from './cameraRig';
-import { afterIntro } from './intro';
+import { afterIntroOrNear } from './intro';
 import { TAIL } from './day';
 import { DayClock } from './DayClock';
 import { smooth } from './flight';
@@ -67,8 +67,22 @@ export function MapSection({ data }: { data: OverviewData }) {
   const [camera] = useState(() => {
     const el = document.createElement('div');
     el.style.display = 'contents';
+    // The woods behind it, for when the camera rests above the map's own
+    // screen: a copy of the still HeatMap keeps (see .wm-rest-still).
+    const behind = document.createElement('canvas');
+    behind.className = 'wm-rest-still';
+    behind.setAttribute('aria-hidden', 'true');
+    el.appendChild(behind);
     return el;
   });
+  const copyStill = () => {
+    const from = document.querySelector<HTMLCanvasElement>('.wm-map-still');
+    const to = camera.querySelector<HTMLCanvasElement>('.wm-rest-still');
+    if (!from?.width || !to) return;
+    to.width = from.width;
+    to.height = from.height;
+    to.getContext('2d')?.drawImage(from, 0, 0);
+  };
   const inView = useRef<HTMLDivElement>(null);
   const resting = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -80,6 +94,7 @@ export function MapSection({ data }: { data: OverviewData }) {
     live: inView,
     rest: resting,
     camera,
+    onRest: copyStill,
     off: flight.flat,
   });
 
@@ -576,20 +591,10 @@ function NearViewport({ children }: { children: ReactNode }) {
   useEffect(() => {
     const el = ref.current;
     if (!el || near) return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) setNear(true);
-      },
-      // Early, from the top of the page: the map needs the time to fetch the
-      // whole flight before it is seen.
-      { rootMargin: '250% 0px' },
-    );
-    // But not while the hero is still drawing itself in.
-    const off = afterIntro(() => io.observe(el));
-    return () => {
-      off();
-      io.disconnect();
-    };
+    // Early, from the top of the page: the map needs the time to fetch the
+    // whole flight before it is seen. But not while the hero is still drawing
+    // itself in, unless the reader has already scrolled close.
+    return afterIntroOrNear(el, () => setNear(true));
   }, [near]);
   return (
     <div ref={ref} style={{ position: 'absolute', inset: 0 }}>

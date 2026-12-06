@@ -59,6 +59,12 @@ export function Hero({
     const t = setTimeout(() => setIntro(false), INTRO_MS + 200);
     return () => clearTimeout(t);
   }, [intro]);
+  // The scroll cue waits: only a reader who has lingered needs it.
+  const [cue, setCue] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setCue(true), 10_000);
+    return () => clearTimeout(t);
+  }, []);
   const { summary, species, parks, hourly, rangeLower, range } = data;
 
   const byHour =
@@ -325,7 +331,7 @@ export function Hero({
                 : { display: 'contents' }
             }
           >
-            <Spotlight now={data.now} />
+            <Spotlight now={data.now} intro={intro} />
 
             <div
               style={{
@@ -444,78 +450,18 @@ export function Hero({
               )}
               <a
                 href="#wm-guide"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  color: 'var(--text)',
-                  textDecoration: 'none',
-                  flex: 'none',
-                  padding: '6px 22px 6px 6px',
-                  borderRadius: 999,
-                  background:
-                    'color-mix(in srgb, var(--shade) 66%, transparent)',
-                  border:
-                    '1px solid color-mix(in srgb, var(--mint) 20%, transparent)',
-                  backdropFilter: 'blur(12px)',
-                  WebkitBackdropFilter: 'blur(12px)',
-                }}
+                className="wm-hero-hint"
+                data-shown={cue || undefined}
+                tabIndex={cue ? 0 : -1}
+                aria-hidden={cue ? undefined : true}
               >
-                <svg
-                  width="62"
-                  height="62"
-                  viewBox="0 0 64 64"
-                  aria-hidden="true"
-                >
-                  <circle
-                    cx="32"
-                    cy="32"
-                    r="30"
-                    fill="none"
-                    stroke="var(--text)"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d="M14 42l10-14 6 8 5-6 9 12z"
-                    fill="none"
-                    stroke="var(--text)"
-                    strokeWidth="1.4"
-                    strokeLinejoin="round"
-                  />
-                  <circle cx="42" cy="22" r="3" fill="var(--text)" />
-                </svg>
-                <span
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 2,
-                    fontSize: 14,
-                  }}
-                >
-                  <span style={{ fontWeight: 500, color: 'var(--cream)' }}>
-                    Meet the residents
-                  </span>
-                  <span style={{ color: 'var(--mint)' }}>scroll ↓</span>
+                <i aria-hidden="true" />
+                <span>
+                  Meet the residents <em>scroll</em>
                 </span>
               </a>
             </div>
           </div>
-          <span
-            style={{
-              position: 'absolute',
-              right: 18,
-              // Phones: keep the credit beside the title, clear of the card.
-              top: mobile ? 150 : '50%',
-              transform: 'rotate(90deg) translateX(50%)',
-              transformOrigin: '100% 50%',
-              zIndex: 4,
-              fontSize: 10,
-              color: 'color-mix(in srgb, var(--text) 60%, transparent)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            Photo · Marcinjozwiak · CC BY-SA 4.0
-          </span>
           {intro && (
             <div
               aria-hidden="true"
@@ -628,7 +574,7 @@ function Pager() {
   );
 }
 
-function Spotlight({ now }: { now: number }) {
+function Spotlight({ now, intro }: { now: number; intro: boolean }) {
   const mobile = useIsMobile();
   const tablet = useIsTablet();
   const navigate = useNavigate();
@@ -652,6 +598,27 @@ function Spotlight({ now }: { now: number }) {
   // Only announce changes the person made; an auto-rotating live region
   // would make screen readers read a new animal every 9 seconds.
   const [announce, setAnnounce] = useState(false);
+  // Wider screens tuck the card into the right edge as a bump: it comes out
+  // when pointed at, focused or tapped, and goes back in when left (or on a
+  // tap elsewhere, or Escape).
+  const drawer = !mobile;
+  const [tapped, setTapped] = useState(false);
+  const land = useStore(landing, (st) => st);
+  const open = !drawer || ((holding || tapped) && land.attached);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tapped) return;
+    const away = (e: PointerEvent) => {
+      if (!card.current?.contains(e.target as Node)) setTapped(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setTapped(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [tapped]);
   const rotating = !paused && !holding && !reduced && n > 1;
   useEffect(() => {
     if (!rotating) return;
@@ -686,10 +653,19 @@ function Spotlight({ now }: { now: number }) {
     placeItems: 'center',
   };
 
-  return (
+  // Out, the card stays against the edge it grew from.
+  const GAP = 0;
+  const width = tablet ? 262 : 272;
+  /** How much of the card stays out as the bump. */
+  const BUMP = 32;
+  /** How tall it stands. */
+  const TAB = 88;
+  // The notch's own motion: one shape that grows out of the edge it is set in.
+  const E = 'cubic-bezier(.32,.72,0,1)';
+  const panel = (
     <div
+      ref={card}
       style={{
-        position: 'absolute',
         zIndex: 4,
         display: 'flex',
         flexDirection: 'column',
@@ -704,182 +680,325 @@ function Spotlight({ now }: { now: number }) {
         WebkitBackdropFilter: 'blur(14px)',
         ...(mobile
           ? { position: 'relative' }
-          : tablet
-            ? { right: '4%', top: '50%', translate: '0 -50%', width: 262 }
-            : // Vertically centred on the section pager at the left edge,
-              // which sits at the middle of the hero.
-              { right: '6%', top: '50%', translate: '0 -50%', width: 272 }),
+          : {
+              position: 'relative',
+              width,
+              marginRight: GAP,
+              // Tucked in, it is pushed back flush against the edge.
+              translate: open ? '0px 0px' : `${GAP}px 0px`,
+              pointerEvents: 'auto',
+              borderRadius: '28px 0 0 8px',
+              // Only the bump is there to be reached while it is tucked in.
+              clipPath: open
+                ? 'inset(-60px -60px -60px -60px round 0px 0px 0px 0px)'
+                : `inset(calc(50% - ${TAB / 2}px) 0px calc(50% - ${TAB / 2}px) ${width - BUMP}px round ${BUMP / 2}px 0px 0px ${BUMP / 2}px)`,
+              ...(open
+                ? {}
+                : {
+                    background: 'var(--frame)',
+                    borderColor: 'var(--frame)',
+                    boxShadow: '0 0 0 rgba(0,0,0,0)',
+                  }),
+              transition: reduced
+                ? 'none'
+                : `clip-path .55s ${E}, translate .55s ${E}, background-color .55s ${E}, border-color .55s ${E}, box-shadow .55s ${E}`,
+            }),
       }}
       onPointerEnter={(e) => e.pointerType === 'mouse' && setHolding(true)}
-      onPointerLeave={(e) => e.pointerType === 'mouse' && setHolding(false)}
-      onFocus={() => setHolding(true)}
+      onPointerLeave={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        setHolding(false);
+        // A click's own focus or tap must not keep it out once left.
+        setTapped(false);
+      }}
+      onClick={() => drawer && !open && setTapped(true)}
+      onFocus={(e) => {
+        setHolding(true);
+        // Only keyboard focus holds it out; a click's focus is not a reason.
+        if (drawer && e.target.matches(':focus-visible')) setTapped(true);
+      }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
           setHolding(false);
+          setTapped(false);
+        }
       }}
     >
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 10,
+          flexDirection: 'column',
+          gap: 12,
+          ...(drawer
+            ? {
+                opacity: open ? 1 : 0,
+                transition: reduced ? 'none' : `opacity .4s ${E}`,
+              }
+            : {}),
         }}
       >
-        <span
+        <div
           style={{
-            minWidth: 0,
             display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-            fontFamily: 'var(--mono)',
-            fontSize: 10,
-            letterSpacing: '0.16em',
-            color: 'var(--mint)',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 10,
           }}
         >
-          {/* Two deliberate lines: the pause button leaves no room for one. */}
-          <span>LATEST VISITORS</span>
-          {n > 0 && (
-            <span style={{ color: 'var(--muted)' }}>
-              {String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
-            </span>
-          )}
-        </span>
-        <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
-          {!reduced && n > 1 && (
-            <button
-              type="button"
-              className="wm-arrowbtn"
-              aria-label={
-                paused ? 'Resume rotating visitors' : 'Pause rotating visitors'
-              }
-              aria-pressed={paused}
-              onClick={() => setPaused((v) => !v)}
-              style={arrow}
-            >
-              {paused ? <IconPlay /> : <IconPause />}
-            </button>
-          )}
-          {n > 1 && (
-            <button
-              type="button"
-              className="wm-arrowbtn"
-              aria-label="Previous visitor"
-              onClick={() => step(-1)}
-              style={arrow}
-            >
-              <IconChevron dir="left" />
-            </button>
-          )}
-          {n > 1 && (
-            <button
-              type="button"
-              className="wm-arrowbtn"
-              aria-label="Next visitor"
-              onClick={() => step(1)}
-              style={arrow}
-            >
-              <IconChevron />
-            </button>
-          )}
-        </span>
-      </div>
-      <button
-        type="button"
-        disabled={!rec}
-        aria-label={
-          rec
-            ? `${rec.speciesLabel} near ${rec.parkName}, ${ago(now, rec.capturedAt)}. Open in the journal`
-            : empty
-              ? 'No recent visitors to show'
-              : 'Loading the latest visitor'
-        }
-        onClick={(e) => {
-          if (!rec) return;
-          // Let this thumbnail fly into the Journal drawer's header.
-          const img = e.currentTarget.querySelector('img');
-          if (img) img.style.viewTransitionName = FOCUS_NAME;
-          void navigate(`/journal?id=${rec.id}`);
-        }}
-        {...bubble}
-        style={{
-          display: 'flex',
-          gap: 14,
-          alignItems: 'center',
-          padding: 0,
-          border: 0,
-          background: 'transparent',
-          cursor: 'pointer',
-          textAlign: 'left',
-          color: 'var(--text)',
-          minHeight: ph,
-        }}
-      >
-        {sp ? (
-          <img
-            src={sp.photo}
-            alt={sp.alt}
-            style={{
-              width: ph,
-              height: ph,
-              borderRadius: '18px 18px 18px 4px',
-              objectFit: 'cover',
-              flex: 'none',
-              boxShadow: '0 12px 30px rgba(0,0,0,0.45)',
-            }}
-          />
-        ) : empty ? (
           <span
             style={{
-              fontSize: 14,
-              lineHeight: 1.5,
-              color: 'var(--label)',
-            }}
-          >
-            {isError
-              ? 'Can’t reach the cameras right now.'
-              : 'No visitors in this period yet.'}
-          </span>
-        ) : (
-          <span
-            className="wm-skeleton"
-            style={{
-              width: ph,
-              height: ph,
-              borderRadius: '18px 18px 18px 4px',
-              flex: 'none',
-            }}
-          />
-        )}
-        {rec && (
-          <span
-            aria-live={announce ? 'polite' : 'off'}
-            style={{
+              minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
-              gap: 3,
-              minWidth: 0,
+              gap: 4,
+              fontFamily: 'var(--mono)',
+              fontSize: 10,
+              letterSpacing: '0.16em',
+              color: 'var(--mint)',
             }}
           >
-            <span style={{ fontSize: 18, fontWeight: 500, lineHeight: 1.15 }}>
-              {rec.speciesLabel}
-            </span>
-            <span style={{ fontSize: 13, color: 'var(--label)' }}>
-              near {rec.parkName}
-            </span>
+            {/* Two deliberate lines: the pause button leaves no room for one. */}
+            <span>LATEST VISITORS</span>
+            {n > 0 && (
+              <span style={{ color: 'var(--muted)' }}>
+                {String(i + 1).padStart(2, '0')} / {String(n).padStart(2, '0')}
+              </span>
+            )}
+          </span>
+          <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
+            {!reduced && n > 1 && (
+              <button
+                type="button"
+                className="wm-arrowbtn"
+                aria-label={
+                  paused
+                    ? 'Resume rotating visitors'
+                    : 'Pause rotating visitors'
+                }
+                aria-pressed={paused}
+                onClick={() => setPaused((v) => !v)}
+                style={arrow}
+              >
+                {paused ? <IconPlay /> : <IconPause />}
+              </button>
+            )}
+            {n > 1 && (
+              <button
+                type="button"
+                className="wm-arrowbtn"
+                aria-label="Previous visitor"
+                onClick={() => step(-1)}
+                style={arrow}
+              >
+                <IconChevron dir="left" />
+              </button>
+            )}
+            {n > 1 && (
+              <button
+                type="button"
+                className="wm-arrowbtn"
+                aria-label="Next visitor"
+                onClick={() => step(1)}
+                style={arrow}
+              >
+                <IconChevron />
+              </button>
+            )}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={!rec}
+          aria-label={
+            rec
+              ? `${rec.speciesLabel} near ${rec.parkName}, ${ago(now, rec.capturedAt)}. Open in the journal`
+              : empty
+                ? 'No recent visitors to show'
+                : 'Loading the latest visitor'
+          }
+          onClick={(e) => {
+            if (!rec) return;
+            // Let this thumbnail fly into the Journal drawer's header.
+            const img = e.currentTarget.querySelector('img');
+            if (img) img.style.viewTransitionName = FOCUS_NAME;
+            void navigate(`/journal?id=${rec.id}`);
+          }}
+          {...bubble}
+          style={{
+            display: 'flex',
+            gap: 14,
+            alignItems: 'center',
+            padding: 0,
+            border: 0,
+            background: 'transparent',
+            cursor: 'pointer',
+            textAlign: 'left',
+            color: 'var(--text)',
+            minHeight: ph,
+          }}
+        >
+          {sp ? (
+            <img
+              src={sp.photo}
+              alt={sp.alt}
+              style={{
+                width: ph,
+                height: ph,
+                borderRadius: '18px 18px 18px 4px',
+                objectFit: 'cover',
+                flex: 'none',
+                boxShadow: '0 12px 30px rgba(0,0,0,0.45)',
+              }}
+            />
+          ) : empty ? (
             <span
               style={{
-                fontFamily: 'var(--mono)',
-                fontSize: 11,
-                color: 'var(--mint)',
+                fontSize: 14,
+                lineHeight: 1.5,
+                color: 'var(--label)',
               }}
             >
-              {ago(now, rec.capturedAt)} · {rec.timeOfDay}
+              {isError
+                ? 'Can’t reach the cameras right now.'
+                : 'No visitors in this period yet.'}
             </span>
+          ) : (
+            <span
+              className="wm-skeleton"
+              style={{
+                width: ph,
+                height: ph,
+                borderRadius: '18px 18px 18px 4px',
+                flex: 'none',
+              }}
+            />
+          )}
+          {rec && (
+            <span
+              aria-live={announce ? 'polite' : 'off'}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 3,
+                minWidth: 0,
+              }}
+            >
+              <span style={{ fontSize: 18, fontWeight: 500, lineHeight: 1.15 }}>
+                {rec.speciesLabel}
+              </span>
+              <span style={{ fontSize: 13, color: 'var(--label)' }}>
+                near {rec.parkName}
+              </span>
+              <span
+                style={{
+                  fontFamily: 'var(--mono)',
+                  fontSize: 11,
+                  color: 'var(--mint)',
+                }}
+              >
+                {ago(now, rec.capturedAt)} · {rec.timeOfDay}
+              </span>
+            </span>
+          )}
+        </button>
+      </div>
+    </div>
+  );
+  if (!drawer) return panel;
+  // The card's edge clips it: only what has grown out of the edge shows.
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        zIndex: 4,
+        top: 0,
+        bottom: 0,
+        right: 0,
+        width: width + GAP + 60,
+        overflow: 'hidden',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        pointerEvents: 'none',
+      }}
+    >
+      <div
+        className={intro ? 'wm-bump-in' : undefined}
+        // The notch's own code: the border holds it while the page is at the
+        // top, and lets it go (and takes it back) with the same snap.
+        style={{
+          position: 'relative',
+          flex: 'none',
+          transformOrigin: '100% 50%',
+          transform: `scaleX(${land.attached ? 1 : 0})`,
+          opacity: land.attached ? 1 : 0,
+          transition: reduced
+            ? 'none'
+            : 'transform .55s cubic-bezier(.32,.72,0,1), opacity .4s cubic-bezier(.32,.72,0,1)',
+        }}
+      >
+        {/* The flares go as the bump becomes the card. */}
+        <span
+          aria-hidden="true"
+          className="wm-bump"
+          style={
+            {
+              '--bump': `${BUMP}px`,
+              position: 'absolute',
+              right: 0,
+              top: `calc(50% - ${TAB / 2}px)`,
+              width: BUMP,
+              height: TAB,
+              pointerEvents: 'none',
+              opacity: open ? 0 : 1,
+              transition: reduced ? 'none' : `opacity .4s ${E}`,
+            } as CSSProperties
+          }
+        />
+        {panel}
+      </div>
+      {/* The picture is not part of what scrolls in and out (it would be
+          squashed with it): it rides the edge instead, and fades. */}
+      {!intro && (
+        <span
+          aria-hidden="true"
+          className="wm-bump-thumb"
+          data-spin={(holding && !open) || undefined}
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: `calc(50% - ${TAB / 2}px)`,
+            width: BUMP,
+            height: TAB,
+            display: 'grid',
+            placeItems: 'center',
+            pointerEvents: 'none',
+            transform: `translateX(${land.attached ? 0 : BUMP / 2}px)`,
+            opacity: land.attached && !open ? 1 : 0,
+            transition: reduced
+              ? 'none'
+              : `transform .55s ${E}, opacity .4s ${E}`,
+          }}
+        >
+          <span className="wm-bump-ring">
+            {sp ? (
+              <img
+                src={sp.photo}
+                alt=""
+                style={{
+                  display: 'block',
+                  width: 20,
+                  height: 20,
+                  borderRadius: '50%',
+                  objectFit: 'cover',
+                }}
+              />
+            ) : (
+              <IconChevron dir="left" />
+            )}
           </span>
-        )}
-      </button>
+        </span>
+      )}
     </div>
   );
 }

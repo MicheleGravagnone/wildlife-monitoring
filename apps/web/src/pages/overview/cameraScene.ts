@@ -159,6 +159,16 @@ export class CameraScene {
     img.src = src;
   }
 
+  /** Compiles every shader without holding the page up, so that the first
+   * frame is not the one that has to. */
+  async warm(): Promise<void> {
+    try {
+      await this.renderer.compileAsync(this.scene, this.eye);
+    } catch {
+      // The first frame will compile them, as it would have.
+    }
+  }
+
   resize(w: number, h: number, dpr: number) {
     if (this.size.w === w && this.size.h === h) return;
     this.size = { w, h };

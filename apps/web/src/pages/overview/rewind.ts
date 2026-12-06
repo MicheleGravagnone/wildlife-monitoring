@@ -1,7 +1,8 @@
 /**
- * The landing's held sequences (the camera, the flight, the day) play on the
- * way down only. Scrolling back up never winds them backwards, and each
- * section keeps the screen for a while on the way:
+ * The landing's held sequences (the camera, the flight, the day) follow the
+ * scroll both ways while the reader is part-way through them. Once the reader
+ * has seen the whole sequence through (the day set), scrolling back up never
+ * winds it backwards, and each section keeps the screen for a while on the way:
  *
  *  1. Turning back, the frame on screen is held still for a stretch (HOLD),
  *     whatever it is: the day's dial, say.
@@ -88,6 +89,7 @@ export function useRewind({
   live,
   rest,
   camera,
+  onRest,
   off,
 }: {
   track: RefObject<HTMLElement | null>;
@@ -97,6 +99,8 @@ export function useRewind({
   rest: RefObject<HTMLElement | null>;
   /** The camera's own element, moved between the two without remounting. */
   camera: HTMLElement;
+  /** Called as the camera takes its place above the track. */
+  onRest?: () => void;
   off: boolean;
 }) {
   useEffect(() => {
@@ -150,7 +154,17 @@ export function useRewind({
         delete el.dataset.held;
         return;
       }
-      el.dataset.held = String(cut ? cut + from - dwell : from);
+      const furthest = cut ? cut + from - dwell : from;
+      // Turning back from the middle of the sequence, it simply plays in
+      // reverse with the scroll. Only a reader who has seen it through to the
+      // end (the day set) is carried back over the finished sections.
+      if (
+        !cut &&
+        el.dataset.held === undefined &&
+        furthest < wholeHeight(el) - vh - 2
+      )
+        return;
+      el.dataset.held = String(furthest);
       // Hold that frame while there is track left to hold it on.
       const hold = HOLD * vh;
       if (up < hold && r.top < -2) return;
@@ -158,7 +172,10 @@ export function useRewind({
       const still = DWELL * vh;
       setCut(el, keep, still);
       above.style.setProperty('--dwell', `${still}px`);
-      if (keep >= LEAD * vh && !above.firstChild) above.appendChild(camera);
+      if (keep >= LEAD * vh && !above.firstChild) {
+        above.appendChild(camera);
+        onRest?.();
+      }
       // The section now behind starts its still stretch from its far end;
       // only the pixels scrolled past the hold move on into it.
       const past = Math.max(0, up - Math.min(hold, from));
@@ -173,5 +190,7 @@ export function useRewind({
       window.removeEventListener('scroll', onScroll);
       setCut(el, 0, 0);
     };
+    // `onRest` is only read when the camera moves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track, live, rest, camera, off]);
 }

@@ -32,3 +32,35 @@ export function afterIntro(f: () => void): () => void {
     waiting.delete(run);
   };
 }
+
+/** Runs `f` once the hero has drawn, or at once if `el` is already close to
+ * the screen: a reader who has scrolled on (or reloaded part way down) must
+ * not wait for an intro they are not looking at. Returns a way to call it
+ * off. */
+export function afterIntroOrNear(
+  el: Element,
+  f: () => void,
+  margin = '60% 0px',
+): () => void {
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    io.disconnect();
+    off();
+    f();
+  };
+  const io = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) go();
+    },
+    { rootMargin: margin },
+  );
+  io.observe(el);
+  const off = afterIntro(go);
+  return () => {
+    done = true;
+    io.disconnect();
+    off();
+  };
+}

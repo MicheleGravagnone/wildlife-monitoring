@@ -419,7 +419,8 @@ export function Footer() {
             style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}
           >
             Research Based Workshop · AY 2026/27. Species and park photographs
-            are reference images, not camera captures.
+            are reference images, not camera captures. Hero photo ·
+            Marcinjozwiak · CC BY-SA 4.0.
           </span>
         </div>
         <div
