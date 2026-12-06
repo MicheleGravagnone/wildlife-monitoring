@@ -156,4 +156,3 @@ const byName = new Map(PARKS.map((p) => [p.name, p]));
 export function parkFor(name: string | null | undefined): Park | undefined {
   return name ? byName.get(name) : undefined;
 }
-

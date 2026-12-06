@@ -641,7 +641,10 @@ export function Journal() {
               }}
             >
               {unknownQuery
-                ? `No animal called “${filters.q.trim()}” lives in the parks we watch. Try ${SPECIES.slice(0, 3)
+                ? `No animal called “${filters.q.trim()}” lives in the parks we watch. Try ${SPECIES.slice(
+                    0,
+                    3,
+                  )
                     .map((x) => x.label.toLowerCase())
                     .join(', ')} or ${SPECIES[3].label.toLowerCase()}.`
                 : 'No sighting matches every filter at once. Try a wider period, or start again from the whole journal.'}
@@ -684,7 +687,8 @@ export function Journal() {
  * focal point within about 20% of the photo's own subject position. */
 function cardFrame(id: string, pos = '50% 50%') {
   let h = 2166136261;
-  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  for (let i = 0; i < id.length; i++)
+    h = Math.imul(h ^ id.charCodeAt(i), 16777619);
   const r = (n: number) => ((h >>> (n * 8)) & 255) / 255;
   const [px, py] = pos.split(' ').map((v) => parseFloat(v) || 50);
   const clampPct = (v: number) => Math.min(90, Math.max(10, v));
