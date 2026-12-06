@@ -10,6 +10,33 @@ export interface Park {
   credit: string;
 }
 
+type Look = 'dawn' | 'day' | 'dusk' | 'night';
+
+/**
+ * The looks each park's photo has been relit for (files
+ * `pk-<slug>-<look>.jpg` and `pk-<slug>-<look>-crowns.webp`). Each one is
+ * made like the hero: lighting from an AI-edited copy transferred onto the
+ * original, so the trees stay put. Missing looks fall back to the day photo.
+ */
+const RELIT: Record<string, Look[]> = {
+  art: ['dawn', 'dusk', 'night'],
+  bot: ['dawn', 'dusk', 'night'],
+  hel: ['dawn', 'dusk', 'night'],
+};
+
+/** A park's photo and treetop cut-out for one look of the day. */
+export function parkLook(
+  p: Pick<Park, 'slug' | 'photo' | 'crowns'>,
+  look: Look,
+): { photo: string; crowns: string } {
+  if (!RELIT[p.slug]?.includes(look))
+    return { photo: p.photo, crowns: p.crowns };
+  return {
+    photo: `/assets/pk-${p.slug}-${look}.jpg`,
+    crowns: `/assets/pk-${p.slug}-${look}-crowns.webp`,
+  };
+}
+
 const img = (slug: string) => ({
   photo: `/assets/pk-${slug}.jpg`,
   crowns: `/assets/pk-${slug}-crowns.webp`,
@@ -128,10 +155,4 @@ const byName = new Map(PARKS.map((p) => [p.name, p]));
 
 export function parkFor(name: string | null | undefined): Park | undefined {
   return name ? byName.get(name) : undefined;
-}
-
-export function shortPark(name: string): string {
-  return name.replace(/^Park (im\. )?/, (m) =>
-    m.includes('im.') ? 'im. ' : '',
-  );
 }

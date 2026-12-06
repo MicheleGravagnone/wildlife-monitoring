@@ -13,7 +13,7 @@ export const sectionStore = createStore({
   peek: false,
 });
 
-const PEEK_MS = 1700;
+const PEEK_MS = 1300;
 
 export function useSectionPeek(sections: PageSection[]): void {
   const key = sections.map((s) => s.id).join('|');

@@ -111,14 +111,22 @@ export const IconPause = ({ size = 14 }: { size?: number }) => (
 export function BrandMark({ size = 36 }: { size?: number }) {
   const drawn = Math.round(size * 1.6);
   const bleed = (drawn - size) / 2;
+  // The logo file is single-colour line art, so it is used as a mask and
+  // painted with --mint: it follows the page palette (time of day).
+  const mask = 'url(/assets/logo.png) center / contain no-repeat';
   return (
-    <img
-      src="/assets/logo.png"
-      alt=""
+    <span
       aria-hidden="true"
-      width={drawn}
-      height={drawn}
-      style={{ display: 'block', flex: 'none', margin: -bleed }}
+      style={{
+        display: 'block',
+        flex: 'none',
+        width: drawn,
+        height: drawn,
+        margin: -bleed,
+        background: 'var(--mint)',
+        WebkitMask: mask,
+        mask,
+      }}
     />
   );
 }

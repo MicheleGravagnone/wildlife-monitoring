@@ -1,4 +1,15 @@
-import type { StyleSpecification } from 'maplibre-gl';
+import type {
+  LayerSpecification,
+  Map as MapLibreMap,
+  StyleSpecification,
+} from 'maplibre-gl';
+import { useEffect, type RefObject } from 'react';
+import {
+  paletteAt,
+  retone,
+  useDaylight,
+  type Daylight,
+} from '../../lib/timeTheme';
 
 export const mapStyle: StyleSpecification = {
   version: 8,
@@ -242,3 +253,53 @@ export const HOME_VIEW = {
     bearing: -12,
   },
 };
+
+/** Every colour in a paint value (plain or inside an expression), retoned. */
+function retoneValue(v: unknown, pal: ReturnType<typeof paletteAt>): unknown {
+  if (typeof v === 'string') return /^(#|rgba?\()/.test(v) ? retone(v, pal) : v;
+  if (Array.isArray(v)) return v.map((x) => retoneValue(x, pal));
+  return v;
+}
+
+/**
+ * MapLibre draws on a canvas, so it can't read the CSS palette tokens. This
+ * repaints each layer's colours from its day value (in `layers`) into the
+ * current daylight look; MapLibre fades the change in on its own.
+ */
+export function retintMap(
+  map: MapLibreMap,
+  layers: LayerSpecification[],
+  d: Daylight,
+): void {
+  const pal = paletteAt(d);
+  for (const layer of layers) {
+    if (!('paint' in layer) || !layer.paint || !map.getLayer(layer.id))
+      continue;
+    for (const [key, value] of Object.entries(layer.paint)) {
+      if (!key.endsWith('color')) continue;
+      map.setPaintProperty(
+        layer.id,
+        key as Parameters<MapLibreMap['setPaintProperty']>[1],
+        retoneValue(value, pal) as never,
+      );
+    }
+  }
+}
+
+const NO_LAYERS: LayerSpecification[] = [];
+
+/** Keeps a map's colours on the site's daylight once its style has loaded. */
+export function useMapDaylight(
+  mapRef: RefObject<MapLibreMap | null>,
+  ready: boolean,
+  /** Extra layers the caller added; keep the array stable (a module const). */
+  extra: LayerSpecification[] = NO_LAYERS,
+): void {
+  const d = useDaylight();
+  const { from, to, t } = d;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    retintMap(map, [...mapStyle.layers, ...extra], { from, to, t });
+  }, [mapRef, ready, extra, from, to, t]);
+}

@@ -31,7 +31,7 @@ const TAB_META: Record<
   system: { label: 'System', aria: 'System', Icon: IconSystem },
 };
 
-const SPRING = 'cubic-bezier(.34,1.32,.5,1)';
+const SPRING = 'var(--spring)';
 const IOS = 'cubic-bezier(.32,.72,0,1)';
 
 export function Island({
@@ -42,7 +42,8 @@ export function Island({
   compact = false,
 }: {
   compact?: boolean;
-  page: PageKey;
+  /** null on an address with no page (the 404), so no tab lights up. */
+  page: PageKey | null;
   isLive: boolean;
   leaving: boolean;
   exitLive: () => void;
@@ -52,9 +53,11 @@ export function Island({
   const { data: me } = useMe();
   const authed = !!me;
   const { data: health } = useSensorHealth(authed);
-  const sensorAlert = !!health?.some(
-    (s) => s.status === 'offline' || s.status === 'attention',
-  );
+  // How many cameras are offline or need attention: shown as a count on the
+  // Sensors tab, so the badge says what it means.
+  const sensorAlert =
+    health?.filter((s) => s.status === 'offline' || s.status === 'attention')
+      .length ?? 0;
   const land = useStore(landing, (s) => s);
   const secs = useStore(sectionStore, (s) => s);
   const newCount = useStore(liveBadge, (s) => s.newCount);
@@ -62,7 +65,12 @@ export function Island({
   const tabH = mobile ? 44 : 42;
   const order = authed ? PAGE_ORDER : PAGE_ORDER.slice(0, 2);
   const tw = (k: PageKey) =>
-    mobile ? 44 : compact ? 52 : TAB_WIDTH_DESKTOP[k];
+    mobile
+      ? 44
+      : compact
+        ? 52
+        : // Room for the alert count beside the label.
+          TAB_WIDTH_DESKTOP[k] + (k === 'sensors' && sensorAlert ? 16 : 0);
   const liveW = authed
     ? (mobile ? 88 : 96) + (isLive && newCount > 0 ? 38 : 0)
     : 0;
@@ -72,14 +80,16 @@ export function Island({
     2 * (order.length - 1) +
     (authed ? 4 + liveW : 0);
   const baseH = tabH + 10;
-  const activeIdx = isLive ? -1 : order.indexOf(page);
+  const activeIdx = isLive || !page ? -1 : order.indexOf(page);
   const pillLeft =
     5 +
     order.slice(0, Math.max(0, activeIdx)).reduce((s, k) => s + tw(k) + 2, 0);
 
   const onLanding = page === 'overview' && !isLive && !leaving && land.active;
   const peek = secs.peek && !isLive && !leaving && secs.sections.length > 0;
-  const islW = baseW;
+  // On a phone signed out, the bar is only two icons wide: too narrow for
+  // "Now viewing" plus a section name, so it grows while it shows one.
+  const islW = peek && mobile ? Math.max(baseW, 232) : baseW;
   const islH = baseH;
   useEffect(() => landing.set({ islandW: islW }), [islW]);
   const showDots = islW >= 300;
@@ -95,6 +105,7 @@ export function Island({
 
   const islandStyle: CSSProperties = {
     position: 'fixed',
+    viewTransitionName: 'wm-island',
     ...(mobile ? { bottom: 16 } : { top: 26 }),
     left: '50%',
     transformOrigin: '50% 0',
@@ -112,7 +123,14 @@ export function Island({
   };
 
   return (
-    <nav aria-label="Primary" style={islandStyle}>
+    <nav
+      aria-label="Primary"
+      style={islandStyle}
+      // Reaching for the tabs ends a "now viewing" peek at once, so the
+      // nav is never out of reach while the page scrolls.
+      onPointerEnter={() => secs.peek && sectionStore.set({ peek: false })}
+      onFocus={() => secs.peek && sectionStore.set({ peek: false })}
+    >
       <div
         style={{
           position: 'absolute',
@@ -166,7 +184,16 @@ export function Island({
               key={k}
               type="button"
               onClick={() => go(k)}
-              aria-label={aria}
+              aria-label={
+                k === 'sensors' && sensorAlert
+                  ? `${aria}, ${sensorAlert} camera${sensorAlert > 1 ? 's' : ''} need${sensorAlert > 1 ? '' : 's'} attention`
+                  : aria
+              }
+              title={
+                k === 'sensors' && sensorAlert
+                  ? `${sensorAlert} camera${sensorAlert > 1 ? 's' : ''} need${sensorAlert > 1 ? '' : 's'} attention`
+                  : undefined
+              }
               aria-current={on ? 'page' : undefined}
               style={{
                 position: 'relative',
@@ -191,16 +218,33 @@ export function Island({
             >
               <Icon />
               {!mobile && !compact && <span>{label}</span>}
-              {k === 'sensors' && sensorAlert && (
+              {k === 'sensors' && sensorAlert > 0 && (
                 <span
                   aria-hidden="true"
                   style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
+                    // Icon-only tabs pin it to the corner; labelled tabs
+                    // keep it inline after the word.
+                    ...(mobile || compact
+                      ? { position: 'absolute', top: 2, right: 2 }
+                      : { marginLeft: -2 }),
+                    minWidth: 16,
+                    height: 16,
+                    padding: '0 4px',
+                    boxSizing: 'border-box',
+                    borderRadius: 999,
+                    display: 'grid',
+                    placeItems: 'center',
+                    fontSize: 10,
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: '#FFFFFF',
                     background: 'var(--terracotta)',
+                    boxShadow: '0 0 0 2px var(--frame)',
                   }}
-                />
+                >
+                  {sensorAlert}
+                </span>
               )}
             </button>
           );
@@ -272,7 +316,8 @@ export function Island({
             : { opacity: 0, transform: 'scale(1.12)', pointerEvents: 'none' }),
         }}
       >
-        {peek && sec && (
+        {/* Kept rendered while it fades out, so the pill is never empty. */}
+        {sec && (
           <>
             <img
               src={sec.photo}
@@ -298,14 +343,14 @@ export function Island({
                 <span
                   style={{
                     fontFamily: 'var(--mono)',
-                    fontSize: 9,
-                    letterSpacing: '0.16em',
+                    fontSize: 10,
+                    letterSpacing: '0.14em',
                     lineHeight: 1.3,
-                    color: '#3F5A49',
+                    color: 'color-mix(in srgb, var(--bg) 72%, var(--frame))',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {String(secs.current).padStart(2, '0')} · NOW VIEWING
+                  NOW VIEWING
                 </span>
               )}
               <span
@@ -344,7 +389,7 @@ export function Island({
                       background:
                         i === secs.current
                           ? 'var(--bg)'
-                          : 'rgba(11,23,17,0.22)',
+                          : 'color-mix(in srgb, var(--shade) 22%, transparent)',
                     }}
                   />
                 ))}

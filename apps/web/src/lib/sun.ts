@@ -42,7 +42,7 @@ export const TOD_WORDS: Record<TimeOfDay, string> = {
 export function todColor(tod: TimeOfDay): string {
   if (tod === 'dawn' || tod === 'dusk') return '#D9775F';
   if (tod === 'day') return '#E6DDB8';
-  return '#8CCBA4';
+  return 'rgb(from var(--muted) calc(r - 19) calc(g + 22) calc(b - 4))';
 }
 
 export function hourTod(hour: number, now = Date.now()): TimeOfDay {

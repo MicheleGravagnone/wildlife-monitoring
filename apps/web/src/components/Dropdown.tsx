@@ -129,8 +129,10 @@ export function Dropdown<V extends string>({
           height: 46,
           padding: '0 14px 0 16px',
           borderRadius: 16,
-          border: `1px solid rgba(190,227,201,${open ? 0.45 : 0.2})`,
-          background: open ? 'rgba(190,227,201,0.08)' : '#0B1711',
+          border: `1px solid color-mix(in srgb, var(--mint) ${open ? 45 : 20}%, transparent)`,
+          background: open
+            ? 'color-mix(in srgb, var(--mint) 8%, transparent)'
+            : 'var(--bg)',
           color: 'var(--text)',
           fontSize: 13,
           display: 'flex',
@@ -170,8 +172,9 @@ export function Dropdown<V extends string>({
             padding: 6,
             marginTop: 2,
             borderRadius: 18,
-            background: 'rgba(11,23,17,0.92)',
-            border: '1px solid rgba(190,227,201,0.18)',
+            background: 'color-mix(in srgb, var(--bg) 92%, transparent)',
+            border:
+              '1px solid color-mix(in srgb, var(--mint) 18%, transparent)',
             boxShadow:
               '0 18px 40px -16px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.04)',
             maxHeight: 300,
@@ -205,13 +208,16 @@ export function Dropdown<V extends string>({
                   flex: 'none',
                   ...(sel
                     ? {
-                        background: '#BEE3C9',
-                        color: '#0B1711',
+                        background: 'var(--mint)',
+                        color: 'var(--bg)',
                         fontWeight: 500,
                       }
-                    : { background: 'transparent', color: '#E7F0EA' }),
+                    : { background: 'transparent', color: 'var(--text)' }),
                   ...(i === active && sel
-                    ? { boxShadow: 'inset 0 0 0 2px rgba(11,23,17,0.35)' }
+                    ? {
+                        boxShadow:
+                          'inset 0 0 0 2px color-mix(in srgb, var(--bg) 35%, transparent)',
+                      }
                     : {}),
                 }}
               >

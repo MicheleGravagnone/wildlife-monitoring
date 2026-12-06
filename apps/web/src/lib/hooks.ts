@@ -1,4 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react';
 
 export const MOBILE_MAX = 759;
 const mobileQuery = `(max-width: ${MOBILE_MAX}px)`;
@@ -69,4 +74,26 @@ export function useEscape(active: boolean, onKey: () => void) {
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [active, onKey]);
+}
+
+/**
+ * Makes everything outside a modal dialog `inert` while it is open, so Tab,
+ * screen readers and clicks can't reach the page behind it. The dialog must
+ * be portalled into its own direct child of <body> (see Drawer and SignIn).
+ * Each sibling's previous `inert` value is restored on close, so stacked
+ * dialogs unwind correctly.
+ */
+export function useInertOutside(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const changed: HTMLElement[] = [];
+    for (const child of Array.from(document.body.children)) {
+      if (!(child instanceof HTMLElement) || child.contains(el)) continue;
+      if (child.inert) continue;
+      child.inert = true;
+      changed.push(child);
+    }
+    return () => changed.forEach((c) => (c.inert = false));
+  }, [ref]);
 }
