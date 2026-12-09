@@ -11,8 +11,11 @@ RUN npm ci --workspace @wildlife-monitor/web --include-workspace-root=false
 
 COPY apps/web ./apps/web
 
-ARG VITE_API_MOCKS=true
-RUN npm run build --workspace @wildlife-monitor/web
+# Mocks are off by default: an image built without arguments talks to the real
+# API and ships no fake sign-in. Pass --build-arg VITE_API_MOCKS=true for a demo.
+ARG VITE_API_MOCKS=false
+RUN npm run build --workspace @wildlife-monitor/web \
+    && if [ "$VITE_API_MOCKS" = "false" ]; then rm -f apps/web/dist/mockServiceWorker.js; fi
 
 # ----- #
 
@@ -22,6 +25,7 @@ FROM nginxinc/nginx-unprivileged:1.30-alpine AS runner
 ENV API_UPSTREAM=http://api:3000
 
 COPY apps/web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY apps/web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 
 EXPOSE 8080

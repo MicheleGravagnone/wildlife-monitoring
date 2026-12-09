@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router';
 import { BubbleProvider } from './components/Bubble';
 import { SignInProvider } from './components/SignIn';
 import { Layout } from './shell/Layout';
+import './fonts';
 import './styles/global.css';
 
 const queryClient = new QueryClient({

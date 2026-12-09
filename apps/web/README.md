@@ -27,6 +27,10 @@ docker run --rm -p 8080:8080 \
 
 Open <http://localhost:8080>. nginx serves the app and forwards `/api` to `API_UPSTREAM`. The `--add-host` flag is needed on Linux, where `host.docker.internal` isn't defined by default.
 
+The image is built without the mock API by default, so it needs a real API behind `/api` and ships no fake sign-in. For a self-contained demo, build with `--build-arg VITE_API_MOCKS=true`.
+
+nginx sends a strict Content-Security-Policy and other security headers on every response (`nginx/security-headers.conf`). If you add a new third-party origin (another tile server, analytics, an embed), allow it in that file's policy or the browser will block it. Fonts are bundled from `@fontsource` packages rather than loaded from Google.
+
 ## Mock API
 
 Most endpoints the frontend uses exist only in [docs/openapi.yaml](../../docs/openapi.yaml) so far, so by default the app answers them itself with a mock API (`src/mocks`). The mock serves deterministic sample data, and new sightings keep arriving while the app is open. Any email and password sign in to the mock. Set `VITE_API_MOCKS=false` to use the real API instead.
