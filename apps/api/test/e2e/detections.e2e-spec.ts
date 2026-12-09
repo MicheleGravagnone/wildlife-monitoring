@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { useTestApp } from '../support/test-app.js';
 
 describe('Detection HTTP API', () => {
@@ -36,9 +37,38 @@ describe('Detection HTTP API', () => {
     await api.http().get('/api/v1/detections?page=5&pageSize=510').expect(400);
   });
 
-  it('returns conflicts for repeated capture event IDs', async () => {
+  it('returns the existing record for an identical replay', async () => {
     const detection = await api.createDetection();
     const { id: _id, createdAt: _createdAt, ...input } = detection;
-    await api.http().post('/api/v1/detections').send(input).expect(409);
+    const replay = await api
+      .http()
+      .post('/api/v1/detections')
+      .send(input)
+      .expect(200);
+    expect(replay.body).toEqual(detection);
+  });
+
+  it('returns a conflict when a replayed event ID carries a different payload', async () => {
+    const detection = await api.createDetection();
+    const { id: _id, createdAt: _createdAt, ...input } = detection;
+    await api
+      .http()
+      .post('/api/v1/detections')
+      .send({ ...input, speciesLabel: 'Deer' })
+      .expect(409);
+  });
+
+  it('returns 400 for a nonexistent deployment', async () => {
+    const detection = await api.createDetection();
+    const { id: _id, createdAt: _createdAt, ...input } = detection;
+    await api
+      .http()
+      .post('/api/v1/detections')
+      .send({
+        ...input,
+        eventId: randomUUID(),
+        deploymentId: '00000000-0000-4000-8000-000000000000',
+      })
+      .expect(400);
   });
 });
