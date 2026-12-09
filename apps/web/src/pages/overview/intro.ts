@@ -43,6 +43,10 @@ export function afterIntroOrNear(
   margin = '60% 0px',
 ): () => void {
   let done = false;
+  // afterIntro() runs `go` before it returns once the intro has settled, so
+  // `off` must already exist then: start it as a no-op (nothing is queued to
+  // call off) and swap in the real one below.
+  let off = () => {};
   const go = () => {
     if (done) return;
     done = true;
@@ -57,7 +61,7 @@ export function afterIntroOrNear(
     { rootMargin: margin },
   );
   io.observe(el);
-  const off = afterIntro(go);
+  off = afterIntro(go);
   return () => {
     done = true;
     io.disconnect();
