@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DetectionsService } from './detections.service.js';
@@ -55,30 +55,72 @@ describe('DetectionsService', () => {
     });
   });
 
-  it('returns the persisted record including database-generated fields', async () => {
+  it('returns the persisted record and flags it as newly created', async () => {
     delegate.create.mockResolvedValue(detection);
-    await expect(service.create(detectionInput)).resolves.toEqual(detection);
+    await expect(service.create(detectionInput)).resolves.toEqual({
+      detection,
+      created: true,
+    });
     expect(delegate.create).toHaveBeenCalledWith({
       data: { ...detectionInput, imageKey: null },
     });
   });
 
-  it('translates unique constraint violations to HTTP conflicts', async () => {
+  describe('on a unique constraint violation (P2002)', () => {
+    beforeEach(() => {
+      delegate.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError(
+          'Unique constraint violation',
+          { code: 'P2002', clientVersion: '7.10.1' },
+        ),
+      );
+    });
+
+    it('returns the existing record for an identical replay', async () => {
+      delegate.findUnique.mockResolvedValue(detection);
+      await expect(service.create(detectionInput)).resolves.toEqual({
+        detection,
+        created: false,
+      });
+      expect(delegate.findUnique).toHaveBeenCalledWith({
+        where: { eventId: detectionInput.eventId },
+      });
+    });
+
+    it('throws a conflict when the replay carries a different payload', async () => {
+      delegate.findUnique.mockResolvedValue({
+        ...detection,
+        speciesLabel: 'Deer',
+      });
+      await expect(service.create(detectionInput)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('throws a conflict when the existing record cannot be found', async () => {
+      delegate.findUnique.mockResolvedValue(null);
+      await expect(service.create(detectionInput)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+  });
+
+  it('translates foreign key violations to bad requests', async () => {
     delegate.create.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('Unique constraint violation', {
-        code: 'P2002',
+      new Prisma.PrismaClientKnownRequestError('Foreign key violation', {
+        code: 'P2003',
         clientVersion: '7.10.1',
       }),
     );
     await expect(service.create(detectionInput)).rejects.toBeInstanceOf(
-      ConflictException,
+      BadRequestException,
     );
   });
 
   it('preserves other database errors', async () => {
     const error = new Prisma.PrismaClientKnownRequestError(
       'Database request failed',
-      { code: 'P2003', clientVersion: '7.10.1' },
+      { code: 'P2024', clientVersion: '7.10.1' },
     );
     delegate.create.mockRejectedValue(error);
     await expect(service.create(detectionInput)).rejects.toBe(error);
