@@ -10,9 +10,12 @@ describe('Detection HTTP API', () => {
       .get(`/api/v1/detections/${record.id}`)
       .expect(200);
     expect(lookup.body).toEqual(record);
-    const list = await api.http().get('/api/v1/detections?page=1&pageSize=10').expect(200);
+    const list = await api
+      .http()
+      .get('/api/v1/detections?page=1&pageSize=10')
+      .expect(200);
     expect(list.body.items).toContainEqual(record);
-    expect(list.body).toMatchObject({ page: 1, pageSize: 10, total: 1});
+    expect(list.body).toMatchObject({ page: 1, pageSize: 10, total: 1 });
     expect(new Date(record.createdAt).toISOString()).toBe(record.createdAt);
   });
 
@@ -27,7 +30,7 @@ describe('Detection HTTP API', () => {
       .expect(404);
   });
 
-  it('returns 400 for invalid pagination boundaries', async() => {
+  it('returns 400 for invalid pagination boundaries', async () => {
     await api.http().get('/api/v1/detections').expect(200);
     await api.http().get('/api/v1/detections?page=0').expect(400);
     await api.http().get('/api/v1/detections?page=5&pageSize=510').expect(400);
