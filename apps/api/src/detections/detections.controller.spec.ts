@@ -13,7 +13,8 @@ import type { Response } from 'express';
 describe('DetectionsController', () => {
   let controller: DetectionsController;
   const service = { getAll: vi.fn(), getOne: vi.fn(), create: vi.fn() };
-  const res = { status: vi.fn() } as unknown as Response;
+  const status = vi.fn();
+  const res = { status } as unknown as Response;
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -52,7 +53,7 @@ describe('DetectionsController', () => {
     await expect(controller.create(detectionInput, res)).resolves.toEqual(
       detection,
     );
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(HttpStatus.CREATED);
+    expect(status).toHaveBeenCalledExactlyOnceWith(HttpStatus.CREATED);
   });
 
   it('returns the detection with 200 on an idempotent replay', async () => {
@@ -60,6 +61,6 @@ describe('DetectionsController', () => {
     await expect(controller.create(detectionInput, res)).resolves.toEqual(
       detection,
     );
-    expect(res.status).toHaveBeenCalledExactlyOnceWith(HttpStatus.OK);
+    expect(status).toHaveBeenCalledExactlyOnceWith(HttpStatus.OK);
   });
 });

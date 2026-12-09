@@ -1,4 +1,8 @@
-import { ConflictException, Injectable, BadRequestException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  BadRequestException,
+} from '@nestjs/common';
 import { Prisma, type Detection } from '../generated/prisma/client.js';
 import type { UUID } from 'node:crypto';
 import type { CreateDetectionDto } from './dto/create-detection.dto.js';
@@ -17,16 +21,21 @@ export type CreateDetectionResult = {
   created: boolean;
 };
 
-function matchesExistingDetection(existing: Detection, dto: CreateDetectionDto): boolean {
-  return existing.eventId === dto.eventId
-    && existing.deploymentId === dto.deploymentId
-    && existing.capturedAt.getTime() === Date.parse(dto.capturedAt)
-    && existing.classificationStatus === dto.classificationStatus
-    && existing.speciesLabel === dto.speciesLabel
-    && existing.confidence === dto.confidence
-    && existing.imageKey === (dto.imageKey ?? null)
-    && existing.modelVersion === dto.modelVersion
-    && existing.classifiedAt.getTime() === Date.parse(dto.classifiedAt);
+function matchesExistingDetection(
+  existing: Detection,
+  dto: CreateDetectionDto,
+): boolean {
+  return (
+    existing.eventId === dto.eventId &&
+    existing.deploymentId === dto.deploymentId &&
+    existing.capturedAt.getTime() === Date.parse(dto.capturedAt) &&
+    existing.classificationStatus === dto.classificationStatus &&
+    existing.speciesLabel === dto.speciesLabel &&
+    existing.confidence === dto.confidence &&
+    existing.imageKey === (dto.imageKey ?? null) &&
+    existing.modelVersion === dto.modelVersion &&
+    existing.classifiedAt.getTime() === Date.parse(dto.classifiedAt)
+  );
 }
 
 @Injectable()
@@ -90,11 +99,14 @@ export class DetectionsService {
           },
         });
         if (existing !== null && matchesExistingDetection(existing, dto)) {
-          return { detection: existing, created: false};
+          return { detection: existing, created: false };
         } else {
           throw new ConflictException();
         }
-      } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2003') {
+      } else if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2003'
+      ) {
         throw new BadRequestException('Referenced deployment does not exist');
       }
       throw err;
