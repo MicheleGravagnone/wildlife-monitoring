@@ -6,7 +6,10 @@ import {
   Query,
   NotFoundException,
   Param,
+  Res,
+  HttpStatus,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { DetectionsService } from './detections.service.js';
 import type { DetectionPage } from './detections.service.js';
 import type { Detection } from '../generated/prisma/client.js';
@@ -40,9 +43,12 @@ export class DetectionsController {
   }
 
   @Post()
-  create(
+  async create(
     @Body({ schema: createDetectionSchema }) dto: CreateDetectionDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<Detection> {
-    return this.detectionsService.create(dto);
+    const { detection, created } = await this.detectionsService.create(dto);
+    res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
+    return detection;
   }
 }
