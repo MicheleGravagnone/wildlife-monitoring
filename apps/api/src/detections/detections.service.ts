@@ -18,15 +18,15 @@ export type CreateDetectionResult = {
 };
 
 function matchesExistingDetection(existing: Detection, dto: CreateDetectionDto): boolean {
-  return existing.eventId !== dto.eventId
-    && existing.deploymentId !== dto.deploymentId
-    && existing.capturedAt.getTime() !== Date.parse(dto.capturedAt)
-    && existing.classificationStatus !== dto.classificationStatus
-    && existing.speciesLabel !== dto.speciesLabel
-    && existing.confidence !== dto.confidence
-    && existing.imageKey !== (dto.imageKey ?? null)
-    && existing.modelVersion !== dto.modelVersion
-    && existing.classifiedAt.getTime() !== Date.parse(dto.classifiedAt);
+  return existing.eventId === dto.eventId
+    && existing.deploymentId === dto.deploymentId
+    && existing.capturedAt.getTime() === Date.parse(dto.capturedAt)
+    && existing.classificationStatus === dto.classificationStatus
+    && existing.speciesLabel === dto.speciesLabel
+    && existing.confidence === dto.confidence
+    && existing.imageKey === (dto.imageKey ?? null)
+    && existing.modelVersion === dto.modelVersion
+    && existing.classifiedAt.getTime() === Date.parse(dto.classifiedAt);
 }
 
 @Injectable()
