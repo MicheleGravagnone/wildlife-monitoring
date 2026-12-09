@@ -144,9 +144,14 @@ paths:
       operationId: listDetections
       x-status: implemented
       x-planned-changes: |
-        Implemented today without authentication, filters or pagination: it
-        returns a bare array of full database records, including `imageKey`.
-        The response views, filters and page envelope below are planned.
+        Implemented today without authentication: `page` and `pageSize` work,
+        and it returns the `DetectionPage` envelope of full database records,
+        including `imageKey`, newest `capturedAt` first (ties broken by `id`).
+        The `PublicDetectionPage` view for visitors, the filters (`from`, `to`,
+        `q`, `species`, `parkName`, `timeOfDay`, `deploymentId`, `sensorId`,
+        `classificationStatus`, `minConfidence`) and `sort` are planned. Until
+        then the endpoint rejects any query parameter other than `page` and
+        `pageSize` with `400`.
       summary: List detections
       description: |
         Visitors receive `PublicDetectionPage` with `IDENTIFIED` detections
