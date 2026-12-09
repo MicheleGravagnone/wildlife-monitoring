@@ -59,6 +59,20 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 # Prisma
 apps/api/src/generated/prisma/
 
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.ipynb_checkpoints/
+
 # Extras
 /docs/architecture.md
 
@@ -85,11 +99,5 @@ skills-lock.json
 .clinerules
 local/
 
-
-# design-sync scratch and build output
-.ds-sync/
-ds-bundle/
-.design-sync/.cache/
-.design-sync/learnings/
-.design-sync/node_modules
-.design-sync
+# test photos folder
+testowowo/
