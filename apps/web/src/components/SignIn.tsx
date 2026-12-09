@@ -9,10 +9,11 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { ApiRequestError } from '../api/client';
 import { useLogin } from '../api/hooks';
-import { useEscape } from '../lib/hooks';
+import { useEscape, useInertOutside } from '../lib/hooks';
 
 interface SignInApi {
   openSignIn: (next?: string, onCancel?: () => void) => void;
@@ -51,10 +52,10 @@ const input = {
   height: 46,
   padding: '0 14px',
   borderRadius: 14,
-  border: '1px solid rgba(11,23,17,0.2)',
+  border: '1px solid color-mix(in srgb, var(--bg) 20%, transparent)',
   background: '#FFFFFF',
   fontSize: 14,
-  color: '#0B1711',
+  color: 'var(--bg)',
 } as const;
 
 function SignInSheet({
@@ -69,8 +70,10 @@ function SignInSheet({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const emailRef = useRef<HTMLInputElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const cancel = useCallback(() => onClose(true), [onClose]);
   useEscape(true, cancel);
+  useInertOutside(sheetRef);
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -78,8 +81,22 @@ function SignInSheet({
     return () => prev?.focus?.({ preventScroll: true });
   }, []);
 
+  // Empty fields get the same inline message as a wrong password, next to
+  // the form, instead of the browser's own bubble.
+  const [missing, setMissing] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (!email.trim() || !password) {
+      setMissing(
+        !email.trim() && !password
+          ? 'Enter your work email and password.'
+          : !email.trim()
+            ? 'Enter your work email.'
+            : 'Enter your password.',
+      );
+      return;
+    }
+    setMissing(null);
     login.mutate(
       { email, password },
       {
@@ -93,16 +110,18 @@ function SignInSheet({
 
   const err = login.error;
   const message =
-    err instanceof ApiRequestError && err.status === 401
+    missing ??
+    (err instanceof ApiRequestError && err.status === 401
       ? 'That email and password don’t match.'
       : err instanceof ApiRequestError && err.status === 429
         ? 'Too many attempts. Wait a minute and try again.'
         : err
           ? 'Couldn’t sign in. Check your connection and try again.'
-          : null;
+          : null);
 
-  return (
+  return createPortal(
     <div
+      ref={sheetRef}
       style={{
         position: 'fixed',
         inset: 0,
@@ -111,7 +130,7 @@ function SignInSheet({
         placeItems: 'center',
         padding: 16,
         boxSizing: 'border-box',
-        background: 'rgba(4,10,7,0.65)',
+        background: 'color-mix(in srgb, var(--shade) 65%, transparent)',
         backdropFilter: 'blur(8px)',
         WebkitBackdropFilter: 'blur(8px)',
       }}
@@ -163,7 +182,7 @@ function SignInSheet({
               position: 'absolute',
               inset: 0,
               background:
-                'linear-gradient(0deg, rgba(6,14,10,0.8), rgba(6,14,10,0) 60%)',
+                'linear-gradient(0deg, color-mix(in srgb, var(--shade) 80%, transparent), color-mix(in srgb, var(--shade) 0%, transparent) 60%)',
             }}
           />
           <span
@@ -179,19 +198,21 @@ function SignInSheet({
             }}
           >
             step into the{' '}
-            <span style={{ fontWeight: 700, color: '#BEE3C9' }}>LIVE</span>{' '}
+            <span style={{ fontWeight: 700, color: 'var(--mint)' }}>LIVE</span>{' '}
             canopy
           </span>
         </div>
         <form
           onSubmit={submit}
+          noValidate
+          className="wm-signin"
           style={{
             flex: '1 1 300px',
             display: 'flex',
             flexDirection: 'column',
             gap: 14,
             padding: '22px 22px 18px',
-            color: '#0B1711',
+            color: 'var(--bg)',
           }}
         >
           <h2
@@ -202,12 +223,19 @@ function SignInSheet({
               fontSize: 11,
               fontWeight: 400,
               letterSpacing: '0.18em',
-              color: '#B5412F',
+              color: 'var(--bg)',
             }}
           >
             STAFF ACCESS
           </h2>
-          <span style={{ fontSize: 13, color: '#3E5246', lineHeight: 1.55 }}>
+          <span
+            style={{
+              fontSize: 13,
+              color:
+                'rgb(from var(--panel) calc(r + 46) calc(g + 48) calc(b + 44))',
+              lineHeight: 1.55,
+            }}
+          >
             The live 3D map, sensor health and pipeline status are for park
             administrators, city officials and developers.
           </span>
@@ -217,15 +245,16 @@ function SignInSheet({
               flexDirection: 'column',
               gap: 6,
               fontSize: 12,
-              color: '#3E5246',
+              color:
+                'rgb(from var(--panel) calc(r + 46) calc(g + 48) calc(b + 44))',
             }}
           >
             Work email
             <input
               ref={emailRef}
               type="email"
-              required
               autoComplete="username"
+              aria-invalid={missing != null && !email.trim()}
               placeholder="you@example.org"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -238,15 +267,15 @@ function SignInSheet({
               flexDirection: 'column',
               gap: 6,
               fontSize: 12,
-              color: '#3E5246',
+              color:
+                'rgb(from var(--panel) calc(r + 46) calc(g + 48) calc(b + 44))',
             }}
           >
             Password
             <input
               type="password"
-              required
               autoComplete="current-password"
-              placeholder="••••••••"
+              aria-invalid={missing != null && !password}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               style={input}
@@ -265,9 +294,10 @@ function SignInSheet({
                 flex: 1,
                 height: 48,
                 borderRadius: 999,
-                border: '1px solid rgba(11,23,17,0.25)',
+                border:
+                  '1px solid color-mix(in srgb, var(--bg) 25%, transparent)',
                 background: 'transparent',
-                color: '#0B1711',
+                color: 'var(--bg)',
                 cursor: 'pointer',
               }}
             >
@@ -281,8 +311,10 @@ function SignInSheet({
                 height: 48,
                 borderRadius: 999,
                 border: 0,
-                background: '#B5412F',
-                color: '#FFFFFF',
+                // The site's own dark ink, like the active tab in the nav:
+                // rust is kept for live and for errors.
+                background: 'var(--bg)',
+                color: '#F2F1EC',
                 cursor: login.isPending ? 'progress' : 'pointer',
                 fontWeight: 500,
                 opacity: login.isPending ? 0.75 : 1,
@@ -293,6 +325,7 @@ function SignInSheet({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

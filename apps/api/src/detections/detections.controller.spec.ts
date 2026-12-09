@@ -5,6 +5,8 @@ import {
   detection,
   detectionInput,
   recordId,
+  expectedPage,
+  query,
 } from '../../test/support/fixtures.js';
 
 describe('DetectionsController', () => {
@@ -19,8 +21,9 @@ describe('DetectionsController', () => {
   });
 
   it('returns the service list', async () => {
-    service.getAll.mockResolvedValue([detection]);
-    await expect(controller.getAll()).resolves.toEqual([detection]);
+    service.getAll.mockResolvedValue(expectedPage);
+    await expect(controller.getAll(query)).resolves.toEqual(expectedPage);
+    expect(service.getAll).toHaveBeenCalledExactlyOnceWith(query);
   });
 
   it('looks up the requested record', async () => {

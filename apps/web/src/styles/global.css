@@ -1,3 +1,85 @@
+/* Registered so the palette can transition (see lib/timeTheme.ts). */
+@property --warmed {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 1;
+}
+@property --bg {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0b1711;
+}
+@property --panel {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #10221a;
+}
+@property --panel-glass {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(16, 34, 26, 0.86);
+}
+@property --mint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #bee3c9;
+}
+@property --frame {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #cde8d4;
+}
+@property --text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e7f0ea;
+}
+@property --muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #9fb5a8;
+}
+@property --label {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #cfe0d5;
+}
+@property --body {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b9cbbf;
+}
+@property --hairline {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(190, 227, 201, 0.18);
+}
+@property --shade {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #060e0a;
+}
+@property --title {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d7eedd;
+}
+@property --title-hi {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ddf1e2;
+}
+@property --title-lo {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #a9d7b8;
+}
+@property --tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgba(0, 0, 0, 0);
+}
+
 :root {
   --bg: #0b1711;
   --panel: #10221a;
@@ -16,7 +98,37 @@
   --spring: cubic-bezier(0.34, 1.3, 0.5, 1);
   --font: Ubuntu, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
+  /* Dark tone for scrims and glass panels, and the hero title colours. */
+  --shade: #060e0a;
+  --title: #d7eedd;
+  --title-hi: #ddf1e2;
+  --title-lo: #a9d7b8;
   color-scheme: dark;
+  transition:
+    --bg 2.4s ease,
+    --panel 2.4s ease,
+    --panel-glass 2.4s ease,
+    --mint 2.4s ease,
+    --frame 2.4s ease,
+    --text 2.4s ease,
+    --muted 2.4s ease,
+    --label 2.4s ease,
+    --body 2.4s ease,
+    --hairline 2.4s ease,
+    --shade 2.4s ease,
+    --title 2.4s ease,
+    --title-hi 2.4s ease,
+    --title-lo 2.4s ease,
+    --tint 2.4s ease;
+}
+
+/* The landing page mixes these tokens through the day: lib/timeTheme.ts
+   writes them inline on <html> every minute, and because they are
+   registered with @property each step fades instead of snapping. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
 }
 
 body {
@@ -29,22 +141,44 @@ body {
 html {
   scroll-behavior: smooth;
 }
-html,
-body,
+/* Thin, palette-tinted scrollbars: people keep a sense of position on long
+   pages (Journal) without a grey browser default breaking the canopy. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mint) 28%, transparent) transparent;
+}
 * {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--mint) 22%, transparent) transparent;
 }
 ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--mint) 24%, transparent);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--mint) 42%, transparent);
+}
+/* Horizontal chip strips scroll by swipe/trackpad; a bar there is noise. */
+.wm-noscrollbar {
+  scrollbar-width: none;
+}
+.wm-noscrollbar::-webkit-scrollbar {
   display: none;
-  width: 0;
-  height: 0;
 }
 a {
   color: var(--mint);
 }
 a:hover {
-  color: #e3f4e8;
+  color: rgb(from var(--text) calc(r - 4) calc(g + 4) calc(b - 2));
 }
 button,
 input,
@@ -57,7 +191,7 @@ input:focus-visible,
 select:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--coral);
+  outline: 2px solid var(--frame);
   outline-offset: 3px;
 }
 ::selection {
@@ -65,7 +199,14 @@ a:focus-visible,
   color: var(--bg);
 }
 input::placeholder {
-  color: #8da597;
+  color: rgb(from var(--muted) calc(r - 18) calc(g - 16) calc(b - 17));
+}
+/* The sign-in card is light, so its hints need a darker ink (4.5:1 on white). */
+.wm-signin input::placeholder {
+  color: #5f6b66;
+}
+.wm-signin input[aria-invalid='true'] {
+  border-color: #9e3423 !important;
 }
 .sr-only {
   position: absolute;
@@ -74,6 +215,26 @@ input::placeholder {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+/* Hidden until a keyboard user reaches it, then a clear pill on top. */
+.wm-skip {
+  position: fixed;
+  left: 16px;
+  top: 16px;
+  z-index: 300;
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--bg);
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6);
+  transform: translateY(-160%);
+  transition: transform 0.35s var(--ios);
+}
+.wm-skip:focus-visible {
+  transform: none;
+  color: var(--bg);
 }
 .mono {
   font-family: var(--mono);
@@ -91,17 +252,81 @@ input::placeholder {
   left: -30px;
   background: radial-gradient(
     circle at 0 100%,
-    rgba(205, 232, 212, 0) 29px,
-    #cde8d4 30px
+    transparent 29px,
+    var(--frame) 30px
   );
 }
 .wm-notch::after {
   right: -30px;
   background: radial-gradient(
     circle at 100% 100%,
-    rgba(205, 232, 212, 0) 29px,
-    #cde8d4 30px
+    transparent 29px,
+    var(--frame) 30px
   );
+}
+
+/* The visitors bump is the notch turned to the right edge: the same flares,
+   the same growth from the edge it is set in (Hero.tsx). */
+.wm-bump::before,
+.wm-bump::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--bump) / 2);
+  width: calc(var(--bump) / 2);
+  height: calc(var(--bump) / 2);
+  pointer-events: none;
+}
+.wm-bump::before {
+  top: calc(var(--bump) / -2);
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(var(--bump) / 2 - 1px),
+    var(--frame) calc(var(--bump) / 2)
+  );
+}
+.wm-bump::after {
+  bottom: calc(var(--bump) / -2);
+  background: radial-gradient(
+    circle at 0 100%,
+    transparent calc(var(--bump) / 2 - 1px),
+    var(--frame) calc(var(--bump) / 2)
+  );
+}
+/* The picture on the bump: its ring turns while the bump is pointed at. */
+.wm-bump-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.wm-bump-ring::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--cream);
+  transition: border-color 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.wm-bump-thumb[data-spin] .wm-bump-ring::before {
+  border-color: color-mix(in srgb, var(--cream) 22%, transparent);
+  border-top-color: var(--cream);
+  animation: wm-spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-bump-thumb[data-spin] .wm-bump-ring::before {
+    animation: none;
+  }
+}
+.wm-bump-in {
+  transform-origin: 100% 50%;
+  animation: wm-bump-in 0.75s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes wm-bump-in {
+  0% {
+    transform: scale(0, 0.3);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
 }
 
 .wm-kb {
@@ -128,16 +353,6 @@ input::placeholder {
     transform: none;
   }
 }
-.wm-collage .wm-photo {
-  transition:
-    transform 0.6s cubic-bezier(0.34, 1.3, 0.5, 1),
-    box-shadow 0.6s;
-}
-.wm-collage .wm-photo:hover,
-.wm-collage .wm-photo:focus-visible {
-  transform: translateY(-6px);
-  box-shadow: 0 46px 80px -26px rgba(0, 0, 0, 0.9) !important;
-}
 .wm-photo img {
   transition:
     transform 0.9s cubic-bezier(0.2, 0.9, 0.25, 1),
@@ -148,37 +363,823 @@ input::placeholder {
   transform: scale(1.07);
   filter: saturate(1.1);
 }
-.wm-photo .wm-reveal {
+/* ---- Overview: the park atlas (pages/overview/MapSection.tsx) ----
+   A full-width flat heatmap that fades into the page, with the heading, the
+   ranked parks and the chosen park laid over it on wide screens. */
+.wm-atlas {
+  /* The map surfaces out of the page above and sinks into the footer's
+     ground below; eased stops, so neither end shows a line. */
+  --atlas-fade: linear-gradient(
+    transparent,
+    rgba(0, 0, 0, 0.3) 9%,
+    #000 24%,
+    #000 74%,
+    rgba(0, 0, 0, 0.55) 86%,
+    transparent
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--text);
+}
+.wm-atlas h2 {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-wrap: balance;
+}
+.wm-atlas h2 em {
+  display: block;
+  font-weight: 300;
+  color: var(--mint);
+}
+.wm-atlas p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--label);
+  text-wrap: pretty;
+}
+.wm-atlas p b {
+  font-weight: 500;
+  color: var(--text);
+}
+.wm-atlas button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.wm-atlas-head,
+.wm-atlas-filter,
+.wm-atlas-panel,
+.wm-atlas-list {
+  padding-inline: 16px;
+}
+.wm-atlas-head {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 520px;
+}
+.wm-atlas-stage {
+  position: absolute;
+  inset: 0;
+}
+.wm-atlas-stage .maplibregl-canvas {
+  -webkit-mask-image: var(--atlas-fade);
+  mask-image: var(--atlas-fade);
+}
+.wm-hero-frame {
+  position: absolute;
+  inset: 0;
+  background: var(--frame);
+  opacity: calc(1 - var(--open, 0));
+}
+.wm-hero-bleed {
+  position: absolute;
+  inset: calc(-1 * var(--edge));
+  overflow: hidden;
+  background: var(--bg);
+}
+/* The framed card's own box, for what must not move as the photo opens. */
+.wm-hero-box {
+  position: absolute;
+  inset: var(--edge);
+}
+.wm-hero-sink {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58%;
+  pointer-events: none;
+  opacity: var(--open, 0);
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--bg) 20%, transparent) 28%,
+    color-mix(in srgb, var(--bg) 55%, transparent) 52%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 74%,
+    var(--bg) 96%
+  );
+}
+.wm-flight {
+  position: relative;
+  /* One screen to look, 1.3 for the camera (cameraRig.ts: LEAD), one and a
+     half for the flight, 1.85 for the day (day.ts: TAIL). Less what has been
+     cut away behind a reader on the way back up (rewind.ts). */
+  height: calc(565vh - var(--cut, 0px));
+}
+/* The map waits unseen behind the camera, and the flight's words with it. */
+.wm-atlas:not([data-flat]) .wm-atlas-stage {
+  /* The woods the next flight starts over stand behind the camera, out of
+     focus and dim, and come sharp as the camera drops away. --warmed holds
+     them back while the map is still being prepared (HeatMap.tsx). */
+  opacity: calc((0.85 + 0.15 * var(--away, 0)) * var(--warmed, 1));
+  filter: blur(calc((1 - var(--away, 0)) * 13px))
+    brightness(calc(1.12 - 0.12 * var(--away, 0)))
+    saturate(calc(1.25 - 0.25 * var(--away, 0)));
+  transition: --warmed 1.1s ease;
+}
+.wm-atlas:not([data-flat]) .wm-atlas-stage[data-warming]:not([data-snapped]) {
+  --warmed: 0;
+}
+/* While the live map is being prepared off route, a still of the woods as
+   they stand at take-off holds the place behind the camera. It lies under
+   the live map and goes as the camera drops away, so it never shows through
+   the fades at the map's edges during the flight. */
+.wm-map-still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  -webkit-mask-image: var(--atlas-fade);
+  mask-image: var(--atlas-fade);
+}
+.wm-atlas:not([data-flat]) .wm-atlas-stage[data-snapped] .wm-map-still {
+  display: block;
+  opacity: max(0, calc(1 - var(--away, 0) * 10));
+}
+.wm-atlas:not([data-flat])
+  .wm-atlas-stage[data-warming][data-snapped]
+  .wm-map-host {
   opacity: 0;
-  transform: translateY(8px);
-  transition:
-    opacity 0.4s,
-    transform 0.4s;
 }
-.wm-photo:hover .wm-reveal,
-.wm-photo:focus-visible .wm-reveal {
-  opacity: 1;
-  transform: none;
-}
-.wm-hot {
-  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1);
-}
-.wm-hot:hover,
-.wm-hot:focus-visible {
-  transform: translate(-50%, -50%) scale(1.3) !important;
-}
-.wm-hot.wm-hot-marker:hover,
-.wm-hot.wm-hot-marker:focus-visible {
-  transform: scale(1.3) !important;
-}
-.wm-hot::before {
+/* A vignette darkens the edges while the woods are out of focus, so the
+   camera is what the eye goes to. */
+.wm-atlas:not([data-flat]) .wm-atlas-stage::before {
   content: '';
   position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  border: 1px solid rgba(190, 227, 201, 0.5);
-  animation: wm-ring 3.2s ease-out infinite;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 80% 70% at 50% 56%,
+    transparent 30%,
+    color-mix(in srgb, var(--bg) 55%, transparent) 78%,
+    color-mix(in srgb, var(--bg) 92%, transparent) 100%
+  );
+  opacity: calc(1 - var(--away, 0));
 }
+/* The loading mark would show through as a blurred smear; it waits. */
+.wm-atlas:not([data-flat]) .wm-atlas-stage .wm-loader > span {
+  opacity: calc((var(--away, 0) - 0.5) * 2);
+}
+/* The words wait until the camera has all but gone. */
+.wm-atlas:not([data-flat]) .wm-flight-lines {
+  opacity: calc((var(--away, 0) - 0.72) * 3.6);
+}
+.wm-mark {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+}
+.wm-mark-camera {
+  top: calc(40vh - var(--cut, 0px));
+}
+.wm-mark-map {
+  top: calc(277vh - var(--cut, 0px));
+}
+.wm-mark-day {
+  top: calc(366vh - var(--cut, 0px));
+}
+.wm-atlas[data-flat] .wm-mark-map {
+  top: 0;
+}
+.wm-flight-hold {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+}
+/* Resting above the track, the camera holds the screen for a while too
+   (rewind.ts sets --dwell). */
+.wm-cam-rest {
+  position: relative;
+  height: calc(100vh + var(--dwell, 0px));
+  height: calc(100svh + var(--dwell, 0px));
+  min-height: calc(560px + var(--dwell, 0px));
+}
+.wm-cam-rest {
+  background: radial-gradient(
+    ellipse 70% 60% at 50% 55%,
+    color-mix(in srgb, var(--mint) 9%, var(--bg)),
+    var(--bg) 75%
+  );
+}
+/* Resting above the map's screen, the camera has no live map behind it: it
+   gets the still of the woods instead, out of focus as it is when playing. */
+.wm-rest-still {
+  display: none;
+}
+.wm-cam-rest .wm-rest-still {
+  display: block;
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: max(100svh, 560px);
+  margin-bottom: calc(-1 * max(100svh, 560px));
+  pointer-events: none;
+  opacity: 0.85;
+  filter: blur(13px) brightness(1.12) saturate(1.25);
+  -webkit-mask-image: var(--atlas-fade);
+  mask-image: var(--atlas-fade);
+}
+.wm-cam-rest .wm-cam {
+  position: sticky;
+  inset: auto;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  min-height: 560px;
+}
+.wm-cam-rest:empty,
+.wm-atlas[data-flat] .wm-cam-rest {
+  display: none;
+}
+/* The page moves itself when it cuts the track; the browser must not too. */
+:root:has(.wm-cam-rest) {
+  overflow-anchor: none;
+}
+.wm-atlas[data-flat] .wm-flight {
+  height: auto;
+  margin-top: 0;
+}
+.wm-atlas[data-flat] .wm-flight-hold {
+  position: relative;
+  height: min(78vh, 700px);
+  min-height: 460px;
+}
+.wm-atlas:not([data-arrived]) .wm-atlas-stage {
+  pointer-events: none;
+}
+.wm-atlas:not([data-arrived]) .maplibregl-ctrl-group {
+  opacity: 0;
+}
+.wm-flight-lines {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  margin: 0;
+  padding: 0 24px;
+  pointer-events: none;
+  text-align: center;
+}
+.wm-atlas .wm-flight-lines {
+  color: var(--cream);
+  text-shadow:
+    0 2px 6px var(--shade),
+    0 0 22px var(--shade),
+    0 0 50px var(--shade);
+}
+.wm-flight-lines span {
+  grid-area: 1 / 1;
+  max-width: 20ch;
+  font-size: clamp(30px, 4.4vw, 62px);
+  font-weight: 300;
+  line-height: 1.16;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  opacity: 0;
+}
+.wm-flight-lines span + span {
+  max-width: none;
+  font-size: clamp(42px, 7vw, 100px);
+  font-style: italic;
+}
+.wm-atlas[data-flat] .wm-flight-lines {
+  display: none;
+}
+/* The park lights surfacing: dark until the flight is well up, then each one
+   catches like eyeshine, north to south (--n). */
+.wm-atlas:not([data-lit]) .wm-pin {
+  opacity: 0;
+}
+.wm-atlas[data-lit]:not([data-flat]) .wm-pin {
+  animation: wm-surface 1.5s var(--ios) calc(var(--n, 0) * 130ms) backwards;
+}
+@keyframes wm-surface {
+  0% {
+    opacity: 0;
+    filter: brightness(1);
+  }
+  35% {
+    opacity: 1;
+    filter: brightness(1.6) drop-shadow(0 0 14px #ffd68c);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1) drop-shadow(0 0 0 transparent);
+  }
+}
+
+.wm-atlas-out {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  top: 12px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--mint) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  color: var(--text);
+  font-size: 13px;
+}
+.wm-atlas-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.wm-atlas-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12px;
+  color: var(--label);
+}
+.wm-atlas-scale {
+  width: 120px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--mint) 12%, transparent),
+    var(--mint) 62%,
+    #ffd68c
+  );
+}
+.wm-atlas-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px;
+  margin: -3px;
+  scrollbar-width: none;
+}
+.wm-atlas-chips button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid color-mix(in srgb, var(--mint) 24%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  color: var(--label);
+  font-size: 13px;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    border-color 0.25s;
+}
+.wm-atlas-chips button:hover {
+  border-color: var(--mint);
+  color: var(--text);
+}
+.wm-atlas-chips button[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--bg);
+}
+.wm-atlas-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.wm-atlas h3 {
+  margin: 0 0 4px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.wm-atlas-photo {
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+.wm-atlas-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Frameless: the park dissolves into the page. */
+  -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 58%, transparent 100%);
+  scale: 1.12;
+  animation: wm-atlas-photo 0.9s var(--ios) both;
+}
+.wm-atlas-photo span {
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+@keyframes wm-atlas-photo {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+  }
+}
+.wm-atlas-panel ul,
+.wm-atlas-list ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.wm-atlas-panel li {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--mint) 14%, transparent);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.wm-atlas .wm-atlas-last {
+  font-size: 13px;
+  color: var(--muted);
+}
+.wm-atlas-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wm-atlas-actions button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, var(--mint) 40%, transparent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+}
+.wm-atlas-actions button:first-child {
+  border-color: var(--mint);
+  background: var(--mint);
+  color: var(--bg);
+  font-weight: 500;
+}
+.wm-atlas-actions button:hover {
+  filter: brightness(1.12);
+}
+.wm-atlas-list button {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+  transition: background 0.25s;
+}
+.wm-atlas-list button[data-on] {
+  background: color-mix(in srgb, var(--mint) 12%, transparent);
+}
+.wm-atlas-list button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--mint) 20%, transparent);
+}
+.wm-atlas-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+}
+.wm-atlas-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 1px;
+  height: 2px;
+  background: var(--mint);
+  opacity: 0.5;
+  transform-origin: left;
+  translate: 0;
+  transition: scale 0.7s var(--ios);
+}
+
+/* A park on the map: a dot sized by activity, its name beside it. */
+.wm-pin {
+  position: relative;
+  display: block;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+}
+.wm-pin-dot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--dot);
+  height: var(--dot);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: #f2f1ec;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--bg) 70%, transparent),
+    0 3px 10px rgba(0, 0, 0, 0.5);
+  transition: scale 0.35s var(--ios);
+}
+.wm-pin[data-on] .wm-pin-dot {
+  scale: 1.35;
+}
+.wm-pin[aria-pressed='true'] .wm-pin-dot::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  border: 1.5px solid var(--frame);
+  border-radius: 50%;
+}
+.wm-pin-name {
+  position: absolute;
+  display: none;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  text-shadow:
+    0 0 3px var(--shade),
+    0 0 3px var(--shade),
+    0 1px 8px var(--shade),
+    0 0 16px var(--shade);
+}
+.wm-pin-name b {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--mint);
+}
+.wm-pin[data-quiet] .wm-pin-dot {
+  background: var(--muted);
+}
+.wm-pin[data-on] {
+  z-index: 3;
+}
+.wm-pin[data-on] .wm-pin-name,
+.wm-pin[aria-pressed='true'] .wm-pin-name {
+  display: flex;
+  font-size: 15px;
+  font-weight: 500;
+}
+.wm-pin[data-side='right'] .wm-pin-name {
+  left: 30px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.wm-pin[data-side='left'] .wm-pin-name {
+  right: 30px;
+  top: 50%;
+  translate: 0 -50%;
+}
+.wm-pin[data-side='top'] .wm-pin-name {
+  bottom: 28px;
+  left: 50%;
+  translate: -50% 0;
+}
+.wm-pin[data-side='bottom'] .wm-pin-name {
+  top: 28px;
+  left: 50%;
+  translate: -50% 0;
+}
+.maplibregl-marker:has(.wm-pin[data-on]) {
+  z-index: 3;
+}
+.wm-atlas-schematic {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+.wm-atlas-schematic svg {
+  width: 100%;
+  height: 100%;
+}
+@media (min-width: 760px) {
+  .wm-pin-name {
+    display: flex;
+  }
+  .wm-atlas h2 {
+    font-size: 56px;
+  }
+  .wm-atlas-head,
+  .wm-atlas-filter,
+  .wm-atlas-panel,
+  .wm-atlas-list {
+    padding-inline: 40px;
+  }
+  .wm-atlas-panel {
+    max-width: 520px;
+  }
+}
+
+/* Wide: everything sits on the map. */
+.wm-atlas[data-wide] {
+  display: block;
+}
+.wm-atlas[data-wide] .wm-flight-hold > * {
+  padding-inline: 0;
+}
+.wm-atlas[data-wide]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  opacity: var(--ui, 0);
+}
+/* The day takes the panels' place by degrees: they draw off to their own
+   sides as the scroll hands over, and are gone half way. */
+.wm-atlas[data-wide][data-turning]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  opacity: calc(var(--ui, 0) * (1 - var(--day, 0) * 2.4));
+}
+.wm-atlas[data-wide][data-turning]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list) {
+  translate: calc(var(--day, 0) * -120px) 0;
+}
+.wm-atlas[data-wide][data-turning] .wm-flight-hold > .wm-atlas-panel {
+  translate: calc(var(--day, 0) * 120px) 0;
+}
+.wm-atlas[data-wide][data-turning] .wm-flight-hold > .wm-atlas-filter {
+  translate: 0 calc(var(--day, 0) * 90px);
+}
+.wm-atlas[data-day]
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  pointer-events: none;
+}
+.wm-atlas[data-wide][data-turning] .wm-atlas-stage::after {
+  opacity: calc(var(--ui, 0) * (1 - var(--day, 0)));
+}
+.wm-atlas[data-turning] .wm-pin {
+  opacity: calc(1 - var(--day, 0) * 2);
+}
+.wm-atlas[data-day] .wm-atlas-stage {
+  pointer-events: none;
+}
+.wm-atlas[data-turning] .maplibregl-ctrl-group {
+  opacity: calc(1 - var(--day, 0) * 2);
+}
+.wm-atlas[data-wide][data-flat] .wm-flight-hold {
+  --ui: 1 !important;
+}
+.wm-atlas[data-wide]:not([data-arrived])
+  .wm-flight-hold
+  > :is(.wm-atlas-head, .wm-atlas-list, .wm-atlas-panel, .wm-atlas-filter) {
+  pointer-events: none;
+}
+/* Shade under the panels so their text holds against the map. */
+.wm-atlas[data-wide] .wm-atlas-stage::after {
+  opacity: var(--ui, 0);
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      var(--bg) 0,
+      color-mix(in srgb, var(--bg) 82%, transparent) 300px,
+      transparent 480px
+    ),
+    linear-gradient(
+      270deg,
+      var(--bg) 0,
+      color-mix(in srgb, var(--bg) 90%, transparent) 340px,
+      transparent 440px
+    );
+  -webkit-mask-image: var(--atlas-fade);
+  mask-image: var(--atlas-fade);
+}
+.wm-atlas[data-wide] .wm-atlas-stage .maplibregl-ctrl-bottom-right {
+  z-index: 2;
+  right: 30px;
+  bottom: 24px;
+}
+.wm-atlas[data-wide] .wm-atlas-out {
+  left: 50%;
+  top: 100px;
+  translate: -50% 0;
+}
+.wm-atlas[data-wide] .wm-atlas-head {
+  position: absolute;
+  z-index: 2;
+  left: 48px;
+  top: 40px;
+  width: 340px;
+}
+.wm-atlas[data-wide] .wm-atlas-list {
+  position: absolute;
+  z-index: 2;
+  left: 38px;
+  top: 304px;
+  width: 340px;
+}
+.wm-atlas[data-wide] .wm-atlas-panel {
+  position: absolute;
+  z-index: 2;
+  right: 48px;
+  top: 90px;
+  width: 310px;
+}
+.wm-atlas[data-wide] .wm-atlas-filter {
+  position: absolute;
+  z-index: 2;
+  left: 400px;
+  right: 380px;
+  bottom: 48px;
+  align-items: center;
+}
+.wm-atlas[data-wide] .wm-atlas-chips button {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.wm-atlas[data-wide] .wm-atlas-chips {
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.wm-atlas[data-wide] .wm-atlas-legend {
+  justify-content: center;
+  text-shadow:
+    0 0 8px var(--shade),
+    0 0 3px var(--shade);
+}
+/* Just wide enough for panels on the map (a laptop with display scaling):
+   narrower columns, so the city keeps the middle. */
+@media (max-width: 1359px) {
+  .wm-atlas[data-wide] .wm-atlas-head {
+    left: 28px;
+    width: 280px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-head h2 {
+    font-size: 40px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-list {
+    left: 18px;
+    width: 290px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-panel {
+    right: 28px;
+    width: 260px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-filter {
+    left: 316px;
+    right: 296px;
+    /* Clear of the map's credits line. */
+    bottom: 68px;
+  }
+}
+/* Short screens: tighten the column so the ten parks still fit. */
+@media (max-height: 760px) {
+  .wm-atlas[data-wide] .wm-atlas-head h2 {
+    font-size: 40px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-head p {
+    display: none;
+  }
+  .wm-atlas[data-wide] .wm-atlas-list {
+    top: 180px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-list button {
+    min-height: 34px;
+  }
+  .wm-atlas[data-wide] .wm-atlas-photo {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-atlas-photo img {
+    animation: none;
+  }
+  .wm-atlas-bar,
+  .wm-pin-dot {
+    transition: none;
+  }
+}
+
 .wm-bubin {
   animation: wm-bubin 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
@@ -191,19 +1192,6 @@ input::placeholder {
     opacity: 1;
     transform: none;
   }
-}
-.wm-petal {
-  transition:
-    filter 0.3s,
-    opacity 0.3s,
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.wm-petal:hover,
-.wm-petal:focus-visible {
-  filter: brightness(1.15);
-  opacity: 1 !important;
-  transform: scale(1.3);
-  z-index: 5;
 }
 .wm-door img {
   transition: transform 1.2s cubic-bezier(0.2, 0.9, 0.25, 1);
@@ -240,7 +1228,7 @@ input::placeholder {
   transition: background 0.25s;
 }
 .wm-row:hover {
-  background: rgba(190, 227, 201, 0.06) !important;
+  background: color-mix(in srgb, var(--mint) 6%, transparent) !important;
 }
 .wm-card {
   transition:
@@ -249,19 +1237,8 @@ input::placeholder {
 }
 .wm-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(190, 227, 201, 0.35) !important;
+  border-color: color-mix(in srgb, var(--mint) 35%, transparent) !important;
 }
-.wm-parkrow {
-  transition:
-    padding 0.35s,
-    color 0.35s;
-}
-.wm-parkrow:hover,
-.wm-parkrow:focus-visible {
-  padding-left: 12px !important;
-  color: var(--mint) !important;
-}
-
 .wm-livedot {
   position: relative;
   display: inline-block;
@@ -318,16 +1295,6 @@ input::placeholder {
   }
 }
 
-.wm-frame-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: wm-frame-draw 1.8s cubic-bezier(0.65, 0, 0.35, 1) forwards;
-}
-@keyframes wm-frame-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 .wm-notch-in {
   transform-origin: 50% 0;
   animation: wm-notch-in 0.75s cubic-bezier(0.65, 0, 0.35, 1) both;
@@ -353,12 +1320,14 @@ input::placeholder {
   position: relative;
   display: block;
 }
-.wm-loader-mark img {
+/* The logo is single-colour line art, used as a mask and painted with
+   --mint so the loader follows the time of day (as BrandMark does). */
+.wm-loader-logo {
   position: absolute;
   inset: 4%;
-  width: 92%;
-  height: 92%;
-  object-fit: contain;
+  background: var(--mint);
+  -webkit-mask: url(/assets/logo.png) center / contain no-repeat;
+  mask: url(/assets/logo.png) center / contain no-repeat;
   animation: wm-breathe 2.2s ease-in-out infinite;
 }
 .wm-loader-arc {
@@ -367,9 +1336,9 @@ input::placeholder {
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
-    rgba(190, 227, 201, 0) 0deg,
-    rgba(190, 227, 201, 0.7) 300deg,
-    rgba(190, 227, 201, 0) 360deg
+    color-mix(in srgb, var(--mint) 0%, transparent) 0deg,
+    color-mix(in srgb, var(--mint) 70%, transparent) 300deg,
+    color-mix(in srgb, var(--mint) 0%, transparent) 360deg
   );
   -webkit-mask-image: radial-gradient(
     farthest-side,
@@ -395,12 +1364,14 @@ input::placeholder {
   100% {
     transform: scale(0.92);
     opacity: 0.55;
-    filter: drop-shadow(0 0 0 rgba(190, 227, 201, 0));
+    filter: drop-shadow(0 0 0 color-mix(in srgb, var(--mint) 0%, transparent));
   }
   50% {
     transform: scale(1);
     opacity: 1;
-    filter: drop-shadow(0 0 10px rgba(190, 227, 201, 0.45));
+    filter: drop-shadow(
+      0 0 10px color-mix(in srgb, var(--mint) 45%, transparent)
+    );
   }
 }
 @keyframes wm-spin {
@@ -569,7 +1540,7 @@ input::placeholder {
 }
 .wm-opt:not([aria-selected='true']):hover,
 .wm-opt[data-active='true']:not([aria-selected='true']) {
-  background: rgba(190, 227, 201, 0.1);
+  background: color-mix(in srgb, var(--mint) 10%, transparent);
 }
 .wm-opt:focus-visible {
   outline: 2px solid var(--mint);
@@ -591,7 +1562,7 @@ input::placeholder {
   }
 }
 .wm-fisland-in {
-  animation: wm-fisland 0.85s cubic-bezier(0.34, 1.3, 0.5, 1) both;
+  animation: wm-fisland 0.85s var(--ios) both;
 }
 @keyframes wm-fisland {
   0% {
@@ -605,7 +1576,7 @@ input::placeholder {
 }
 .wm-jcard .wm-go {
   transition:
-    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.5s var(--spring),
     background 0.3s,
     color 0.3s;
 }
@@ -618,10 +1589,13 @@ input::placeholder {
 .wm-sec-in {
   animation: wm-sec-in 0.9s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
+/* A section arrives once, quickly, as it comes into view: a short rise and
+   no blur, so its text is readable the moment it is on screen. (It used to
+   settle over a long scroll range, blurred, and un-settle on the way back.) */
 @keyframes wm-sec-in {
   0% {
     opacity: 0;
-    transform: translateY(48px) scale(0.96);
+    transform: translateY(28px);
   }
   100% {
     opacity: 1;
@@ -649,10 +1623,10 @@ input::placeholder {
 }
 @keyframes wm-flash {
   0% {
-    background: rgba(190, 227, 201, 0.25);
+    background: color-mix(in srgb, var(--mint) 25%, transparent);
   }
   100% {
-    background: rgba(190, 227, 201, 0);
+    background: color-mix(in srgb, var(--mint) 0%, transparent);
   }
 }
 .wm-blink {
@@ -680,9 +1654,9 @@ input::placeholder {
 .wm-skeleton {
   background: linear-gradient(
     100deg,
-    rgba(190, 227, 201, 0.05) 30%,
-    rgba(190, 227, 201, 0.12) 50%,
-    rgba(190, 227, 201, 0.05) 70%
+    color-mix(in srgb, var(--mint) 5%, transparent) 30%,
+    color-mix(in srgb, var(--mint) 12%, transparent) 50%,
+    color-mix(in srgb, var(--mint) 5%, transparent) 70%
   );
   background-size: 300% 100%;
   animation: wm-shimmer 1.6s ease-in-out infinite;
@@ -728,19 +1702,19 @@ input::placeholder {
 }
 
 .maplibregl-ctrl-group {
-  background: rgba(11, 23, 17, 0.86) !important;
-  border: 1px solid rgba(190, 227, 201, 0.18);
+  background: color-mix(in srgb, var(--bg) 86%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--mint) 18%, transparent);
   border-radius: 14px !important;
   overflow: hidden;
 }
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(190, 227, 201, 0.14) !important;
+  border-top: 1px solid color-mix(in srgb, var(--mint) 14%, transparent) !important;
 }
 .maplibregl-ctrl-group .maplibregl-ctrl-icon {
   filter: invert(0.9) sepia(0.3) hue-rotate(80deg);
 }
 .maplibregl-ctrl-attrib {
-  background: rgba(11, 23, 17, 0.7) !important;
+  background: color-mix(in srgb, var(--bg) 70%, transparent) !important;
   color: var(--muted) !important;
   font-family: var(--font);
 }
@@ -751,6 +1725,103 @@ input::placeholder {
   filter: invert(0.85);
 }
 
+/* ---- View Transitions (lib/viewTransition.ts) ----
+   Page changes: the old page drifts out and the new one glides in from the
+   direction of travel, with a short focus pull. Named groups paint above the
+   root snapshot, so only foreground layers get names. These run on snapshots, so
+   they stay smooth even with maps on the page. */
+::view-transition-group(*) {
+  animation-duration: 0.6s;
+  animation-timing-function: var(--ios);
+}
+html[data-vt='fwd']::view-transition-old(wm-page),
+html[data-vt='back']::view-transition-old(wm-page) {
+  animation: wm-vt-out 0.28s cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-vt='fwd']::view-transition-new(wm-page) {
+  animation: wm-vt-in-fwd 0.62s var(--ios) both;
+}
+html[data-vt='back']::view-transition-new(wm-page) {
+  animation: wm-vt-in-back 0.62s var(--ios) both;
+}
+@keyframes wm-vt-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+    filter: blur(4px);
+  }
+}
+@keyframes wm-vt-in-fwd {
+  from {
+    opacity: 0;
+    transform: translateX(6%) scale(0.985);
+    filter: blur(6px);
+  }
+}
+@keyframes wm-vt-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-6%) scale(0.985);
+    filter: blur(6px);
+  }
+}
+/* <main> is named only during page changes: a tall named element would
+   otherwise be snapshotted on every drawer open too. */
+html[data-vt='fwd'] #main,
+html[data-vt='back'] #main {
+  view-transition-name: wm-page;
+}
+/* Only <main> (wm-page) slides; the canopy backdrop stays in the root
+   snapshot and the named chrome (island, brand, account) holds still. */
+/* Detail drawer: the panel eases in behind the morphing photo. */
+::view-transition-new(wm-drawer):only-child {
+  animation: wm-vt-drawer-in 0.55s var(--ios) both;
+}
+::view-transition-old(wm-drawer):only-child {
+  animation: wm-vt-drawer-out 0.3s cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes wm-vt-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes wm-vt-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+/* The photo itself: a slightly springy flight with a soft crossfade. */
+::view-transition-group(wm-focus) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1);
+  z-index: 10;
+}
+::view-transition-old(wm-focus),
+::view-transition-new(wm-focus) {
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+}
+/* A quick handover instead of a long double exposure of two titles. */
+::view-transition-old(wm-focus) {
+  animation: wm-vt-fade-out 0.28s ease-out both;
+}
+::view-transition-new(wm-focus) {
+  animation: wm-vt-fade-in 0.36s ease-out 0.08s both;
+}
+@keyframes wm-vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes wm-vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .wm-livedot::before,
   .wm-livedot::after,
@@ -758,7 +1829,8 @@ input::placeholder {
   .wm-ground-pulse,
   .wm-intro-veil,
   .wm-notch-in,
-  .wm-loader-mark img,
+  .wm-bump-in,
+  .wm-loader-logo,
   .wm-loader-arc,
   .wm-livebtn,
   .wm-scan,
@@ -768,7 +1840,6 @@ input::placeholder {
   .wm-rise,
   .wm-fadein,
   .wm-bubin,
-  .wm-hot::before,
   .wm-pg-in-fwd,
   .wm-pg-in-back,
   .wm-pg-out-fwd,
@@ -791,4 +1862,876 @@ input::placeholder {
   html {
     scroll-behavior: auto;
   }
+}
+
+/* ---------- Who shares the parks: the trail camera ----------
+   TrailCamera.tsx, over the map inside its held view. The canvas holds the
+   3D model; the screen and buttons are HTML placed on it from script. */
+.wm-cam {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wm-cam[data-drawn] canvas {
+  animation: wm-cam-appear 0.7s var(--ios) both;
+}
+@keyframes wm-cam-appear {
+  from {
+    opacity: 0;
+  }
+}
+.wm-cam canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.wm-cam h2,
+.wm-cam h3,
+.wm-cam p {
+  margin: 0;
+}
+.wm-cam-title {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  top: max(84px, 11%);
+  padding: 0 20px;
+  text-align: center;
+  opacity: 0;
+}
+.wm-cam-title h2 {
+  font-size: clamp(30px, min(4.6vw, 7.4vh), 68px);
+  font-weight: 300;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  color: var(--cream);
+  text-wrap: balance;
+}
+.wm-cam-title span {
+  font-style: italic;
+  color: var(--mint);
+}
+.wm-cam-screen {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #060e0a;
+  container-type: size;
+  opacity: 0;
+  touch-action: pan-y;
+}
+.wm-cam-screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: wm-cam-shot 0.45s var(--ios);
+}
+@keyframes wm-cam-shot {
+  from {
+    filter: brightness(2.2) blur(5px);
+  }
+}
+.wm-cam-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    rgba(3, 8, 6, 0.5),
+    transparent 22%,
+    transparent 42%,
+    rgba(3, 8, 6, 0.9)
+  );
+}
+.wm-cam-hud {
+  position: absolute;
+  z-index: 1;
+  top: 4cqh;
+  left: 4cqw;
+  right: 4cqw;
+  display: flex;
+  justify-content: space-between;
+  color: #f2f1ec;
+  font-family: var(--mono);
+  font-size: clamp(10px, 2.6cqw, 13px);
+  font-variant-numeric: tabular-nums;
+}
+/* The words about the animal: laid over the screen's lower half. */
+.wm-cam-info {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  container-type: inline-size;
+  color: #f2f1ec;
+  opacity: 0;
+}
+.wm-cam-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 4cqw 3.5cqw;
+}
+.wm-cam-info h3 {
+  font-size: clamp(22px, 7.4cqw, 46px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+.wm-cam-info p {
+  font-size: clamp(12px, 2.7cqw, 15px);
+  line-height: 1.45;
+}
+.wm-cam-info .wm-cam-latin {
+  font-style: italic;
+  font-weight: 300;
+  color: #cfe0d5;
+}
+.wm-cam-info .wm-cam-last {
+  color: #cfe0d5;
+}
+.wm-cam[data-tall] .wm-cam-info {
+  left: 12px;
+  right: 12px;
+  bottom: 168px;
+  text-align: center;
+}
+.wm-cam[data-tall] .wm-cam-info h3 {
+  font-size: 28px;
+}
+.wm-cam[data-tall] .wm-cam-info p {
+  font-size: 13px;
+}
+.wm-cam[data-tall] .wm-cam-info > div {
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+}
+.wm-cam[data-tall] .wm-cam-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.wm-cam[data-tall] .wm-cam-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border: 1px solid color-mix(in srgb, var(--mint) 45%, transparent);
+}
+.wm-cam[data-tall] .wm-cam-hint {
+  display: none;
+}
+.wm-cam-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cream);
+  cursor: pointer;
+  opacity: 0;
+}
+.wm-cam-btn svg {
+  width: 62%;
+  height: 62%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.9));
+}
+/* The keys sit on the camera's own round pad, lit in the page's accent. */
+.wm-cam-btn {
+  color: var(--mint);
+}
+.wm-cam-btn:hover {
+  background: color-mix(in srgb, var(--mint) 30%, transparent);
+  color: #fff;
+}
+.wm-cam-btn:active svg {
+  scale: 0.82;
+}
+.wm-cam-open {
+  background: color-mix(in srgb, var(--mint) 88%, transparent);
+  color: var(--bg);
+}
+.wm-cam-open svg {
+  filter: none;
+}
+.wm-cam-open:hover {
+  background: #fff;
+  color: var(--bg);
+}
+.wm-cam-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, 2.5%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  translate: -50% 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  /* It lies over the body of the camera, so it brings its own ground. */
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  text-align: center;
+  font-size: 14px;
+  color: var(--label);
+  opacity: 0;
+}
+@media (max-width: 759px) {
+  .wm-cam-hint {
+    bottom: 96px;
+    font-size: 12px;
+  }
+}
+
+/* Reduced motion or no WebGL: the screen and its buttons, as page. */
+.wm-cam[data-plain] {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 64px 20px;
+  pointer-events: auto;
+}
+.wm-cam[data-plain] .wm-cam-title {
+  position: static;
+  opacity: 1;
+}
+.wm-cam[data-plain] .wm-cam-screen,
+.wm-cam[data-plain] .wm-cam-info,
+.wm-cam[data-plain] .wm-cam-btn {
+  opacity: 1;
+}
+.wm-cam[data-plain] .wm-cam-screen {
+  position: relative;
+  width: min(720px, 100%);
+  aspect-ratio: 4 / 3;
+  border-radius: 20px;
+}
+.wm-cam[data-plain] .wm-cam-info {
+  position: static;
+  width: min(720px, 100%);
+  text-align: center;
+}
+.wm-cam[data-plain] .wm-cam-info > div {
+  align-items: center;
+}
+.wm-cam[data-plain] .wm-cam-controls {
+  display: flex;
+  gap: 16px;
+}
+.wm-cam[data-plain] .wm-cam-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border: 1px solid color-mix(in srgb, var(--mint) 45%, transparent);
+}
+.wm-cam[data-plain] .wm-cam-open {
+  background: var(--mint);
+}
+.wm-cam[data-plain] .wm-cam-hint {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-cam-screen img {
+    animation: none;
+  }
+}
+
+/* 404: an empty camera-trap frame. Corner brackets, a blinking REC dot and a
+   slow drift on the photo, as if the camera were breathing in the wind. */
+.wm-trap-frame {
+  position: absolute;
+  inset: 16px;
+  pointer-events: none;
+  --c: rgba(242, 241, 236, 0.55);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) top left / 1.5px 26px,
+    linear-gradient(var(--c), var(--c)) top right / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) top right / 1.5px 26px,
+    linear-gradient(var(--c), var(--c)) bottom left / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) bottom left / 1.5px 26px,
+    linear-gradient(var(--c), var(--c)) bottom right / 26px 1.5px,
+    linear-gradient(var(--c), var(--c)) bottom right / 1.5px 26px;
+  background-repeat: no-repeat;
+}
+/* The same frame, smaller, on each journal card: every sighting reads as a
+   frame from one of the park cameras. */
+.wm-trap-frame.wm-trap-sm {
+  inset: 9px;
+  --c: rgba(242, 241, 236, 0.42);
+  background-size:
+    16px 1.5px,
+    1.5px 16px,
+    16px 1.5px,
+    1.5px 16px,
+    16px 1.5px,
+    1.5px 16px,
+    16px 1.5px,
+    1.5px 16px;
+}
+.wm-rec {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--coral);
+  vertical-align: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wm-trap {
+    animation: wm-trap-drift 24s ease-in-out infinite alternate;
+  }
+  .wm-rec {
+    animation: wm-rec-blink 1.6s steps(2, jump-none) infinite;
+  }
+}
+@keyframes wm-trap-drift {
+  from {
+    transform: scale(1.06) translate(-1%, 0);
+  }
+  to {
+    transform: scale(1.12) translate(1%, -1.5%);
+  }
+}
+@keyframes wm-rec-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+
+/* The page background photo takes the hue of the landing palette; --tint is
+   transparent by day and mixed in by lib/timeTheme.ts at other times. */
+.wm-todtint {
+  position: absolute;
+  inset: 0;
+  background: var(--tint);
+  mix-blend-mode: color;
+}
+
+/* ---------- A day over the map (pages/overview/DayClock.tsx) ----------
+   --day on .wm-atlas runs 0 to 1 as the map's own panels give way to it. */
+.wm-day {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 76px 16px 84px;
+  /* Waits until the map's panels have all but left, so words never cross. */
+  opacity: calc(var(--day, 0) * 2.2 - 0.9);
+  visibility: hidden;
+  pointer-events: none;
+}
+.wm-atlas:not([data-day]) .wm-day:not([data-flat]) * {
+  pointer-events: none !important;
+}
+.wm-atlas[data-turning] .wm-day,
+.wm-day[data-flat] {
+  visibility: visible;
+}
+.wm-day[data-flat] {
+  position: relative;
+  opacity: 1;
+  padding: 48px 16px 24px;
+}
+/* The words rise and the dial winds into place as the day takes over. */
+.wm-day:not([data-flat]) .wm-day-words {
+  translate: 0 calc((1 - var(--day, 0)) * 56px);
+}
+.wm-day:not([data-flat]) .wm-dial {
+  opacity: calc(var(--day, 0) * 2 - 0.9);
+  translate: 0 calc((1 - var(--day, 0)) * 90px);
+}
+.wm-day:not([data-flat]) .wm-dial svg {
+  rotate: calc((1 - var(--day, 0)) * -50deg);
+}
+/* The one instruction: a drop falling down a hairline, until the day has
+   nearly run. */
+.wm-day-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--label);
+  text-shadow:
+    0 0 8px var(--shade),
+    0 0 3px var(--shade);
+  opacity: calc((0.97 - var(--run, 0)) * 12);
+}
+.wm-day-hint i {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mint) 34%, transparent);
+}
+.wm-day-hint i::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 10px;
+  background: var(--cream);
+  animation: wm-day-drop 1.8s var(--ios) infinite;
+}
+@keyframes wm-day-drop {
+  from {
+    translate: 0 -10px;
+  }
+  to {
+    translate: 0 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-day-hint i::after {
+    animation: none;
+  }
+}
+/* The hero's scroll cue: the sundial's, in the hero's corner. It arrives after
+   ten seconds (Hero.tsx) and leaves as the page starts to scroll. */
+.wm-hero-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--label);
+  text-decoration: none;
+  text-shadow:
+    0 0 8px var(--shade),
+    0 0 3px var(--shade);
+  opacity: 0;
+  translate: 0 6px;
+  pointer-events: none;
+  transition:
+    opacity 1.2s var(--ios),
+    translate 1.2s var(--ios);
+}
+.wm-hero-hint[data-shown] {
+  opacity: max(0, calc(1 - var(--hp, 0) * 14));
+  translate: 0 0;
+  pointer-events: auto;
+}
+.wm-hero-hint em {
+  font-style: normal;
+  color: var(--mint);
+}
+.wm-hero-hint i {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 2px;
+  height: 26px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--mint) 34%, transparent);
+}
+.wm-hero-hint i::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 10px;
+  background: var(--cream);
+  animation: wm-day-drop 1.8s var(--ios) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm-hero-hint i::after {
+    animation: none;
+  }
+}
+/* On a phone it sits between the dial and the nav. */
+@media (max-width: 759px) {
+  .wm-day:not([data-flat]) {
+    padding-bottom: 118px;
+  }
+  .wm-day-hint {
+    bottom: 82px;
+  }
+}
+/* Night falls around the words and the dial; the city keeps the middle. */
+.wm-day:not([data-flat])::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(
+    var(--bg) 4%,
+    color-mix(in srgb, var(--bg) 80%, transparent) 22%,
+    transparent 36%,
+    transparent 52%,
+    color-mix(in srgb, var(--bg) 86%, transparent) 68%,
+    var(--bg) 90%
+  );
+}
+.wm-day h2 {
+  margin: 0 0 12px;
+  font-size: 34px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-wrap: balance;
+}
+.wm-day h2 em {
+  display: block;
+  font-weight: 300;
+  color: var(--mint);
+}
+.wm-day-words p {
+  max-width: 38ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--label);
+  text-wrap: pretty;
+}
+/* The day's dial: sized to the screen's height, so it never runs into the
+   words above it. */
+.wm-dial {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.wm-dial svg {
+  width: min(340px, 100%, 38vh);
+  min-width: 250px;
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: pan-y;
+  border-radius: 50%;
+  outline-offset: 2px;
+}
+.wm-dial svg:focus-visible {
+  outline: 1.5px solid color-mix(in srgb, var(--mint) 60%, transparent);
+}
+.wm-dial button {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--mint);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.wm-dial-rim,
+.wm-dial-night {
+  fill: none;
+  stroke-width: 1.5;
+}
+.wm-dial-rim {
+  stroke: color-mix(in srgb, var(--mint) 18%, transparent);
+}
+.wm-dial-night {
+  stroke: color-mix(in srgb, var(--mint) 70%, transparent);
+}
+.wm-dial-hour {
+  /* Daylight hours are hollow; the dark ones are filled. */
+  fill: transparent;
+  stroke: color-mix(in srgb, var(--mint) 60%, transparent);
+  stroke-width: 1;
+  transition: fill 0.2s;
+}
+.wm-dial-hour[data-dark] {
+  fill: color-mix(in srgb, var(--mint) 46%, transparent);
+  stroke: none;
+}
+.wm-dial-hour[data-on] {
+  fill: var(--cream);
+  stroke: none;
+  filter: drop-shadow(0 0 5px rgba(242, 241, 236, 0.55));
+}
+.wm-dial-seat {
+  fill: var(--bg);
+}
+.wm-dial-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wm-dial-fixed {
+  color: var(--label);
+}
+.wm-dial-rider > circle {
+  fill: #ffd68c;
+  filter: drop-shadow(0 0 9px rgba(255, 214, 140, 0.8));
+}
+.wm-dial-rider[data-dark] > circle {
+  fill: var(--cream);
+  filter: drop-shadow(0 0 9px rgba(214, 228, 255, 0.8));
+}
+.wm-dial-rider .wm-dial-icon {
+  color: #1a1308;
+}
+.wm-dial-rider .wm-dial-moon,
+.wm-dial-rider[data-dark] .wm-dial-sun {
+  display: none;
+}
+.wm-dial-rider[data-dark] .wm-dial-moon {
+  display: inline;
+}
+.wm-dial-word {
+  font-size: 12px;
+  fill: var(--label);
+}
+.wm-dial-time {
+  font-size: 40px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  fill: var(--cream);
+}
+.wm-dial-count {
+  font-size: 12px;
+  text-anchor: middle;
+  fill: var(--label);
+}
+@media (min-width: 760px) {
+  .wm-day {
+    padding: 92px 40px 28px;
+  }
+  .wm-day h2 {
+    font-size: 48px;
+  }
+  .wm-dial {
+    align-self: flex-start;
+  }
+  .wm-dial svg {
+    width: min(400px, 50vh);
+    min-width: 300px;
+  }
+}
+.wm-atlas[data-wide] .wm-day:not([data-flat]) {
+  padding: 92px 48px 16px;
+}
+.wm-atlas[data-wide] .wm-day:not([data-flat])::before {
+  background: linear-gradient(
+    90deg,
+    var(--bg) 0,
+    color-mix(in srgb, var(--bg) 82%, transparent) 300px,
+    transparent 520px
+  );
+}
+/* A park while the day runs: its glow is the map's heat; the busiest of the
+   hour also get their name. */
+.wm-hot {
+  position: relative;
+  width: 0;
+  height: 0;
+  opacity: calc(var(--day, 1) * 2 - 1);
+}
+.wm-hot span {
+  position: absolute;
+  top: -9px;
+  left: 14px;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text);
+  text-shadow:
+    0 0 4px #05080f,
+    0 0 10px #05080f,
+    0 0 3px #05080f;
+}
+.wm-hot span::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: -17px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cream);
+}
+.wm-hot[data-side='left'] span {
+  left: auto;
+  right: 14px;
+}
+.wm-hot[data-side='left'] span::before {
+  left: auto;
+  right: -17px;
+}
+.wm-hot[data-side='top'] span,
+.wm-hot[data-side='bottom'] span {
+  left: 0;
+  translate: -50% 0;
+}
+.wm-hot[data-side='top'] span {
+  top: -32px;
+}
+.wm-hot[data-side='bottom'] span {
+  top: 14px;
+}
+.wm-hot[data-side='top'] span::before {
+  left: calc(50% - 3px);
+  top: 23px;
+}
+.wm-hot[data-side='bottom'] span::before {
+  left: calc(50% - 3px);
+  top: -17px;
+}
+.wm-hot b {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--cream);
+}
+/* On a phone the easternmost park's name would run off the screen. */
+@media (max-width: 759px) {
+  .wm-hot[data-park='art'] span {
+    left: auto;
+    right: -8px;
+    top: 14px;
+  }
+  .wm-hot[data-park='art'] span::before {
+    left: auto;
+    right: 5px;
+    top: -17px;
+  }
+}
+
+/* Footer photo credits: a quiet disclosure with a drawn chevron. */
+:is(.wm-credits, .wm-more) > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--label);
+  border-radius: 6px;
+}
+:is(.wm-credits, .wm-more) > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.wm-credits, .wm-more) > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--mint);
+  border-bottom: 1.5px solid var(--mint);
+  transform: rotate(-45deg);
+  transition: transform 0.3s var(--ios);
+}
+:is(.wm-credits, .wm-more)[open] > summary::before {
+  transform: rotate(45deg) translate(-2px, -2px);
+}
+:is(.wm-credits, .wm-more) > summary:hover {
+  color: var(--text);
+}
+
+/* System page: pipeline stages joined by one line (across on desktop, down on phones). */
+.wm-stage-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--mint);
+  z-index: 1;
+}
+.wm-stage::before {
+  content: '';
+  position: absolute;
+  top: 5px;
+  left: 12px;
+  right: 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--mint) 22%, transparent);
+}
+.wm-stage[data-last]::before {
+  display: none;
+}
+@media (max-width: 759px) {
+  .wm-stage-node {
+    top: 3px;
+  }
+  .wm-stage::before {
+    top: 15px;
+    left: 5px;
+    right: auto;
+    bottom: 0;
+    width: 2px;
+    height: auto;
+  }
+}
+.wm-more {
+  border-top: 1px solid color-mix(in srgb, var(--mint) 8%, transparent);
+  padding-top: 14px;
+}
+.wm-textlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--mint);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--mint) 45%, transparent);
+  cursor: pointer;
+}
+.wm-textlink:hover {
+  text-decoration-color: var(--mint);
+}
+.wm-row-more svg {
+  transition: transform 0.3s var(--ios);
+}
+.wm-row:hover .wm-row-more,
+.wm-row:focus-visible .wm-row-more {
+  color: var(--text) !important;
+}
+.wm-row:hover .wm-row-more svg {
+  transform: translateX(3px);
+}
+
+/* While the day runs over the landing map, the page keeps pace with it. */
+:root:has(.wm-atlas[data-day]) {
+  transition-duration: 0.7s;
 }

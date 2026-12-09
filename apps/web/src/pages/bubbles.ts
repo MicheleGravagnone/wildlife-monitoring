@@ -7,7 +7,6 @@ import type {
 import { isStaffDetection } from '../api/types';
 import type { BubbleContent } from '../components/Bubble';
 import { statusText } from '../components/ui';
-import { shortPark } from '../lib/parks';
 import { NEUTRAL_COLOR, speciesFor } from '../lib/species';
 import { hourTod, todColor } from '../lib/sun';
 import { ago, fmtDay, fmtTime, pad2 } from '../lib/time';
@@ -21,38 +20,6 @@ const speciesList = (items: { speciesLabel: string; sightings: number }[]) =>
     value: s.sightings,
     photo: speciesFor(s.speciesLabel)?.photo,
   }));
-
-export function speciesBubble(
-  s: SpeciesStats | undefined,
-  label: string,
-  rangeLower: string,
-): BubbleContent {
-  const sp = speciesFor(label);
-  if (!s) {
-    return {
-      title: label,
-      sub: sp?.latin,
-      color: sp?.color,
-      big: 0,
-      bigLabel: `sightings · ${rangeLower}`,
-      note: sp?.note,
-    };
-  }
-  const peak = s.hourly.indexOf(Math.max(...s.hourly));
-  return {
-    title: label,
-    sub: sp?.latin,
-    color: sp?.color,
-    big: s.sightings,
-    bigLabel: `sightings · ${rangeLower}`,
-    bars: hourBars(s.hourly),
-    rows: [
-      { k: 'Most active', v: `${pad2(peak)}:00 · ${hourTod(peak)}` },
-      { k: 'Favourite park', v: shortPark(s.topPark) },
-    ],
-    note: sp?.note,
-  };
-}
 
 export function parkBubble(
   p: ParkStats | undefined,

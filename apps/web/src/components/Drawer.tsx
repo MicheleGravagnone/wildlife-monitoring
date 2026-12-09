@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useEscape, useIsMobile } from '../lib/hooks';
+import { useEscape, useInertOutside, useIsMobile } from '../lib/hooks';
+import { isMorphing } from '../lib/viewTransition';
 import { IconClose } from './icons';
 
 export function Drawer({
@@ -15,6 +16,12 @@ export function Drawer({
   const mobile = useIsMobile();
   const ref = useRef<HTMLElement>(null);
   useEscape(true, onClose);
+  useInertOutside(ref);
+  // When a View Transition is morphing a photo in, it animates the panel too
+  // (::view-transition-new(wm-drawer)); the CSS entrance would fight it.
+  const [enter] = useState(() =>
+    isMorphing() ? undefined : mobile ? 'wm-sheetin' : 'wm-cardin',
+  );
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
@@ -32,7 +39,7 @@ export function Drawer({
   }, [mobile]);
 
   return createPortal(
-    <>
+    <div>
       <button
         type="button"
         onClick={onClose}
@@ -44,7 +51,8 @@ export function Drawer({
           zIndex: 85,
           border: 0,
           padding: 0,
-          background: 'rgba(4,10,7,0.55)',
+          background: 'color-mix(in srgb, var(--shade) 55%, transparent)',
+          viewTransitionName: 'wm-scrim',
           backdropFilter: 'blur(3px)',
           WebkitBackdropFilter: 'blur(3px)',
           cursor: 'default',
@@ -65,10 +73,11 @@ export function Drawer({
           role="dialog"
           aria-modal="true"
           aria-label={label}
-          className={mobile ? 'wm-sheetin' : 'wm-cardin'}
+          className={enter}
           style={{
             position: 'absolute',
             pointerEvents: 'auto',
+            viewTransitionName: 'wm-drawer',
             outline: 'none',
             display: 'flex',
             flexDirection: 'column',
@@ -102,7 +111,7 @@ export function Drawer({
           {children}
         </aside>
       </div>
-    </>,
+    </div>,
     document.body,
   );
 }
@@ -125,7 +134,7 @@ export function CloseButton({
         borderRadius: '50%',
         border: 0,
         background: '#F2F1EC',
-        color: '#0B1711',
+        color: 'var(--bg)',
         cursor: 'pointer',
         flex: 'none',
         display: 'grid',

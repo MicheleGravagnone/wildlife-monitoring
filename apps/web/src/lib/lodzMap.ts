@@ -120,7 +120,9 @@ const ROADS: { pts: [number, number][]; hi?: boolean }[] = [
 
 export const roads = ROADS.map((r) => ({
   d: pathOf(r.pts),
-  stroke: r.hi ? '#8C4A3A' : '#25402F',
+  stroke: r.hi
+    ? '#8C4A3A'
+    : 'rgb(from var(--panel) calc(r + 21) calc(g + 30) calc(b + 21))',
   width: r.hi ? 3.5 : 2.4,
 }));
 

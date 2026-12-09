@@ -49,9 +49,12 @@ export function Backdrop() {
           position: 'absolute',
           inset: 0,
           background:
-            'radial-gradient(90% 60% at 75% 0%, rgba(190,227,201,0.07), rgba(190,227,201,0) 60%), radial-gradient(70% 60% at 10% 100%, rgba(120,90,50,0.08), rgba(120,90,50,0) 70%), linear-gradient(180deg, rgba(8,17,12,0.25), rgba(8,17,12,0.55))',
+            'radial-gradient(90% 60% at 75% 0%, color-mix(in srgb, var(--mint) 7%, transparent), color-mix(in srgb, var(--mint) 0%, transparent) 60%), radial-gradient(70% 60% at 10% 100%, rgba(120,90,50,0.08), rgba(120,90,50,0) 70%), linear-gradient(180deg, color-mix(in srgb, var(--shade) 25%, transparent), color-mix(in srgb, var(--shade) 55%, transparent))',
         }}
       />
+      {/* Recolours the canopy photo to the landing palette at dawn, dusk
+          and night (global.css, .wm-todtint). */}
+      <div className="wm-todtint" />
     </div>
   );
 }
@@ -64,6 +67,9 @@ export function Brand({
   compact?: boolean;
 }) {
   const mobile = useIsMobile();
+  // On a phone with the user pill showing, the tagline would run under it.
+  const { data: me } = useMe();
+  const tagline = !compact && !(mobile && me);
   const pos: CSSProperties = mobile
     ? { top: 30, left: 30 }
     : { top: onLanding ? 62 : 40, left: onLanding ? 62 : 40 };
@@ -73,6 +79,7 @@ export function Brand({
       aria-label="Trop, wildlife monitor: overview"
       style={{
         position: 'absolute',
+        viewTransitionName: 'wm-brand',
         zIndex: 70,
         display: 'flex',
         alignItems: 'center',
@@ -92,7 +99,7 @@ export function Brand({
           }}
         >
           Trop
-          {!compact && (
+          {tagline && (
             <span
               style={{
                 color: 'var(--mint)',
@@ -110,8 +117,8 @@ export function Brand({
           <span
             style={{
               fontFamily: 'var(--mono)',
-              fontSize: 9,
-              letterSpacing: '0.2em',
+              fontSize: 10,
+              letterSpacing: '0.18em',
               color: 'var(--muted)',
               marginTop: 5,
             }}
@@ -150,7 +157,14 @@ export function Account({
   };
 
   return (
-    <div style={{ position: 'absolute', zIndex: 70, ...pos }}>
+    <div
+      style={{
+        position: 'absolute',
+        zIndex: 70,
+        viewTransitionName: 'wm-account',
+        ...pos,
+      }}
+    >
       {me ? (
         <div
           style={{
@@ -160,8 +174,9 @@ export function Account({
             height: 42,
             padding: '0 4px 0 6px',
             borderRadius: 999,
-            background: 'rgba(11,23,17,0.6)',
-            border: '1px solid rgba(190,227,201,0.25)',
+            background: 'color-mix(in srgb, var(--shade) 60%, transparent)',
+            border:
+              '1px solid color-mix(in srgb, var(--mint) 25%, transparent)',
             ...glass,
           }}
         >
@@ -215,8 +230,9 @@ export function Account({
             borderRadius: 999,
             cursor: 'pointer',
             fontSize: 13,
-            border: '1px solid rgba(190,227,201,0.35)',
-            background: 'rgba(11,23,17,0.45)',
+            border:
+              '1px solid color-mix(in srgb, var(--mint) 35%, transparent)',
+            background: 'color-mix(in srgb, var(--shade) 45%, transparent)',
             color: 'var(--text)',
             ...glass,
           }}
@@ -247,6 +263,12 @@ export const CREDITS = [
     artist: 'Tjustorparn',
     lic: 'CC BY-SA 4.0',
     page: 'https://commons.wikimedia.org/wiki/File:R%C3%A5bock_i_n%C3%A4rbild.jpg',
+  },
+  {
+    what: 'Roe deer, field guide',
+    artist: 'Bengt Nyman',
+    lic: 'CC BY-SA 2.0',
+    page: 'https://commons.wikimedia.org/wiki/File:NZ8_9576_(53548188987)_(cropped).jpg',
   },
   {
     what: 'Red squirrel',
@@ -351,6 +373,9 @@ export function Footer() {
   return (
     <footer
       style={{
+        // Above whatever of the landing page reaches down towards it.
+        position: 'relative',
+        zIndex: 1,
         maxWidth: 1360,
         margin: '0 auto',
         boxSizing: 'border-box',
@@ -364,7 +389,6 @@ export function Footer() {
           justifyContent: 'space-between',
           gap: 24,
           paddingTop: 28,
-          borderTop: '1px solid var(--hairline)',
         }}
       >
         <div
@@ -395,7 +419,8 @@ export function Footer() {
             style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.6 }}
           >
             Research Based Workshop · AY 2026/27. Species and park photographs
-            are reference images, not camera captures.
+            are reference images, not camera captures. Hero photo ·
+            Marcinjozwiak · CC BY-SA 4.0.
           </span>
         </div>
         <div
@@ -407,38 +432,54 @@ export function Footer() {
             maxWidth: 760,
           }}
         >
-          <span
-            style={{
-              fontFamily: 'var(--mono)',
-              fontSize: 10,
-              letterSpacing: '0.16em',
-              color: 'var(--mint)',
-            }}
-          >
-            PHOTOGRAPHS · WIKIMEDIA COMMONS
-          </span>
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '4px 16px',
-              fontSize: 11,
-              color: 'var(--muted)',
-              lineHeight: 1.6,
-            }}
-          >
-            {CREDITS.map((c) => (
-              <a
-                key={c.what}
-                href={c.page}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: 'var(--muted)', textDecoration: 'none' }}
-              >
-                {c.what}: {c.artist}, {c.lic}
-              </a>
-            ))}
-          </div>
+          {/* The credits stay one click away (a native disclosure, so it
+              works with the keyboard and screen readers), instead of a wall
+              of small print at the end of every page. */}
+          <details className="wm-credits">
+            <summary>
+              Photo credits
+              <span style={{ color: 'var(--muted)' }}>
+                {' '}
+                · {CREDITS.length} photographs from Wikimedia Commons
+              </span>
+            </summary>
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '4px 16px',
+                marginTop: 12,
+                fontSize: 12,
+                color: 'var(--muted)',
+                lineHeight: 1.6,
+              }}
+            >
+              {CREDITS.map((c) => (
+                <a
+                  key={c.what}
+                  href={c.page}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ color: 'var(--muted)', textDecoration: 'none' }}
+                >
+                  {c.what}: {c.artist}, {c.lic}
+                </a>
+              ))}
+            </div>
+            <p
+              style={{
+                margin: '10px 0 0',
+                fontSize: 12,
+                lineHeight: 1.6,
+                color: 'var(--muted)',
+              }}
+            >
+              Modified: the eight animals in the field guide are cut out of
+              their photos (the roe deer from Bengt Nyman’s) and relit by script
+              for each time of day. Each cutout is shared under its photo’s
+              licence.
+            </p>
+          </details>
         </div>
       </div>
     </footer>

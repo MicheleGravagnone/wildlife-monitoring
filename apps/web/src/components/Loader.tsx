@@ -39,7 +39,7 @@ export function Loader({
     >
       <span className="wm-loader-mark" style={{ width: size, height: size }}>
         <span className="wm-loader-arc" />
-        <img src="/assets/logo.png" alt="" />
+        <span className="wm-loader-logo" />
       </span>
       <span className="wm-loader-label">{label}…</span>
     </div>
