@@ -308,7 +308,7 @@ let faviconDone = false;
  * The parts of the browser outside the page: the phone's address bar
  * (theme-color) follows the page background; the tab icon is painted once
  * in FAVICON_GREEN. The icon is single-colour line art, so filling its shape
- * keeps the drawing. index.html does the same before the app loads.
+ * keeps the drawing. public/theme-init.js does the same before the app loads.
  */
 function paintBrowserChrome(bg: string): void {
   document

@@ -894,7 +894,13 @@ components:
       type: apiKey
       in: cookie
       name: wm_session
-      description: HTTP-only session cookie set by `/auth/login`. Read-only access.
+      description: |
+        HTTP-only session cookie set by `/auth/login`. Read-only access.
+
+        The cookie must be set with `HttpOnly`, `Secure` and `SameSite=Lax`
+        (or `Strict`). State-changing routes that accept it also need CSRF
+        protection. The frontend sends it with `credentials: 'include'` and
+        reaches the API same-origin through the nginx proxy.
     serviceToken:
       type: http
       scheme: bearer
