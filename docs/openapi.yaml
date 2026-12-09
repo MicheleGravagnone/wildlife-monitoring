@@ -241,7 +241,9 @@ paths:
       tags: [ingestion]
       operationId: createDetection
       x-status: implemented
-      x-planned-changes: Service authentication and idempotent retries are planned.
+      x-planned-changes: |
+        Service authentication is planned. The `capturedAt` against deployment
+        `installedAt` check (`422`) is not enforced yet.
       summary: Create a classified detection
       description: |
         Stores an immutable classified capture event. In the asynchronous
@@ -268,11 +270,15 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Detection' }
-        '400': { $ref: '#/components/responses/BadRequest' }
+        '400':
+          description: Malformed or invalid body, or the `deploymentId` does not refer to an existing deployment.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422':
-          description: The deployment does not exist, or `capturedAt` precedes its `installedAt`.
+          description: "`capturedAt` precedes the deployment's `installedAt` (planned)."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
