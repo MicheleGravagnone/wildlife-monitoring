@@ -49,7 +49,6 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     );
     this.channel = this.connection.createChannel({
       confirm: true,
-      json: true,
     });
   }
 
