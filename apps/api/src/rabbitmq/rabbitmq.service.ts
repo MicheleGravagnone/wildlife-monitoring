@@ -38,7 +38,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   }
 
   onModuleInit() {
-    this.connection = connect([this.connectionString!]);
+    this.connection = connect([this.connectionString]);
     this.connection.on('connect', () =>
       this.logger.log('Connected to RabbitMQ'),
     );
@@ -69,5 +69,9 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
         messageId: message.eventId,
       },
     );
+  }
+
+  consume(): void {
+
   }
 }
