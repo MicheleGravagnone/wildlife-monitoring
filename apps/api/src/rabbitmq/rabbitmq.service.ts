@@ -1,0 +1,74 @@
+import {
+  Injectable,
+  OnModuleInit,
+  OnModuleDestroy,
+  Logger,
+} from '@nestjs/common';
+import {
+  AmqpConnectionManager,
+  ChannelWrapper,
+  connect,
+} from 'amqp-connection-manager';
+import { config } from 'dotenv';
+import {
+  CAPTURE_RAW_ROUTING_KEY,
+  WILDLIFE_EXCHANGE,
+} from './rabbitmq.constants.js';
+
+config({ path: ['.env', '../../.env'], quiet: true });
+
+export type CaptureMessage = {
+  eventId: string;
+  deploymentId: string;
+  capturedAt: string;
+  imageKey: string;
+};
+
+@Injectable()
+export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(RabbitmqService.name);
+  private readonly connectionString: string;
+  private connection?: AmqpConnectionManager;
+  private channel?: ChannelWrapper;
+
+  constructor() {
+    const connectionString = process.env.RABBITMQ_URL;
+    if (!connectionString) throw new Error('RABBITMQ_URL is required');
+    this.connectionString = connectionString;
+  }
+
+  onModuleInit() {
+    this.connection = connect([this.connectionString!]);
+    this.connection.on('connect', () =>
+      this.logger.log('Connected to RabbitMQ'),
+    );
+    this.connection.on('disconnect', ({ err }) =>
+      this.logger.warn(
+        `Disconnected from RabbitMQ: ${err?.message ?? 'unknown'}`,
+      ),
+    );
+    this.channel = this.connection.createChannel({
+      confirm: true,
+      json: true,
+    });
+  }
+
+  async onModuleDestroy() {
+    await this.channel?.close();
+    await this.connection?.close();
+  }
+
+  async publishCapture(message: CaptureMessage): Promise<void> {
+    if (!this.channel) throw new Error('RabbitMQ channel is not initialized');
+    await this.channel.publish(
+      WILDLIFE_EXCHANGE,
+      CAPTURE_RAW_ROUTING_KEY,
+      Buffer.from(JSON.stringify(message)),
+      {
+        persistent: true,
+        contentType: 'application/json',
+        messageId: message.eventId,
+      },
+    );
+  }
+}
