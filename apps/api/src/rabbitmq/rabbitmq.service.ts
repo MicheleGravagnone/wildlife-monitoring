@@ -9,6 +9,7 @@ import {
   ChannelWrapper,
   connect,
 } from 'amqp-connection-manager';
+import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 import { config } from 'dotenv';
 import {
   CAPTURE_RAW_ROUTING_KEY,
@@ -30,6 +31,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   private readonly connectionString: string;
   private connection?: AmqpConnectionManager;
   private channel?: ChannelWrapper;
+  private readonly consumerChannels: ChannelWrapper[] = [];
 
   constructor() {
     const connectionString = process.env.RABBITMQ_URL;
@@ -53,6 +55,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
   }
 
   async onModuleDestroy() {
+    await Promise.all(this.consumerChannels.map((ch) => ch.close()));
     await this.channel?.close();
     await this.connection?.close();
   }
@@ -71,7 +74,27 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  consume(): void {
-
+  consume(
+    queue: string,
+    handler: (msg: ConsumeMessage, channel: ConfirmChannel) => Promise<void>,
+    prefetch = 10,
+  ): void {
+    if (!this.connection) throw new Error('RabbitMQ is not initialized');
+    const consumerChannel = this.connection.createChannel({
+      confirm: true,
+      setup: async (channel: ConfirmChannel) => {
+        await channel.prefetch(prefetch);
+        await channel.consume(queue, (msg) => {
+          if (!msg) return;
+          handler(msg, channel).catch((err: unknown) => {
+            this.logger.error(
+              `Unhandled error consuming from ${queue}: ${String(err)}`,
+            );
+            channel.nack(msg, false, true);
+          });
+        });
+      },
+    });
+    this.consumerChannels.push(consumerChannel);
   }
 }
