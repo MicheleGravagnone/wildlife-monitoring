@@ -92,7 +92,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
             );
             channel.nack(msg, false, true);
           });
-        });
+        }, { noAck: false });
       },
     });
     this.consumerChannels.push(consumerChannel);
