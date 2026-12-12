@@ -63,9 +63,9 @@ dev-web: ## Run only the frontend (uses the mock API by default)
 # One-off containers run with `compose run`, not as part of `up --wait`: `--wait` reports a
 # one-off that exits while it is watching as a failure, even with exit code 0, and never checks
 # one that exits after it returns. `run` returns the container's real exit code.
-up: ## Start PostgreSQL, RabbitMQ and RustFS, then create the RabbitMQ topology and the bucket
+up: ## Start PostgreSQL, RabbitMQ and the GCS emulator, then create the RabbitMQ topology and the bucket
 	$(call step,Starting base services)
-	@docker compose up -d --wait db rabbitmq rustfs
+	@docker compose up -d --wait db rabbitmq gcs
 	$(call step,Creating RabbitMQ topology and users)
 	@docker compose run --rm rabbitmq-init
 	$(call step,Creating the storage bucket)
@@ -89,7 +89,7 @@ stack: up ## Build and start the full containerized stack
 	$(call ok,Stack is up)
 	@printf '  API          http://localhost:3000/api/v1\n'
 	@printf '  RabbitMQ UI  http://localhost:15672\n'
-	@printf '  RustFS       http://localhost:9001\n'
+	@printf '  Captures     http://localhost:4443/storage/v1/b/captures/o\n'
 
 status: ## Show every container with its state, health and ports
 	@$(STATUS)
@@ -112,7 +112,7 @@ env: .env.example ## Create .env if missing, and report keys missing from it
 	fi
 
 reset: ## Delete all local data (volumes) and run setup again
-	@printf '$(RED)$(BOLD)This deletes all local data:$(RESET) the PostgreSQL, RabbitMQ and RustFS volumes.\n'
+	@printf '$(RED)$(BOLD)This deletes all local data:$(RESET) the PostgreSQL, RabbitMQ and GCS emulator volumes.\n'
 	@read -p "Type Yes to continue: " res; \
 		[ "$$res" = "Yes" ] || { printf '$(YELLOW)Aborted. Nothing was deleted.$(RESET)\n'; exit 1; }
 	$(call step,Removing containers and volumes)

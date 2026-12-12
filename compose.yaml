@@ -126,11 +126,8 @@ services:
     profiles: ["app", "full"]
     environment:
       RABBITMQ_URL: amqp://ai:${RABBITMQ_AI_PASS}@rabbitmq:5672
-      S3_ENDPOINT_URL: http://rustfs:9000
-      S3_BUCKET: captures
-      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
-      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
-      AWS_DEFAULT_REGION: ${S3_REGION:-eu-central-1}
+      STORAGE_EMULATOR_HOST: http://gcs:4443
+      GCS_BUCKET: captures
       SPECIESNET_MODEL: ${SPECIESNET_MODEL:-kaggle:google/speciesnet/pyTorch/v4.0.3a/1}
       SPECIESNET_COUNTRY: ${SPECIESNET_COUNTRY:-POL}
       AI_PREFETCH_COUNT: ${AI_PREFETCH_COUNT:-1}
@@ -147,5 +144,5 @@ services:
 volumes:
   postgres_data:
   rabbitmq:
-  rustfs:
+  gcs_data:
   speciesnet_models:

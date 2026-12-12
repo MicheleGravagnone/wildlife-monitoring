@@ -11,91 +11,18 @@ import pytest
 
 import worker
 
-ENV_KEYS = [
-    "S3_ENDPOINT_URL",
-    "AWS_ENDPOINT_URL",
-    "AWS_DEFAULT_REGION",
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-]
-
-
-@pytest.fixture(autouse=True)
-def clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for key in ENV_KEYS:
-        monkeypatch.delenv(key, raising=False)
-
-
-@pytest.fixture
-def boto_client(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    mock = MagicMock()
-    monkeypatch.setattr(worker.boto3, "client", mock)
-    return mock
-
-
 @pytest.fixture(autouse=True)
 def reset_shutdown(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(worker, "_shutdown", False)
 
 
 class TestMakeStorageClient:
-    def test_defaults_without_endpoint_or_credentials(self, boto_client: MagicMock) -> None:
-        worker.make_storage_client()
+    def test_returns_a_gcs_client(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        client = MagicMock()
+        monkeypatch.setattr(worker.gcs, "Client", client)
 
-        args, kwargs = boto_client.call_args
-        assert args == ("s3",)
-        assert kwargs["region_name"] == "eu-central-1"
-        assert "endpoint_url" not in kwargs
-        assert "aws_access_key_id" not in kwargs
-        assert "aws_secret_access_key" not in kwargs
-        assert kwargs["config"].s3 is None
-
-    def test_custom_endpoint_uses_path_addressing(
-        self, boto_client: MagicMock, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio:9000")
-
-        worker.make_storage_client()
-
-        kwargs = boto_client.call_args.kwargs
-        assert kwargs["endpoint_url"] == "http://minio:9000"
-        assert kwargs["config"].s3 == {"addressing_style": "path"}
-
-    def test_falls_back_to_aws_endpoint_url(
-        self, boto_client: MagicMock, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("AWS_ENDPOINT_URL", "http://localstack:4566")
-
-        worker.make_storage_client()
-
-        assert boto_client.call_args.kwargs["endpoint_url"] == "http://localstack:4566"
-
-    def test_s3_endpoint_takes_precedence_over_aws_endpoint(
-        self, boto_client: MagicMock, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("S3_ENDPOINT_URL", "http://minio:9000")
-        monkeypatch.setenv("AWS_ENDPOINT_URL", "http://other:1")
-
-        worker.make_storage_client()
-
-        assert boto_client.call_args.kwargs["endpoint_url"] == "http://minio:9000"
-
-    def test_passes_region_and_credentials_from_env(
-        self, boto_client: MagicMock, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
-        monkeypatch.setenv("AWS_ACCESS_KEY_ID", "key")
-        monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "secret")
-
-        worker.make_storage_client()
-
-        kwargs = boto_client.call_args.kwargs
-        assert kwargs["region_name"] == "us-east-1"
-        assert kwargs["aws_access_key_id"] == "key"
-        assert kwargs["aws_secret_access_key"] == "secret"
-
-    def test_returns_the_boto_client(self, boto_client: MagicMock) -> None:
-        assert worker.make_storage_client() is boto_client.return_value
+        assert worker.make_storage_client() is client.return_value
+        client.assert_called_once_with()
 
 
 class TestModelVersion:

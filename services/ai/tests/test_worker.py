@@ -222,7 +222,10 @@ class TestClassifyCapture:
 
         result = worker.classify_capture(VALID_CAPTURE, storage, model)
 
-        storage.download_fileobj.assert_called_once()
+        storage.bucket.assert_called_once_with("captures")
+        storage.bucket.return_value.blob.assert_called_once_with(VALID_CAPTURE["imageKey"])
+        blob = storage.bucket.return_value.blob.return_value
+        blob.download_to_file.assert_called_once()
         assert result["eventId"] == VALID_CAPTURE["eventId"]
         assert result["deploymentId"] == VALID_CAPTURE["deploymentId"]
         assert result["capturedAt"] == VALID_CAPTURE["capturedAt"]
@@ -289,7 +292,7 @@ class TestOnCapture:
 
     def test_nacks_with_requeue_on_transient_failure(self) -> None:
         storage = MagicMock()
-        storage.download_fileobj.side_effect = OSError("temporary network glitch")
+        storage.bucket.return_value.blob.return_value.download_to_file.side_effect = OSError("temporary network glitch")
         model = MagicMock()
         channel = MagicMock()
         method = SimpleNamespace(delivery_tag=9)
