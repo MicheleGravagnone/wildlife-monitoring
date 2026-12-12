@@ -15,9 +15,9 @@ See [Architecture](docs/architecture.md) for the planned AWS deployment and UI w
 | --------- | -------------------------------------------------------------- |
 | API       | NestJS, TypeScript, Prisma, PostgreSQL, Swagger UI             |
 | Frontend  | React, Vite, TypeScript, MapLibre GL                           |
-| AI worker | Python, Google SpeciesNet, pika (RabbitMQ), boto3 (S3)         |
+| AI worker | Python, Google SpeciesNet, pika (RabbitMQ), google-cloud-storage   |
 | Messaging | RabbitMQ with a dead-letter queue                              |
-| Storage   | S3-compatible object storage (RustFS locally, Amazon S3 later) |
+| Storage   | Google Cloud Storage (fake-gcs-server locally) |
 | Tooling   | npm workspaces, Docker Compose, Make, GitHub Actions           |
 | Testing   | Vitest, database-backed HTTP tests, pytest                     |
 
@@ -26,7 +26,7 @@ See [Architecture](docs/architecture.md) for the planned AWS deployment and UI w
 Prerequisites: Node.js 24, npm, Docker Compose, GNU Make, and bash.
 
 ```sh
-make setup   # create .env, start PostgreSQL, RabbitMQ and RustFS, install, migrate
+make setup   # create .env, start PostgreSQL, RabbitMQ and the GCS emulator, install, migrate
 make dev     # API on :3000 and frontend on :5173, with hot reload
 ```
 
@@ -39,7 +39,7 @@ Swagger UI is at <http://localhost:3000/api/docs>. The frontend runs on a built-
 - PostgreSQL persistence with Prisma and versioned migrations.
 - List, lookup, and creation endpoints for sensors, deployments, and detections, with request validation.
 - Page-based pagination on `GET /detections`, and idempotent `POST /detections` retries on `eventId`.
-- A Dockerized AI worker that consumes the capture queue, reads images from S3-compatible storage, runs SpeciesNet, and publishes classifications.
+- A Dockerized AI worker that consumes the capture queue, reads images from Google Cloud Storage, runs SpeciesNet, and publishes classifications.
 - A React frontend built against the full API contract in [docs/openapi.yaml](docs/openapi.yaml).
 - A Docker Compose stack, unit tests, database-backed HTTP tests, and CI.
 

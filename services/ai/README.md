@@ -5,7 +5,7 @@ A RabbitMQ worker that runs Google's [SpeciesNet](https://github.com/google/came
 ## How it works
 
 1. Reads jobs from the `captures.raw` queue.
-2. Validates the message and fetches the image's `imageKey` from the `captures` bucket in S3-compatible storage.
+2. Validates the message and fetches the image's `imageKey` from the `captures` bucket in Google Cloud Storage.
 3. Runs the SpeciesNet detector/classifier ensemble with the `POL` country geofence.
 4. Maps the prediction to `IDENTIFIED`, `UNKNOWN` or `NO_ANIMAL`, and publishes the result to `detections.classified` (persistent, `mandatory`, `message_id` set to the `eventId`). The input message is acknowledged only after the publish is confirmed.
 
@@ -20,7 +20,8 @@ The message formats are specified in [the capture queue contract](../../docs/api
 | `SPECIESNET_MODEL`         | SpeciesNet model to load            | SpeciesNet's default model              |
 | `SPECIESNET_COUNTRY`       | Country used for geofencing         | `POL`                                   |
 | `AI_PREFETCH_COUNT`        | Images processed at a time          | `1`                                     |
-| `S3_BUCKET`                | Bucket holding the captures         | `captures`                              |
+| `GCS_BUCKET`               | Bucket holding the captures         | `captures`                              |
+| `STORAGE_EMULATOR_HOST`    | Emulator address                    | unset (real GCS)                        |
 | `RABBITMQ_URL`             | Broker connection URL               | `amqp://guest:guest@localhost:5672/%2F` |
 | `RABBITMQ_RECONNECT_DELAY` | Seconds to wait before reconnecting | `5`                                     |
 
@@ -38,7 +39,7 @@ docker build --build-arg TORCH_INDEX_URL=https://download.pytorch.org/whl/cu126 
 
 ## Tests
 
-The unit tests mock the broker, S3 and the model, so they need no GPU, SpeciesNet download or network. From the repository root:
+The unit tests mock the broker, storage and the model, so they need no GPU, SpeciesNet download or network. From the repository root:
 
 ```sh
 python3 -m venv services/ai/.venv

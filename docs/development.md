@@ -30,7 +30,7 @@ apps/
 services/
   ai/                     Dockerized SpeciesNet worker, Dockerfile, and pytest unit tests
 docs/                     Domain rules, API contracts, diagrams, and wireframes
-compose.yaml              Local stack: PostgreSQL, RabbitMQ, RustFS, migrations, API, AI worker
+compose.yaml              Local stack: PostgreSQL, RabbitMQ, GCS emulator, migrations, API, AI worker
 Makefile                  Setup and day-to-day commands; run `make` to list them
 ```
 
