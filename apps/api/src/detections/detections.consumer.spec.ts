@@ -63,7 +63,10 @@ describe('DetectionsConsumer', () => {
 
   it.each([
     ['is not valid JSON', '{not json'],
-    ['fails schema validation', JSON.stringify({ ...detectionInput, confidence: 2 })],
+    [
+      'fails schema validation',
+      JSON.stringify({ ...detectionInput, confidence: 2 }),
+    ],
   ])('dead-letters a message that %s', async (_, body) => {
     const invalid = message(body);
 

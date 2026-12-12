@@ -84,15 +84,19 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
       confirm: true,
       setup: async (channel: ConfirmChannel) => {
         await channel.prefetch(prefetch);
-        await channel.consume(queue, (msg) => {
-          if (!msg) return;
-          handler(msg, channel).catch((err: unknown) => {
-            this.logger.error(
-              `Unhandled error consuming from ${queue}: ${String(err)}`,
-            );
-            channel.nack(msg, false, true);
-          });
-        }, { noAck: false });
+        await channel.consume(
+          queue,
+          (msg) => {
+            if (!msg) return;
+            handler(msg, channel).catch((err: unknown) => {
+              this.logger.error(
+                `Unhandled error consuming from ${queue}: ${String(err)}`,
+              );
+              channel.nack(msg, false, true);
+            });
+          },
+          { noAck: false },
+        );
       },
     });
     this.consumerChannels.push(consumerChannel);

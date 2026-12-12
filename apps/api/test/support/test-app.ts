@@ -22,7 +22,8 @@ export function useTestApp() {
     vi.stubEnv('DATABASE_URL', databaseUrl);
     const module = await Test.createTestingModule({
       imports: [AppModule],
-    }).overrideProvider(RabbitmqService)
+    })
+      .overrideProvider(RabbitmqService)
       .useValue({ publishCapture: vi.fn(), consume: vi.fn() })
       .compile();
     app = module.createNestApplication();
