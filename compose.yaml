@@ -60,39 +60,34 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  rustfs:
-    image: rustfs/rustfs:1.0.7
-    environment:
-      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
-      RUSTFS_REGION: ${S3_REGION:?Set S3_REGION in .env}
+  gcs:
+    image: fsouza/fake-gcs-server:1.56.1
+    command:
+      - -scheme=http
+      - -backend=filesystem
+      - -filesystem-root=/storage
+      - -external-url=http://localhost:4443
     ports:
-      - "127.0.0.1:9000:9000"
-      - "127.0.0.1:9001:9001"
+      - "127.0.0.1:4443:4443"
     volumes:
-      - rustfs:/data
+      - gcs_data:/storage
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:4443/_internal/healthcheck"]
       interval: 5s
       timeout: 5s
       retries: 5
-      start_period: 30s
-    
+
   storage-init:
-    image: amazon/aws-cli:2.42.5
-    environment:
-      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
-      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
-      AWS_DEFAULT_REGION: ${S3_REGION:?Set S3_REGION in .env}
-      AWS_ENDPOINT_URL: http://rustfs:9000
+    image: curlimages/curl:8.23.0
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        if ! aws s3api head-bucket --bucket captures; then
-          aws s3 mb s3://captures
-        fi
+        buckets=http://gcs:4443/storage/v1/b
+        curl -fs -o /dev/null "$$buckets/captures" ||
+          curl -fsS -X POST "$$buckets?project=wildlife-local" \
+            -H "Content-Type: application/json" -d '{"name":"captures"}'
     depends_on:
-      rustfs:
+      gcs:
         condition: service_healthy
 
   api:
@@ -106,6 +101,9 @@ services:
       PORT: 3000
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
       RABBITMQ_URL: amqp://api:${RABBITMQ_API_PASS}@rabbitmq:5672
+      GCS_BUCKET: captures
+      STORAGE_EMULATOR_HOST: http://gcs:4443
+      GCS_PUBLIC_ENDPOINT: http://localhost:4443
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/v1/health"]
       interval: 10s
@@ -118,6 +116,8 @@ services:
       migrate:
         condition: service_completed_successfully
       rabbitmq-init:
+        condition: service_completed_successfully
+      storage-init:
         condition: service_completed_successfully
 
   ai:
