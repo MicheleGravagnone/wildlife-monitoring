@@ -68,6 +68,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://wildlife:wildlife_test@localhost:5432/wildlife_test
       TEST_DATABASE_URL: postgresql://wildlife:wildlife_test@localhost:5432/wildlife_test
+      RABBITMQ_URL: amqp://localhost:5672
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

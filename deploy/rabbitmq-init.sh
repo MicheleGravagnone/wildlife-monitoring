@@ -7,7 +7,7 @@ set -eu
 : "${RABBITMQ_API_PASS:?}" "${RABBITMQ_AI_PASS:?}"
 
 VHOST=%2F
-QUORUM_WITH_DLX='{"durable":true,"arguments":{"x-queue-type":"quorum","x-delivery-limit":3,"x-dead-letter-exchange":"captures.dlx"}}'
+QUORUM_WITH_DLX='{"durable":true,"arguments":{"x-queue-type":"quorum","x-delivery-limit":3,"x-dead-letter-exchange":"wildlife.dlx"}}'
 
 # call METHOD PATH BODY: logs the method, path and HTTP status (never the body, which may hold a password).
 # --fail-with-body exits non-zero on 4xx/5xx and still prints RabbitMQ's error reason.
@@ -30,18 +30,20 @@ user() {
 
 # 1. Exchanges and queues
 call PUT "exchanges/$VHOST/wildlife" '{"type":"topic","durable":true}'
-call PUT "exchanges/$VHOST/captures.dlx" '{"type":"topic","durable":true}'
+call PUT "exchanges/$VHOST/wildlife.dlx" '{"type":"topic","durable":true}'
 call PUT "queues/$VHOST/captures.raw" "$QUORUM_WITH_DLX"
 call PUT "queues/$VHOST/detections.classified" "$QUORUM_WITH_DLX"
-call PUT "queues/$VHOST/captures.dlq" '{"durable":true,"arguments":{"x-queue-type":"quorum"}}'
+call PUT "queues/$VHOST/captures.raw.dlq" '{"durable":true,"arguments":{"x-queue-type":"quorum"}}'
+call PUT "queues/$VHOST/detections.classified.dlq" '{"durable":true,"arguments":{"x-queue-type":"quorum"}}'
 
 # 2. Bindings
 call POST "bindings/$VHOST/e/wildlife/q/captures.raw" '{"routing_key":"capture.raw"}'
 call POST "bindings/$VHOST/e/wildlife/q/detections.classified" '{"routing_key":"detection.classified"}'
-call POST "bindings/$VHOST/e/captures.dlx/q/captures.dlq" '{"routing_key":"#"}'
+call POST "bindings/$VHOST/e/wildlife.dlx/q/captures.raw.dlq" '{"routing_key":"capture.raw"}'
+call POST "bindings/$VHOST/e/wildlife.dlx/q/detections.classified.dlq" '{"routing_key":"detection.classified"}'
 
 # 3. Service users. Regexes are JSON strings.
-user api "$RABBITMQ_API_PASS" '^$' '^wildlife$' '^(detections\\.classified|captures\\.dlq)$' '^capture\\.raw$'
+user api "$RABBITMQ_API_PASS" '^$' '^wildlife$' '^(detections\\.classified|detections\\.classified\\.dlq|captures\\.raw\\.dlq)$' '^capture\\.raw$'
 user ai "$RABBITMQ_AI_PASS" '^$' '^wildlife$' '^captures\\.raw$' '^detection\\.classified$'
 
 echo "RabbitMQ topology and users are in place"

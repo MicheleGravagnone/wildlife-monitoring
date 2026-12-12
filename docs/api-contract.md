@@ -46,22 +46,23 @@ The AI worker is implemented in `services/ai`: it downloads each capture from th
 
 Both services publish to the `wildlife` topic exchange, which routes each message to a queue by routing key. Neither service declares anything: `rabbitmq-init` (`deploy/rabbitmq-init.sh`) creates the topology and the users through the management HTTP API on every start, and the services only publish and consume. A missing queue fails fast with `404 NOT_FOUND`, and a forbidden publish fails with `403 ACCESS_REFUSED`.
 
-| Name                    | Kind           | Settings                                                                                       | Binding                                       |
-| ----------------------- | -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `wildlife`              | topic exchange | durable                                                                                        |                                               |
-| `captures.dlx`          | topic exchange | durable                                                                                        |                                               |
-| `captures.raw`          | queue          | durable, `x-queue-type: quorum`, `x-delivery-limit: 3`, `x-dead-letter-exchange: captures.dlx` | `wildlife` → `capture.raw`                    |
-| `detections.classified` | queue          | same as `captures.raw`                                                                         | `wildlife` → `detection.classified`           |
-| `captures.dlq`          | queue          | durable, `x-queue-type: quorum`                                                                | `captures.dlx` → `#` (keeps the original key) |
+| Name                        | Kind           | Settings                                                                                       | Binding                                 |
+| --------------------------- | -------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------- |
+| `wildlife`                  | topic exchange | durable                                                                                        |                                         |
+| `wildlife.dlx`              | topic exchange | durable                                                                                        |                                         |
+| `captures.raw`              | queue          | durable, `x-queue-type: quorum`, `x-delivery-limit: 3`, `x-dead-letter-exchange: wildlife.dlx` | `wildlife` → `capture.raw`              |
+| `detections.classified`     | queue          | same as `captures.raw`                                                                         | `wildlife` → `detection.classified`     |
+| `captures.raw.dlq`          | queue          | durable, `x-queue-type: quorum`                                                                | `wildlife.dlx` → `capture.raw`          |
+| `detections.classified.dlq` | queue          | durable, `x-queue-type: quorum`                                                                | `wildlife.dlx` → `detection.classified` |
 
 A consumer that nacks with `requeue=true` gets the message back; on the fourth delivery RabbitMQ dead-letters it instead. A nack with `requeue=false` dead-letters it immediately. Changing a queue's settings requires deleting the queue first, because RabbitMQ rejects a declaration whose arguments differ from the existing queue.
 
 Each service connects as its own user. The administrator user is used only by `rabbitmq-init` and people.
 
-| User  | configure | write      | read                                    | Routing keys it may publish to `wildlife` |
-| ----- | --------- | ---------- | --------------------------------------- | ----------------------------------------- |
-| `api` | none      | `wildlife` | `detections.classified`, `captures.dlq` | `capture.raw`                             |
-| `ai`  | none      | `wildlife` | `captures.raw`                          | `detection.classified`                    |
+| User  | configure | write      | read                                                                     | Routing keys it may publish to `wildlife` |
+| ----- | --------- | ---------- | ------------------------------------------------------------------------ | ----------------------------------------- |
+| `api` | none      | `wildlife` | `detections.classified`, `detections.classified.dlq`, `captures.raw.dlq` | `capture.raw`                             |
+| `ai`  | none      | `wildlife` | `captures.raw`                                                           | `detection.classified`                    |
 
 ### Queue: `captures.raw`
 
@@ -102,6 +103,6 @@ Published by the AI inference worker upon model evaluation.
   ```
 - **Consumer**: Backend API, which validates the payload and writes the immutable `Detection` record to PostgreSQL via Prisma.
 
-### Dead-Letter Exchange (DLX): `captures.dlx`
+### Dead-Letter Exchange (DLX): `wildlife.dlx`
 
-Malformed payloads, missing object-storage blobs, or repeated inference failures are routed to `captures.dlq` after exceeding retry thresholds (e.g., 3 attempts with exponential backoff) without blocking the primary ingestion queue.
+Malformed payloads, missing object-storage blobs, or repeated inference failures are dead-lettered to `wildlife.dlx`, either immediately or after the delivery limit is exceeded, without blocking the primary ingestion queues. The message keeps its original routing key, so failures from `captures.raw` land in `captures.raw.dlq` and failures from `detections.classified` land in `detections.classified.dlq`.

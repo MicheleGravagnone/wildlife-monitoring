@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { DetectionsController } from './detections.controller.js';
 import { DetectionsService } from './detections.service.js';
+import { DetectionsConsumer } from './detections.consumer.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { RabbitmqModule } from '../rabbitmq/rabbitmq.module.js';
 
 @Module({
   controllers: [DetectionsController],
-  providers: [DetectionsService],
-  imports: [PrismaModule],
+  providers: [DetectionsService, DetectionsConsumer],
+  imports: [PrismaModule, RabbitmqModule],
 })
 export class DetectionsModule {}

@@ -6,6 +6,7 @@ import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { sensorInput, deploymentInput, detectionInput } from './fixtures.js';
+import { RabbitmqService } from '../../src/rabbitmq/rabbitmq.service.js';
 
 export function useTestApp() {
   let app: INestApplication;
@@ -21,7 +22,10 @@ export function useTestApp() {
     vi.stubEnv('DATABASE_URL', databaseUrl);
     const module = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(RabbitmqService)
+      .useValue({ publishCapture: vi.fn(), consume: vi.fn() })
+      .compile();
     app = module.createNestApplication();
     prisma = module.get(PrismaService);
     configureApp(app);
