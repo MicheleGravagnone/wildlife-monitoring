@@ -26,6 +26,20 @@ model Sensor {
   deployments Deployment[]
 }
 
+model Capture {
+  id           String     @id @default(uuid()) @db.Uuid
+  eventId      String     @unique @db.Uuid
+  deploymentId String     @db.Uuid
+  capturedAt   DateTime   @db.Timestamptz(3)
+  imageKey     String
+  publishedAt  DateTime?  @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  detection    Detection?
+
+  @@index([deploymentId, capturedAt])
+}
+
 model Deployment {
   id          String      @id @default(uuid()) @db.Uuid
   sensorId    String      @db.Uuid
@@ -37,6 +51,7 @@ model Deployment {
   createdAt   DateTime    @default(now()) @db.Timestamptz(3)
   sensor      Sensor      @relation(fields: [sensorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   detections  Detection[]
+  captures    Capture[]
 
   @@index([sensorId, installedAt])
 }
@@ -53,17 +68,19 @@ model Detection {
   modelVersion         String
   classifiedAt         DateTime             @db.Timestamptz(3)
   createdAt            DateTime             @default(now()) @db.Timestamptz(3)
+  captureId            String?              @unique @db.Uuid
   deployment           Deployment           @relation(fields: [deploymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  capture              Capture?             @relation(fields: [captureId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@index([deploymentId, capturedAt])
   @@index([classificationStatus, capturedAt])
 }
 
 model User {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String  @id @default(uuid()) @db.Uuid
   name          String
   surname       String
-  email         String    @unique
+  email         String  @unique
   emailVerified Boolean
   role          Role
 }

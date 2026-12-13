@@ -39,7 +39,12 @@ describe('Detection HTTP API', () => {
 
   it('returns the existing record for an identical replay', async () => {
     const detection = await api.createDetection();
-    const { id: _id, createdAt: _createdAt, ...input } = detection;
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      captureId: _captureId,
+      ...input
+    } = detection;
     const replay = await api
       .http()
       .post('/api/v1/detections')
@@ -50,7 +55,12 @@ describe('Detection HTTP API', () => {
 
   it('returns a conflict when a replayed event ID carries a different payload', async () => {
     const detection = await api.createDetection();
-    const { id: _id, createdAt: _createdAt, ...input } = detection;
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      captureId: _captureId,
+      ...input
+    } = detection;
     await api
       .http()
       .post('/api/v1/detections')
