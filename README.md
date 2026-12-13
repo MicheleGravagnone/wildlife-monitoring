@@ -11,15 +11,15 @@ See [Architecture](docs/architecture.md) for the planned AWS deployment and UI w
 
 ## Tech stack
 
-| Area      | Technology                                                     |
-| --------- | -------------------------------------------------------------- |
-| API       | NestJS, TypeScript, Prisma, PostgreSQL, Swagger UI             |
-| Frontend  | React, Vite, TypeScript, MapLibre GL                           |
-| AI worker | Python, Google SpeciesNet, pika (RabbitMQ), google-cloud-storage   |
-| Messaging | RabbitMQ with a dead-letter queue                              |
-| Storage   | Google Cloud Storage (fake-gcs-server locally) |
-| Tooling   | npm workspaces, Docker Compose, Make, GitHub Actions           |
-| Testing   | Vitest, database-backed HTTP tests, pytest                     |
+| Area      | Technology                                                       |
+| --------- | ---------------------------------------------------------------- |
+| API       | NestJS, TypeScript, Prisma, PostgreSQL, Swagger UI               |
+| Frontend  | React, Vite, TypeScript, MapLibre GL                             |
+| AI worker | Python, Google SpeciesNet, pika (RabbitMQ), google-cloud-storage |
+| Messaging | RabbitMQ with a dead-letter queue                                |
+| Storage   | Google Cloud Storage (fake-gcs-server locally)                   |
+| Tooling   | npm workspaces, Docker Compose, Make, GitHub Actions             |
+| Testing   | Vitest, database-backed HTTP tests, pytest                       |
 
 ## Quick start
 

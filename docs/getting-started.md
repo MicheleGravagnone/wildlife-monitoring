@@ -63,16 +63,16 @@ On first startup the AI worker downloads the SpeciesNet model weights into the p
 
 ## Local services
 
-| Service         | Profile | Purpose                                                                   | Address                                                                                              |
-| --------------- | ------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `db`            |         | PostgreSQL                                                                | `localhost:5432`                                                                                     |
-| `rabbitmq`      |         | Message broker with management UI                                         | AMQP `localhost:5672`, UI <http://localhost:15672> (`RABBITMQ_USER` / `RABBITMQ_PASS`)               |
-| `gcs`           |         | fake-gcs-server, standing in for Google Cloud Storage                     | <http://localhost:4443> (no credentials)                                                             |
-| `rabbitmq-init` |         | One-off: creates RabbitMQ exchanges, queues, and the `api` and `ai` users | none                                                                                                 |
-| `storage-init`  |         | One-off: creates the `captures` bucket if it is missing                   | none                                                                                                 |
-| `migrate`       | `app`   | One-off: applies pending Prisma migrations                                | none                                                                                                 |
-| `api`           | `app`   | NestJS API                                                                | <http://localhost:3000>                                                                              |
-| `ai`            | `app`   | AI inference worker                                                       | none                                                                                                 |
+| Service         | Profile | Purpose                                                                   | Address                                                                                |
+| --------------- | ------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `db`            |         | PostgreSQL                                                                | `localhost:5432`                                                                       |
+| `rabbitmq`      |         | Message broker with management UI                                         | AMQP `localhost:5672`, UI <http://localhost:15672> (`RABBITMQ_USER` / `RABBITMQ_PASS`) |
+| `gcs`           |         | fake-gcs-server, standing in for Google Cloud Storage                     | <http://localhost:4443> (no credentials)                                               |
+| `rabbitmq-init` |         | One-off: creates RabbitMQ exchanges, queues, and the `api` and `ai` users | none                                                                                   |
+| `storage-init`  |         | One-off: creates the `captures` bucket if it is missing                   | none                                                                                   |
+| `migrate`       | `app`   | One-off: applies pending Prisma migrations                                | none                                                                                   |
+| `api`           | `app`   | NestJS API                                                                | <http://localhost:3000>                                                                |
+| `ai`            | `app`   | AI inference worker                                                       | none                                                                                   |
 
 Published ports are bound to `127.0.0.1`, so the services are reachable only from your machine. The `full` profile currently starts the same services as `app`.
 
