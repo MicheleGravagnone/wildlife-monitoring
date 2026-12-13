@@ -6,7 +6,7 @@ The machine-readable contract for implemented and planned routes is [openapi.yam
 
 The API currently exposes unauthenticated `GET /<resource>`, `GET /<resource>/:id`, and `POST /<resource>` for `sensors`, `deployments`, and `detections`. Records persist in PostgreSQL through Prisma. Unknown lookup IDs return `404`; malformed UUIDs and invalid DTOs return `400`. Unknown input properties are rejected. Unique constraint violations on creation return `409`.
 
-Responses currently serialize full Prisma records, including `imageKey` for detections. Dates serialize as ISO 8601 strings. Classification input and output use Prisma enum names: `IDENTIFIED`, `UNKNOWN`, and `NO_ANIMAL`; the lowercase values in the domain model are database mappings.
+Responses currently serialize full Prisma records, including `imageKey` and `captureId` for detections. `captureId` is read-only: it is `null` unless a detection is linked to a capture, and `POST` rejects it. Dates serialize as ISO 8601 strings. Classification input and output use Prisma enum names: `IDENTIFIED`, `UNKNOWN`, and `NO_ANIMAL`; the lowercase values in the domain model are database mappings.
 
 `GET /api/v1/health` is a public readiness check. It pings PostgreSQL and returns `200` with `{"status":"ok"}` when the database is reachable, or `503` with `{"status":"error"}` when it isn't. In both cases `details` lists each component as `up` or `down`. Failure messages are logged and never returned. Compose health checks use it to start dependent services only once the API can reach its database. Plain Docker does not restart unhealthy containers, so checking dependencies here doesn't cause restart loops during a database outage. An orchestrator that restarts on failed checks would need a separate liveness endpoint that checks only the process.
 
@@ -40,7 +40,7 @@ There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or 
 
 The backend interacts with the external AI inference worker using RabbitMQ.
 
-The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. The NestJS capture endpoint and classified-message consumer are not implemented yet, so the worker currently waits for jobs published by a manual RabbitMQ client or a future API integration.
+The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. `POST /api/v1/captures` publishes these jobs, and the API consumes the classified results, linking each detection to the capture with the same `eventId`. Service credentials are not enforced yet.
 
 ### Topology and permissions
 

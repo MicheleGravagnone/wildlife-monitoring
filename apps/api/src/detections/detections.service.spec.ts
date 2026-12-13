@@ -15,12 +15,14 @@ describe('DetectionsService', () => {
     create: vi.fn(),
     count: vi.fn(),
   };
+  const captures = { findUnique: vi.fn() };
   let service: DetectionsService;
 
   beforeEach(() => {
     vi.resetAllMocks();
     service = new DetectionsService({
       detection: delegate,
+      capture: captures,
     } as unknown as PrismaService);
   });
 
@@ -62,7 +64,20 @@ describe('DetectionsService', () => {
       created: true,
     });
     expect(delegate.create).toHaveBeenCalledWith({
-      data: { ...detectionInput, imageKey: null },
+      data: { ...detectionInput, imageKey: null, captureId: null },
+    });
+  });
+
+  it('links a detection to the capture with the same event ID', async () => {
+    captures.findUnique.mockResolvedValue({ id: recordId });
+    delegate.create.mockResolvedValue(detection);
+    await service.create(detectionInput);
+    expect(captures.findUnique).toHaveBeenCalledWith({
+      where: { eventId: detectionInput.eventId },
+      select: { id: true },
+    });
+    expect(delegate.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ captureId: recordId }),
     });
   });
 

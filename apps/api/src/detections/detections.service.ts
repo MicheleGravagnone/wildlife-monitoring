@@ -73,6 +73,10 @@ export class DetectionsService {
   }
 
   async create(dto: CreateDetectionDto): Promise<CreateDetectionResult> {
+    const capture = await this.prisma.capture.findUnique({
+      where: { eventId: dto.eventId },
+      select: { id: true },
+    });
     try {
       const detection = await this.prisma.detection.create({
         data: {
@@ -85,6 +89,7 @@ export class DetectionsService {
           imageKey: dto.imageKey ?? null,
           modelVersion: dto.modelVersion,
           classifiedAt: dto.classifiedAt,
+          captureId: capture?.id ?? null,
         },
       });
       return { detection, created: true };

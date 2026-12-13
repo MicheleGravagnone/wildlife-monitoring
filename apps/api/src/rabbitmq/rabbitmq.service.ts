@@ -70,6 +70,7 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
         persistent: true,
         contentType: 'application/json',
         messageId: message.eventId,
+        timeout: 5000,
       },
     );
   }
