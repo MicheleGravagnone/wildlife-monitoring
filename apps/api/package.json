@@ -25,6 +25,7 @@
     "db:migrate:deploy": "prisma migrate deploy"
   },
   "dependencies": {
+    "@google-cloud/storage": "^7.22.0",
     "@nestjs/authentication": "^0.1.6",
     "@nestjs/common": "^12.0.1",
     "@nestjs/core": "^12.0.1",
@@ -47,6 +48,7 @@
     "@nestjs/testing": "^12.0.1",
     "@types/amqplib": "^0.10.8",
     "@types/express": "^5.0.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",

@@ -4,6 +4,8 @@ import { DeploymentsModule } from './deployments/deployments.module.js';
 import { DetectionsModule } from './detections/detections.module.js';
 import { HealthModule } from './health/health.module.js';
 import { RabbitmqModule } from './rabbitmq/rabbitmq.module.js';
+import { StorageModule } from './storage/storage.module.js';
+import { CapturesModule } from './captures/captures.module.js';
 
 @Module({
   imports: [
@@ -12,6 +14,8 @@ import { RabbitmqModule } from './rabbitmq/rabbitmq.module.js';
     DetectionsModule,
     HealthModule,
     RabbitmqModule,
+    StorageModule,
+    CapturesModule,
   ],
 })
 export class AppModule {}
