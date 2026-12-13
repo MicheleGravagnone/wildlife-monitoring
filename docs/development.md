@@ -30,7 +30,7 @@ apps/
 services/
   ai/                     Dockerized SpeciesNet worker, Dockerfile, and pytest unit tests
 docs/                     Domain rules, API contracts, diagrams, and wireframes
-compose.yaml              Local stack: PostgreSQL, RabbitMQ, RustFS, migrations, API, AI worker
+compose.yaml              Local stack: PostgreSQL, RabbitMQ, GCS emulator, migrations, API, AI worker
 Makefile                  Setup and day-to-day commands; run `make` to list them
 ```
 
@@ -54,17 +54,15 @@ npm test
 
 ### End-to-end tests
 
-End-to-end HTTP tests use real PostgreSQL and require a **separate test database**. With the Compose database running, create it once, set its connection URL, apply migrations, then run the tests:
+End-to-end HTTP tests use real PostgreSQL and require a **separate test database**, set as `TEST_DATABASE_URL` in `.env`. Run them with:
 
 ```sh
-docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" wildlife_test'
-
-export TEST_DATABASE_URL='postgresql://wildlife:wildlife_local@localhost:5432/wildlife_test'
-DATABASE_URL="$TEST_DATABASE_URL" npm run db:migrate:deploy
-npm run test:e2e
+make test-e2e
 ```
 
-Adjust the username, password, and port in `TEST_DATABASE_URL` if you changed the Compose settings. `TEST_DATABASE_URL` is necessary for end-to-end tests and must identify a database separate from development; tests create and clean up their own records and do not truncate tables.
+It starts the base services, generates the Prisma Client, creates the test database if it is missing, applies migrations, and runs the tests. Object storage and RabbitMQ are stubbed in the tests.
+
+`TEST_DATABASE_URL` must use the same username, password, and port as the Compose database, and name a database separate from development. Tests create and clean up their own records and do not truncate tables.
 
 ### AI worker tests
 

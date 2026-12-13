@@ -39,12 +39,10 @@ POSTGRES_PORT=5433
 DATABASE_URL=postgresql://wildlife:wildlife_local@localhost:5433/wildlife
 ```
 
-If you changed the RustFS credentials in `.env`, use the same values in the image upload step below.
-
 ## 3. Start the services
 
 ```powershell
-docker compose up -d --wait db rabbitmq rustfs
+docker compose up -d --wait db rabbitmq gcs
 docker compose run --rm rabbitmq-init
 docker compose run --rm storage-init
 docker compose --profile app build
@@ -53,7 +51,7 @@ docker compose --profile app up -d --wait --no-deps api ai
 docker compose --profile app ps
 ```
 
-If the bucket does not exist yet, `storage-init` may print `HeadBucket 404` followed by `make_bucket: captures`. That means it created the bucket successfully.
+If the bucket does not exist yet, `storage-init` prints the new bucket as JSON. It prints nothing if the bucket already exists.
 
 The first AI image build can take a few minutes. On first startup, the worker downloads the SpeciesNet weights into the persistent `speciesnet_models` volume. Wait for `SpeciesNet worker ready`:
 
@@ -65,13 +63,17 @@ The worker processes one message at a time (`prefetch=1`). On CPU, a single imag
 
 ## 4. Upload `.webp` images to local storage
 
-Place your test images in the `testowowo` directory at the repository root. You can upload the whole directory at once using the AWS CLI container — no local AWS CLI installation or AWS account is required:
+Place your test images in the `testowowo` directory at the repository root, then upload them all to the emulator:
 
 ```powershell
-docker run --rm --mount "type=bind,source=$($PWD.Path),target=/work,readonly" -e AWS_ACCESS_KEY_ID=wildlife -e AWS_SECRET_ACCESS_KEY=wildlife_local -e AWS_DEFAULT_REGION=eu-central-1 amazon/aws-cli:2.42.5 --endpoint-url http://host.docker.internal:9000 s3 cp /work/testowowo/ s3://captures/smoke-tests/ --recursive
+Get-ChildItem -LiteralPath .\testowowo -File -Filter *.webp | ForEach-Object {
+    $name = [uri]::EscapeDataString("smoke-tests/$($_.Name)")
+    Invoke-RestMethod -Method Post -ContentType 'image/webp' -InFile $_.FullName `
+        -Uri "http://localhost:4443/upload/storage/v1/b/captures/o?uploadType=media&name=$name"
+}
 ```
 
-The default credentials above come from `.env.example`. After uploading, for example `testowowo/OIP.webp`, its `imageKey` is `smoke-tests/OIP.webp`.
+After uploading, for example `testowowo/OIP.webp`, its `imageKey` is `smoke-tests/OIP.webp`.
 
 ## 5. Generate capture messages for the images
 

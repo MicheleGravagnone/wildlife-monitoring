@@ -353,7 +353,7 @@ paths:
     get:
       tags: [detections]
       operationId: getDetectionImageUrl
-      x-status: planned
+      x-status: implemented
       summary: Get a short-lived image URL
       description: |
         Resolves the detection's private storage key to a presigned URL. Use
@@ -767,7 +767,7 @@ paths:
     post:
       tags: [ingestion]
       operationId: uploadCapture
-      x-status: planned
+      x-status: implemented
       summary: Upload a raw capture
       description: |
         Called by the ESP32. Stores the image, publishes a job to

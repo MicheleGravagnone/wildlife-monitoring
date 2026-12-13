@@ -14,10 +14,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-import boto3
 import pika
-from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
+from google.api_core.exceptions import GoogleAPIError
+from google.cloud import storage as gcs
 from speciesnet import DEFAULT_MODEL, SpeciesNet
 
 LOG = logging.getLogger("wildlife.ai")
@@ -70,25 +69,9 @@ def parse_capture(body: bytes) -> dict[str, str]:
     return capture
 
 
-def make_storage_client():
-    endpoint = os.getenv("S3_ENDPOINT_URL") or os.getenv("AWS_ENDPOINT_URL")
-    client_config = Config(
-        connect_timeout=10,
-        read_timeout=60,
-        retries={"max_attempts": 3},
-        **({"s3": {"addressing_style": "path"}} if endpoint else {}),
-    )
-    options: dict[str, Any] = {
-        "region_name": os.getenv("AWS_DEFAULT_REGION", "eu-central-1"),
-        "config": client_config,
-    }
-    if endpoint:
-        options["endpoint_url"] = endpoint
-    if os.getenv("AWS_ACCESS_KEY_ID"):
-        options["aws_access_key_id"] = os.environ["AWS_ACCESS_KEY_ID"]
-    if os.getenv("AWS_SECRET_ACCESS_KEY"):
-        options["aws_secret_access_key"] = os.environ["AWS_SECRET_ACCESS_KEY"]
-    return boto3.client("s3", **options)
+def make_storage_client() -> gcs.Client:
+    # The client reads STORAGE_EMULATOR_HOST itself; without it, it talks to real GCS.
+    return gcs.Client()
 
 
 def model_version() -> str:
@@ -137,13 +120,13 @@ def classification_from_prediction(
 def classify_capture(
     capture: dict[str, str], storage, model: SpeciesNet
 ) -> dict[str, Any]:
-    bucket = os.getenv("S3_BUCKET", "captures")
+    bucket = os.getenv("GCS_BUCKET", "captures")
     suffix = Path(urlparse(capture["imageKey"]).path).suffix.lower()
     if suffix not in {".jpg", ".jpeg", ".png", ".webp", ".bmp"}:
         suffix = ".jpg"
 
     with tempfile.NamedTemporaryFile(prefix="capture-", suffix=suffix) as image_file:
-        storage.download_fileobj(bucket, capture["imageKey"], image_file)
+        storage.bucket(bucket).blob(capture["imageKey"]).download_to_file(image_file)
         image_file.flush()
         predictions = model.predict(
             instances_dict={
@@ -219,7 +202,7 @@ def on_capture(model: SpeciesNet, storage):
                 capture["eventId"],
                 result["classificationStatus"],
             )
-        except (BotoCoreError, ClientError, pika.exceptions.AMQPError, OSError, RuntimeError) as exc:
+        except (GoogleAPIError, pika.exceptions.AMQPError, OSError, RuntimeError) as exc:
             LOG.exception(
                 "Capture %s failed; returning it for retry: %s",
                 capture["eventId"],

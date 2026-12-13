@@ -12,7 +12,12 @@ import type { Response } from 'express';
 
 describe('DetectionsController', () => {
   let controller: DetectionsController;
-  const service = { getAll: vi.fn(), getOne: vi.fn(), create: vi.fn() };
+  const service = {
+    getAll: vi.fn(),
+    getOne: vi.fn(),
+    create: vi.fn(),
+    getImageUrl: vi.fn(),
+  };
   const status = vi.fn();
   const res = { status } as unknown as Response;
 
@@ -38,6 +43,20 @@ describe('DetectionsController', () => {
   it('returns 404 for a missing record', async () => {
     service.getOne.mockResolvedValue(null);
     await expect(controller.getOne(recordId)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('returns the signed image URL', async () => {
+    const signed = { url: 'https://signed.example', expiresAt: 'later' };
+    service.getImageUrl.mockResolvedValue(signed);
+    await expect(controller.getImageUrl(recordId)).resolves.toEqual(signed);
+    expect(service.getImageUrl).toHaveBeenCalledExactlyOnceWith(recordId);
+  });
+
+  it('returns 404 when there is no image', async () => {
+    service.getImageUrl.mockResolvedValue(null);
+    await expect(controller.getImageUrl(recordId)).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

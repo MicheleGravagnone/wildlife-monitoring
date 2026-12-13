@@ -45,6 +45,7 @@ export const detection: Detection = {
   id: recordId,
   createdAt,
   imageKey: null,
+  captureId: null,
   capturedAt: new Date(detectionInput.capturedAt),
   classifiedAt: new Date(detectionInput.classifiedAt),
 };

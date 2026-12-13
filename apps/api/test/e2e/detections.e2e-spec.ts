@@ -39,7 +39,12 @@ describe('Detection HTTP API', () => {
 
   it('returns the existing record for an identical replay', async () => {
     const detection = await api.createDetection();
-    const { id: _id, createdAt: _createdAt, ...input } = detection;
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      captureId: _captureId,
+      ...input
+    } = detection;
     const replay = await api
       .http()
       .post('/api/v1/detections')
@@ -50,7 +55,12 @@ describe('Detection HTTP API', () => {
 
   it('returns a conflict when a replayed event ID carries a different payload', async () => {
     const detection = await api.createDetection();
-    const { id: _id, createdAt: _createdAt, ...input } = detection;
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      captureId: _captureId,
+      ...input
+    } = detection;
     await api
       .http()
       .post('/api/v1/detections')
@@ -60,8 +70,13 @@ describe('Detection HTTP API', () => {
 
   it('returns 400 for a nonexistent deployment', async () => {
     const detection = await api.createDetection();
-    const { id: _id, createdAt: _createdAt, ...input } = detection;
-    await api
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      captureId: _captureId,
+      ...input
+    } = detection;
+    const response = await api
       .http()
       .post('/api/v1/detections')
       .send({
@@ -70,5 +85,32 @@ describe('Detection HTTP API', () => {
         deploymentId: '00000000-0000-4000-8000-000000000000',
       })
       .expect(400);
+    expect(response.body.message).toBe('Referenced deployment does not exist');
+  });
+
+  it('returns a signed URL for a detection image', async () => {
+    const detection = await api.createDetection({ imageKey: 'captures/a.jpg' });
+    await api
+      .http()
+      .get(`/api/v1/detections/${detection.id}/image`)
+      .expect(200, {
+        url: 'https://storage.test/captures/a.jpg',
+        expiresAt: '2026-11-02T08:15:00.000Z',
+      });
+  });
+
+  it('returns 404 for a detection without an image', async () => {
+    const detection = await api.createDetection();
+    await api
+      .http()
+      .get(`/api/v1/detections/${detection.id}/image`)
+      .expect(404);
+  });
+
+  it.each([
+    [randomUUID(), 404],
+    ['not-a-uuid', 400],
+  ])('rejects an image request for %s', async (id, status) => {
+    await api.http().get(`/api/v1/detections/${id}/image`).expect(status);
   });
 });

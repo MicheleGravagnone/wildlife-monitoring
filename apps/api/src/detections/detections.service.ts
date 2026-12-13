@@ -7,6 +7,10 @@ import { Prisma, type Detection } from '../generated/prisma/client.js';
 import type { UUID } from 'node:crypto';
 import type { CreateDetectionDto } from './dto/create-detection.dto.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  StorageService,
+  type SignedImageUrl,
+} from '../storage/storage.service.js';
 import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js';
 
 export type DetectionPage = {
@@ -40,7 +44,10 @@ function matchesExistingDetection(
 
 @Injectable()
 export class DetectionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   async getAll(dto: ListDetectionsQueryDto): Promise<DetectionPage> {
     const skip = (dto.page - 1) * dto.pageSize;
@@ -72,7 +79,21 @@ export class DetectionsService {
     return this.prisma.detection.findUnique({ where: { id } });
   }
 
+  /** Returns null when the detection does not exist or has no image. */
+  async getImageUrl(id: UUID): Promise<SignedImageUrl | null> {
+    const detection = await this.prisma.detection.findUnique({
+      where: { id },
+      select: { imageKey: true },
+    });
+    if (!detection || detection.imageKey === null) return null;
+    return this.storage.getSignedImageUrl(detection.imageKey);
+  }
+
   async create(dto: CreateDetectionDto): Promise<CreateDetectionResult> {
+    const capture = await this.prisma.capture.findUnique({
+      where: { eventId: dto.eventId },
+      select: { id: true },
+    });
     try {
       const detection = await this.prisma.detection.create({
         data: {
@@ -85,6 +106,7 @@ export class DetectionsService {
           imageKey: dto.imageKey ?? null,
           modelVersion: dto.modelVersion,
           classifiedAt: dto.classifiedAt,
+          captureId: capture?.id ?? null,
         },
       });
       return { detection, created: true };
