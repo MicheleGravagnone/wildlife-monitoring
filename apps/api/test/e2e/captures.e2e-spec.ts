@@ -67,4 +67,12 @@ describe('Capture HTTP API', () => {
     const { send } = await upload(fields, image);
     await send().expect(status);
   });
+
+  it('rejects a second file', async () => {
+    const { send } = await upload();
+    const response = await send()
+      .attach('image', jpeg, 'second.jpg')
+      .expect(400);
+    expect(response.body.message).toContain('Too many files');
+  });
 });

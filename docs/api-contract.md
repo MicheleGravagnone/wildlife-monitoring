@@ -31,6 +31,7 @@ The API will expose the following endpoints:
 - `GET /api/v1/deployments/:id`: returns a Deployment; user authentication required.
 - `POST /api/v1/deployments`: registers a new immutable installation for an existing Sensor; provisioning service credentials required.
 - `POST /api/v1/sensors`: registers a new immutable physical Sensor; provisioning service credentials required.
+- `GET /api/v1/detections/:id/image`: returns `{ url, expiresAt }` for the detection's image, or `404` when the detection or its image is missing. The URL expires after 15 minutes (the local emulator's URL is unsigned and does not expire). User authentication required.
 - `POST /api/v1/captures`: accepts raw captured image uploads (multipart/form-data) with capture metadata (`eventId`, `deploymentId`, `capturedAt`); persists to object storage, enqueues an inference task to RabbitMQ, and returns `202 Accepted`; ingestion service credentials required.
 - `POST /api/v1/detections`: creates an immutable classified capture event directly; ingestion service credentials required. In the asynchronous capture workflow, this persistence step is handled internally by consuming the `detections.classified` queue.
 

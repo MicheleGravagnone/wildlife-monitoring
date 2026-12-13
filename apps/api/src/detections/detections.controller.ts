@@ -12,6 +12,7 @@ import {
 import type { Response } from 'express';
 import { DetectionsService } from './detections.service.js';
 import type { DetectionPage } from './detections.service.js';
+import type { SignedImageUrl } from '../storage/storage.service.js';
 import type { Detection } from '../generated/prisma/client.js';
 import type { UUID } from 'node:crypto';
 import type { CreateDetectionDto } from './dto/create-detection.dto.js';
@@ -40,6 +41,17 @@ export class DetectionsController {
       throw new NotFoundException();
     }
     return detection;
+  }
+
+  @Get(':id/image')
+  async getImageUrl(
+    @Param('id', { schema: z.uuid() }) id: UUID,
+  ): Promise<SignedImageUrl> {
+    const image = await this.detectionsService.getImageUrl(id);
+    if (image === null) {
+      throw new NotFoundException('Detection has no image');
+    }
+    return image;
   }
 
   @Post()

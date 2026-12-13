@@ -23,7 +23,9 @@ export class CapturesController {
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(
-    FileInterceptor('image', { limits: { fileSize: MAX_IMAGE_BYTES } }),
+    FileInterceptor('image', {
+      limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+    }),
   )
   create(
     @Body({ schema: createCaptureSchema }) dto: CreateCaptureDto,

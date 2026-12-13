@@ -27,7 +27,13 @@ export function useTestApp() {
       .overrideProvider(RabbitmqService)
       .useValue({ publishCapture: vi.fn(), consume: vi.fn() })
       .overrideProvider(StorageService)
-      .useValue({ uploadImage: vi.fn(), getSignedImageUrl: vi.fn() })
+      .useValue({
+        uploadImage: vi.fn(),
+        getSignedImageUrl: vi.fn(async (imageKey: string) => ({
+          url: `https://storage.test/${imageKey}`,
+          expiresAt: '2026-11-02T08:15:00.000Z',
+        })),
+      })
       .compile();
     app = module.createNestApplication();
     prisma = module.get(PrismaService);
@@ -83,7 +89,7 @@ export function useTestApp() {
     ).body;
   }
 
-  async function createDetection() {
+  async function createDetection(overrides: { imageKey?: string } = {}) {
     const deployment = await createDeployment();
     return (
       await request(app.getHttpServer())
@@ -92,6 +98,7 @@ export function useTestApp() {
           ...detectionInput,
           eventId: randomUUID(),
           deploymentId: deployment.id,
+          ...overrides,
         })
         .expect(201)
     ).body;

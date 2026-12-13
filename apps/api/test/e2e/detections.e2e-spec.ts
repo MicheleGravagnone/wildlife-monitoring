@@ -81,4 +81,30 @@ describe('Detection HTTP API', () => {
       })
       .expect(400);
   });
+
+  it('returns a signed URL for a detection image', async () => {
+    const detection = await api.createDetection({ imageKey: 'captures/a.jpg' });
+    await api
+      .http()
+      .get(`/api/v1/detections/${detection.id}/image`)
+      .expect(200, {
+        url: 'https://storage.test/captures/a.jpg',
+        expiresAt: '2026-11-02T08:15:00.000Z',
+      });
+  });
+
+  it('returns 404 for a detection without an image', async () => {
+    const detection = await api.createDetection();
+    await api
+      .http()
+      .get(`/api/v1/detections/${detection.id}/image`)
+      .expect(404);
+  });
+
+  it.each([
+    [randomUUID(), 404],
+    ['not-a-uuid', 400],
+  ])('rejects an image request for %s', async (id, status) => {
+    await api.http().get(`/api/v1/detections/${id}/image`).expect(status);
+  });
 });

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StorageService } from '../storage/storage.service.js';
 import { DetectionsService } from './detections.service.js';
 import {
   detection,
@@ -16,14 +17,18 @@ describe('DetectionsService', () => {
     count: vi.fn(),
   };
   const captures = { findUnique: vi.fn() };
+  const storage = { getSignedImageUrl: vi.fn() };
   let service: DetectionsService;
 
   beforeEach(() => {
     vi.resetAllMocks();
-    service = new DetectionsService({
-      detection: delegate,
-      capture: captures,
-    } as unknown as PrismaService);
+    service = new DetectionsService(
+      {
+        detection: delegate,
+        capture: captures,
+      } as unknown as PrismaService,
+      storage as unknown as StorageService,
+    );
   });
 
   it('returns database records', async () => {
@@ -55,6 +60,32 @@ describe('DetectionsService', () => {
     expect(delegate.findUnique).toHaveBeenCalledWith({
       where: { id: recordId },
     });
+  });
+
+  it('signs the stored image key', async () => {
+    const signed = {
+      url: 'https://signed.example',
+      expiresAt: '2026-11-02T08:15:00.000Z',
+    };
+    delegate.findUnique.mockResolvedValue({ imageKey: 'captures/a.jpg' });
+    storage.getSignedImageUrl.mockResolvedValue(signed);
+
+    await expect(service.getImageUrl(recordId)).resolves.toEqual(signed);
+    expect(delegate.findUnique).toHaveBeenCalledWith({
+      where: { id: recordId },
+      select: { imageKey: true },
+    });
+    expect(storage.getSignedImageUrl).toHaveBeenCalledWith('captures/a.jpg');
+  });
+
+  it.each([
+    ['a missing detection', null],
+    ['a detection without an image', { imageKey: null }],
+  ])('has no image URL for %s', async (_name, found) => {
+    delegate.findUnique.mockResolvedValue(found);
+
+    await expect(service.getImageUrl(recordId)).resolves.toBeNull();
+    expect(storage.getSignedImageUrl).not.toHaveBeenCalled();
   });
 
   it('returns the persisted record and flags it as newly created', async () => {

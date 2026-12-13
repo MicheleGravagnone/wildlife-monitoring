@@ -4,10 +4,11 @@ import { DetectionsService } from './detections.service.js';
 import { DetectionsConsumer } from './detections.consumer.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { RabbitmqModule } from '../rabbitmq/rabbitmq.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 
 @Module({
   controllers: [DetectionsController],
   providers: [DetectionsService, DetectionsConsumer],
-  imports: [PrismaModule, RabbitmqModule],
+  imports: [PrismaModule, RabbitmqModule, StorageModule],
 })
 export class DetectionsModule {}
