@@ -70,8 +70,13 @@ describe('Detection HTTP API', () => {
 
   it('returns 400 for a nonexistent deployment', async () => {
     const detection = await api.createDetection();
-    const { id: _id, createdAt: _createdAt, ...input } = detection;
-    await api
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      captureId: _captureId,
+      ...input
+    } = detection;
+    const response = await api
       .http()
       .post('/api/v1/detections')
       .send({
@@ -80,6 +85,7 @@ describe('Detection HTTP API', () => {
         deploymentId: '00000000-0000-4000-8000-000000000000',
       })
       .expect(400);
+    expect(response.body.message).toBe('Referenced deployment does not exist');
   });
 
   it('returns a signed URL for a detection image', async () => {
