@@ -15,16 +15,17 @@ make dev
 
 `make dev` runs the API (<http://localhost:3000>) and the frontend (<http://localhost:5173>) with hot reload. Their output is prefixed with `[api]` and `[web]`, and Ctrl+C stops both. Run `make` on its own to list every target.
 
-| Target        | What it does                                                               |
-| ------------- | -------------------------------------------------------------------------- |
-| `make setup`  | First-time setup, as above                                                 |
-| `make dev`    | API and frontend with hot reload (`make dev-api` / `make dev-web` for one) |
-| `make up`     | Start the base services and wait until they are healthy                    |
-| `make stack`  | Build and start the full containerized stack                               |
-| `make status` | Every container with its state, health, and ports                          |
-| `make logs`   | Follow logs of all services, or one with `make logs s=api`                 |
-| `make down`   | Stop all containers; data in volumes is kept                               |
-| `make reset`  | Delete all local data (volumes) and run setup again, after confirmation    |
+| Target          | What it does                                                               |
+| --------------- | -------------------------------------------------------------------------- |
+| `make setup`    | First-time setup, as above                                                 |
+| `make dev`      | API and frontend with hot reload (`make dev-api` / `make dev-web` for one) |
+| `make test-e2e` | Run the end-to-end tests on the test database                              |
+| `make up`       | Start the base services and wait until they are healthy                    |
+| `make stack`    | Build and start the full containerized stack                               |
+| `make status`   | Every container with its state, health, and ports                          |
+| `make logs`     | Follow logs of all services, or one with `make logs s=api`                 |
+| `make down`     | Stop all containers; data in volumes is kept                               |
+| `make reset`    | Delete all local data (volumes) and run setup again, after confirmation    |
 
 Set `NO_COLOR=1` to turn off coloured output.
 
