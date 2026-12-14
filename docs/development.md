@@ -40,6 +40,20 @@ Makefile                  Setup and day-to-day commands; run `make` to list them
 - Feature modules depend on the Prisma module directly, without dependencies on unrelated feature modules.
 - Prisma is the source of persistence model types; input DTOs define request validation. Explicit public response DTOs will be introduced with access controls.
 
+## Staff users
+
+There is no sign-up route. Create a user from the repository root, after `make up` and with the migrations applied:
+
+```sh
+npm run build -w @wildlife-monitor/api
+npm run user:create -w @wildlife-monitor/api -- \
+  --email ada@example.com --name Ada --surname Nowak --role DEVELOPER
+```
+
+The role is `DEVELOPER` or `ADMINISTRATOR`. The password (12 to 1024 characters) is read from stdin: you are prompted for it without echo, or you can pipe it in. It is never accepted as an argument, which would leave it in the shell history and the process list.
+
+In the production image, run `node dist/cli/create-user.js` with the same flags inside the API container, using `-it` so it can prompt.
+
 ## Tests and checks
 
 ```sh
