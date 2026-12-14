@@ -144,7 +144,7 @@ paths:
       operationId: listDetections
       x-status: implemented
       x-planned-changes: |
-        Implemented today without authentication: `page` and `pageSize` work,
+        Implemented today without separate response views: `page` and `pageSize` work,
         and it returns the `DetectionPage` envelope of full database records,
         including `imageKey`, newest `capturedAt` first (ties broken by `id`).
         The `PublicDetectionPage` view for visitors, the filters (`from`, `to`,
@@ -247,7 +247,7 @@ paths:
       operationId: createDetection
       x-status: implemented
       x-planned-changes: |
-        Service authentication is planned. The `capturedAt` against deployment
+        The `capturedAt` against deployment
         `installedAt` check (`422`) is not enforced yet.
       summary: Create a classified detection
       description: |
@@ -534,7 +534,7 @@ paths:
       tags: [sensors]
       operationId: listSensors
       x-status: implemented
-      x-planned-changes: Authentication, pagination and the page envelope are planned. Today it returns a bare array.
+      x-planned-changes: Pagination and the page envelope are planned. Today it returns a bare array.
       summary: List sensors
       security:
         - sessionCookie: []
@@ -552,7 +552,6 @@ paths:
       tags: [ingestion]
       operationId: createSensor
       x-status: implemented
-      x-planned-changes: Service authentication is planned.
       summary: Register a sensor
       security:
         - serviceToken: []
@@ -673,7 +672,6 @@ paths:
       tags: [sensors]
       operationId: getSensor
       x-status: implemented
-      x-planned-changes: Authentication is planned.
       summary: Get a sensor
       security:
         - sessionCookie: []
@@ -695,7 +693,7 @@ paths:
       tags: [deployments]
       operationId: listDeployments
       x-status: implemented
-      x-planned-changes: Authentication, the `sensorId` filter, pagination and the page envelope are planned. Today it returns a bare array.
+      x-planned-changes: The `sensorId` filter, pagination and the page envelope are planned. Today it returns a bare array.
       summary: List deployments
       description: Filter by `sensorId` to show a sensor's installation history.
       security:
@@ -718,7 +716,7 @@ paths:
       tags: [ingestion]
       operationId: createDeployment
       x-status: implemented
-      x-planned-changes: Service authentication and the `422` for an unknown sensor are planned.
+      x-planned-changes: The `422` for an unknown sensor are planned.
       summary: Register a deployment
       security:
         - serviceToken: []
@@ -746,7 +744,6 @@ paths:
       tags: [deployments]
       operationId: getDeployment
       x-status: implemented
-      x-planned-changes: Authentication is planned.
       summary: Get a deployment
       security:
         - sessionCookie: []
