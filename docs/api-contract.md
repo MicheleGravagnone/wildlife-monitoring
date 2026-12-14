@@ -41,7 +41,7 @@ There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or 
 
 The backend interacts with the external AI inference worker using RabbitMQ.
 
-The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. `POST /api/v1/captures` publishes these jobs, and the API consumes the classified results, linking each detection to the capture with the same `eventId`. Service credentials are not enforced yet.
+The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. `POST /api/v1/captures` publishes these jobs, and the API consumes the classified results, linking each detection to the capture with the same `eventId`. The four `POST` routes above require `Authorization: Bearer <token>`: `PROVISIONING_TOKEN` for sensors and deployments, `INGESTION_TOKEN` for captures and detections. A missing, malformed or wrong token returns `401`. User authentication on the `GET` routes is not enforced yet.
 
 ### Topology and permissions
 
