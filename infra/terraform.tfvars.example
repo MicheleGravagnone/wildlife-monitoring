@@ -1,0 +1,4 @@
+project_id = "projectid"
+region = "region"
+zone = "region-a"
+captures_bucket_name = "bucket-name"
