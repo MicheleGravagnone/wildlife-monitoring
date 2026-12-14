@@ -66,6 +66,12 @@ services:
   api:
     image: ghcr.io/michelegravagnone/wildlife-monitor-api:${IMAGE_TAG:?Set IMAGE_TAG in .env}
     environment:
+      PROVISIONING_TOKEN: ${PROVISIONING_TOKEN:?Set PROVISIONING_TOKEN in .env}
+      INGESTION_TOKEN: ${INGESTION_TOKEN:?Set INGESTION_TOKEN in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      # One proxy (nginx in web) sits in front, so the client IP is the last
+      # X-Forwarded-For entry. Without this, all users share one rate limit.
+      TRUST_PROXY_HOPS: 1
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
       RABBITMQ_URL: amqp://api:${RABBITMQ_API_PASS}@rabbitmq:5672
       GCS_BUCKET: ${GCS_BUCKET:?Set GCS_BUCKET in .env}

@@ -13,6 +13,7 @@ import { CapturesService, isJpeg } from './captures.service.js';
 import type { CaptureAccepted } from './captures.service.js';
 import { createCaptureSchema } from './dto/create-capture.dto.js';
 import type { CreateCaptureDto } from './dto/create-capture.dto.js';
+import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -21,6 +22,7 @@ export class CapturesController {
   constructor(private readonly capturesService: CapturesService) {}
 
   @Post()
+  @RequireServiceToken('ingestion')
   @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(
     FileInterceptor('image', {

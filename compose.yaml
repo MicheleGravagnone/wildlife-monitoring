@@ -99,6 +99,10 @@ services:
       - "127.0.0.1:${PORT:-3000}:3000"
     environment:
       PORT: 3000
+      PROVISIONING_TOKEN: ${PROVISIONING_TOKEN:?Set PROVISIONING_TOKEN in .env}
+      INGESTION_TOKEN: ${INGESTION_TOKEN:?Set INGESTION_TOKEN in .env}
+      # The image sets NODE_ENV=production, but this stack is served over plain HTTP.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
       RABBITMQ_URL: amqp://api:${RABBITMQ_API_PASS}@rabbitmq:5672
       GCS_BUCKET: captures

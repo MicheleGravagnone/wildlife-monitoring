@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { useTestApp } from '../support/test-app.js';
+import { useTestApp, bearer, INGESTION_TOKEN } from '../support/test-app.js';
 
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
 
@@ -18,7 +18,11 @@ describe('Capture HTTP API', () => {
       ...fields,
     };
     const send = () => {
-      const request = api.http().post('/api/v1/captures').field(metadata);
+      const request = api
+        .http()
+        .post('/api/v1/captures')
+        .set('Authorization', bearer(INGESTION_TOKEN))
+        .field(metadata);
       return image ? request.attach('image', image, 'capture.jpg') : request;
     };
     return { metadata, send };
@@ -39,6 +43,7 @@ describe('Capture HTTP API', () => {
     const { body } = await api
       .http()
       .post('/api/v1/detections')
+      .set('Authorization', bearer(INGESTION_TOKEN))
       .send({
         ...metadata,
         classificationStatus: 'NO_ANIMAL',

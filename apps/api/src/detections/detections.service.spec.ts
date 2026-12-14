@@ -4,6 +4,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { DetectionsService } from './detections.service.js';
 import {
+  authenticatedDetectionSelect,
+  publicDetectionSelect,
+} from './detection-views.js';
+import {
   detection,
   detectionInput,
   recordId,
@@ -31,36 +35,141 @@ describe('DetectionsService', () => {
     );
   });
 
-  it('returns database records', async () => {
-    delegate.findMany.mockResolvedValue([detection]);
-    delegate.count.mockResolvedValue(1);
-    await expect(service.getAll({ page: 2, pageSize: 10 })).resolves.toEqual({
-      items: [detection],
-      page: 2,
-      pageSize: 10,
-      total: 1,
+  const publicRecord = {
+    id: recordId,
+    capturedAt: detection.capturedAt,
+    speciesLabel: 'Red fox',
+    deployment: { parkName: 'Test park' },
+  };
+  const publicView = {
+    id: recordId,
+    capturedAt: detection.capturedAt,
+    speciesLabel: 'Red fox',
+    parkName: 'Test park',
+    // 08:00 UTC on 2 November is more than an hour after sunrise in Łódź.
+    timeOfDay: 'day',
+  };
+  const { captureId: _captureId, imageKey: _imageKey, ...stored } = detection;
+  const staffRecord = {
+    ...stored,
+    imageKey: null,
+    deployment: {
+      name: 'North trail',
+      parkName: 'Test park',
+      latitude: 51.7592,
+      longitude: 19.456,
+      sensorId: recordId,
+      sensor: { deviceId: 'esp32-test-001' },
+    },
+  };
+  const staffView = {
+    ...stored,
+    hasImage: false,
+    latitude: 51.7592,
+    longitude: 19.456,
+    parkName: 'Test park',
+    deploymentName: 'North trail',
+    sensorId: recordId,
+    deviceId: 'esp32-test-001',
+    timeOfDay: 'day',
+  };
+  const newestFirst = [{ capturedAt: 'desc' }, { id: 'desc' }];
+
+  describe('the public view', () => {
+    const where = { classificationStatus: 'IDENTIFIED' };
+
+    it('lists and counts only identified detections', async () => {
+      delegate.findMany.mockResolvedValue([publicRecord]);
+      delegate.count.mockResolvedValue(11);
+
+      await expect(
+        service.getAllPublic({ page: 2, pageSize: 10 }),
+      ).resolves.toStrictEqual({
+        items: [publicView],
+        page: 2,
+        pageSize: 10,
+        total: 11,
+      });
+      expect(delegate.findMany).toHaveBeenCalledWith({
+        where,
+        select: publicDetectionSelect,
+        orderBy: newestFirst,
+        skip: 10,
+        take: 10,
+      });
+      expect(delegate.count).toHaveBeenCalledWith({ where });
     });
-    expect(delegate.findMany).toHaveBeenCalledWith({
-      orderBy: [
-        {
-          capturedAt: 'desc',
-        },
-        {
-          id: 'desc',
-        },
-      ],
-      skip: 10,
-      take: 10,
+
+    it('looks up only an identified detection', async () => {
+      delegate.findUnique.mockResolvedValue(publicRecord);
+
+      await expect(service.getOnePublic(recordId)).resolves.toStrictEqual(
+        publicView,
+      );
+      expect(delegate.findUnique).toHaveBeenCalledWith({
+        where: { id: recordId, ...where },
+        select: publicDetectionSelect,
+      });
+    });
+
+    it('drops fields the view does not list', async () => {
+      delegate.findUnique.mockResolvedValue({
+        ...staffRecord,
+        captureId: recordId,
+        imageKey: 'captures/a.jpg',
+      });
+
+      await expect(service.getOnePublic(recordId)).resolves.toStrictEqual(
+        publicView,
+      );
     });
   });
 
-  it('looks up the requested ID and preserves a missing result', async () => {
-    delegate.findUnique.mockResolvedValue(null);
-    await expect(service.getOne(recordId)).resolves.toBeNull();
-    expect(delegate.findUnique).toHaveBeenCalledWith({
-      where: { id: recordId },
+  describe('the authenticated view', () => {
+    it('lists detections of every status', async () => {
+      delegate.findMany.mockResolvedValue([staffRecord]);
+      delegate.count.mockResolvedValue(1);
+
+      await expect(
+        service.getAllAuthenticated({ page: 2, pageSize: 10 }),
+      ).resolves.toStrictEqual({
+        items: [staffView],
+        page: 2,
+        pageSize: 10,
+        total: 1,
+      });
+      expect(delegate.findMany).toHaveBeenCalledWith({
+        select: authenticatedDetectionSelect,
+        orderBy: newestFirst,
+        skip: 10,
+        take: 10,
+      });
+      expect(delegate.count).toHaveBeenCalledWith();
+    });
+
+    it('reports an image without exposing its key', async () => {
+      delegate.findUnique.mockResolvedValue({
+        ...staffRecord,
+        imageKey: 'captures/a.jpg',
+      });
+
+      await expect(
+        service.getOneAuthenticated(recordId),
+      ).resolves.toStrictEqual({ ...staffView, hasImage: true });
+      expect(delegate.findUnique).toHaveBeenCalledWith({
+        where: { id: recordId },
+        select: authenticatedDetectionSelect,
+      });
     });
   });
+
+  it.each(['getOnePublic', 'getOneAuthenticated'] as const)(
+    '%s preserves a missing result',
+    async (method) => {
+      delegate.findUnique.mockResolvedValue(null);
+      await expect(service[method](recordId)).resolves.toBeNull();
+    },
+  );
 
   it('signs the stored image key', async () => {
     const signed = {

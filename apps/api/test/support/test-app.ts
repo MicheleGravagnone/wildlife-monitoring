@@ -1,18 +1,28 @@
 import { randomUUID } from 'node:crypto';
-import { type INestApplication } from '@nestjs/common';
+import { type INestApplication, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
+import { hashPassword } from '../../src/auth/password.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { sensorInput, deploymentInput, detectionInput } from './fixtures.js';
+import type { CreateDetectionDto } from '../../src/detections/dto/create-detection.dto.js';
 import { RabbitmqService } from '../../src/rabbitmq/rabbitmq.service.js';
 import { StorageService } from '../../src/storage/storage.service.js';
+
+export const PROVISIONING_TOKEN = 'e2e-provisioning-token';
+export const INGESTION_TOKEN = 'e2e-ingestion-token';
+
+export const bearer = (token: string) => `Bearer ${token}`;
+
+export const TEST_PASSWORD = 'correct horse battery';
 
 export function useTestApp() {
   let app: INestApplication;
   let prisma: PrismaService;
   const deviceIds: string[] = [];
+  const userIds: string[] = [];
 
   beforeEach(async () => {
     const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -21,6 +31,9 @@ export function useTestApp() {
         'TEST_DATABASE_URL must point to a separate, migrated test database',
       );
     vi.stubEnv('DATABASE_URL', databaseUrl);
+    vi.stubEnv('PROVISIONING_TOKEN', PROVISIONING_TOKEN);
+    vi.stubEnv('INGESTION_TOKEN', INGESTION_TOKEN);
+    vi.stubEnv('COOKIE_SECURE', 'false');
     const module = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -43,6 +56,10 @@ export function useTestApp() {
 
   afterEach(async () => {
     try {
+      // Sessions go with their users (onDelete: Cascade).
+      if (prisma && userIds.length) {
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      }
       if (prisma && deviceIds.length) {
         await prisma.$transaction([
           prisma.detection.deleteMany({
@@ -59,6 +76,7 @@ export function useTestApp() {
       }
     } finally {
       deviceIds.length = 0;
+      userIds.length = 0;
       if (app) await app.close();
       vi.unstubAllEnvs();
     }
@@ -74,6 +92,7 @@ export function useTestApp() {
     return (
       await request(app.getHttpServer())
         .post('/api/v1/sensors')
+        .set('Authorization', bearer(PROVISIONING_TOKEN))
         .send(newSensorInput())
         .expect(201)
     ).body;
@@ -84,16 +103,18 @@ export function useTestApp() {
     return (
       await request(app.getHttpServer())
         .post('/api/v1/deployments')
+        .set('Authorization', bearer(PROVISIONING_TOKEN))
         .send({ ...deploymentInput, sensorId: id })
         .expect(201)
     ).body;
   }
 
-  async function createDetection(overrides: { imageKey?: string } = {}) {
+  async function createDetection(overrides: Partial<CreateDetectionDto> = {}) {
     const deployment = await createDeployment();
     return (
       await request(app.getHttpServer())
         .post('/api/v1/detections')
+        .set('Authorization', bearer(INGESTION_TOKEN))
         .send({
           ...detectionInput,
           eventId: randomUUID(),
@@ -104,7 +125,45 @@ export function useTestApp() {
     ).body;
   }
 
+  /** A staff user, returned as the API shows it. */
+  async function createUser() {
+    const user = await prisma.user.create({
+      data: {
+        name: 'Ada',
+        surname: 'Nowak',
+        email: `e2e-${randomUUID()}@example.com`,
+        emailVerified: true,
+        role: 'DEVELOPER',
+        passwordHash: await hashPassword(TEST_PASSWORD),
+      },
+    });
+    userIds.push(user.id);
+    const {
+      passwordHash: _hash,
+      emailVerified: _verified,
+      ...publicUser
+    } = user;
+    return publicUser;
+  }
+
+  const login = (email: string, password = TEST_PASSWORD) =>
+    request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email, password });
+
+  /** Signs in a new user. Login allows 5 calls per test. */
+  async function createSession() {
+    const user = await createUser();
+    const response = await login(user.email).expect(200);
+    const setCookie = response.headers['set-cookie']![0]!;
+    return { user, response, setCookie, cookie: setCookie.split(';')[0]! };
+  }
+
   return {
+    createUser,
+    login,
+    createSession,
+    get: <T>(provider: Type<T>): T => app.get(provider),
     http: () => request(app.getHttpServer()),
     newSensorInput,
     createSensor,
