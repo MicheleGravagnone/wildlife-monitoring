@@ -79,7 +79,7 @@ paths:
     post:
       tags: [auth]
       operationId: login
-      x-status: planned
+      x-status: implemented
       summary: Sign in
       description: Starts a session and sets the `wm_session` cookie.
       security: []
@@ -110,7 +110,7 @@ paths:
     post:
       tags: [auth]
       operationId: logout
-      x-status: planned
+      x-status: implemented
       summary: Sign out
       description: Ends the session and clears the cookie. Succeeds even without a session.
       security: []
@@ -122,7 +122,7 @@ paths:
     get:
       tags: [auth]
       operationId: getCurrentUser
-      x-status: planned
+      x-status: implemented
       summary: Current user
       description: |
         Returns the signed-in user. The frontend calls this on load to choose

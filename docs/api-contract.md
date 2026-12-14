@@ -43,6 +43,8 @@ The backend interacts with the external AI inference worker using RabbitMQ.
 
 The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. `POST /api/v1/captures` publishes these jobs, and the API consumes the classified results, linking each detection to the capture with the same `eventId`. The four `POST` routes above require `Authorization: Bearer <token>`: `PROVISIONING_TOKEN` for sensors and deployments, `INGESTION_TOKEN` for captures and detections. A missing, malformed or wrong token returns `401`. User authentication on the `GET` routes is not enforced yet.
 
+Users sign in with `POST /api/v1/auth/login` (`{ email, password }`), which sets the HTTP-only `wm_session` cookie for 7 days and returns the user. `POST /api/v1/auth/logout` revokes the session and always returns `204`. `GET /api/v1/auth/me` returns the signed-in user or `401`. Login allows 5 attempts per minute per client address, then returns `429` with `Retry-After`.
+
 ### Topology and permissions
 
 Both services publish to the `wildlife` topic exchange, which routes each message to a queue by routing key. Neither service declares anything: `rabbitmq-init` (`deploy/rabbitmq-init.sh`) creates the topology and the users through the management HTTP API on every start, and the services only publish and consume. A missing queue fails fast with `404 NOT_FOUND`, and a forbidden publish fails with `403 ACCESS_REFUSED`.
