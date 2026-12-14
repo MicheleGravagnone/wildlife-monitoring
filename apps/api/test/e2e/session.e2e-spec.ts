@@ -52,6 +52,15 @@ describe('Session HTTP API', () => {
     await me('wm_session=j:{"a":1}').expect(401);
   });
 
+  it('forbids caching the current user', async () => {
+    const { cookie } = await api.createSession();
+
+    const response = await me(cookie).expect(200);
+
+    expect(response.headers.vary).toContain('Cookie');
+    expect(response.headers['cache-control']).toBe('private, no-store');
+  });
+
   it('rejects an expired session', async () => {
     const { user, cookie } = await api.createSession();
     await api.get(PrismaService).session.updateMany({

@@ -9,12 +9,15 @@ import {
   query,
 } from '../../test/support/fixtures.js';
 import type { Response } from 'express';
+import type { PublicUser } from '../auth/public-user.js';
 
 describe('DetectionsController', () => {
   let controller: DetectionsController;
   const service = {
-    getAll: vi.fn(),
-    getOne: vi.fn(),
+    getAllPublic: vi.fn(),
+    getAllAuthenticated: vi.fn(),
+    getOnePublic: vi.fn(),
+    getOneAuthenticated: vi.fn(),
     create: vi.fn(),
     getImageUrl: vi.fn(),
   };
@@ -28,23 +31,40 @@ describe('DetectionsController', () => {
     );
   });
 
-  it('returns the service list', async () => {
-    service.getAll.mockResolvedValue(expectedPage);
-    await expect(controller.getAll(query)).resolves.toEqual(expectedPage);
-    expect(service.getAll).toHaveBeenCalledExactlyOnceWith(query);
-  });
+  const staff: PublicUser = {
+    id: recordId,
+    name: 'Ada',
+    surname: 'Nowak',
+    email: 'ada@example.com',
+    role: 'DEVELOPER',
+  };
 
-  it('looks up the requested record', async () => {
-    service.getOne.mockResolvedValue(detection);
-    await expect(controller.getOne(recordId)).resolves.toEqual(detection);
-    expect(service.getOne).toHaveBeenCalledExactlyOnceWith(recordId);
-  });
+  describe.each([
+    ['a visitor', undefined, 'getAllPublic', 'getOnePublic'],
+    ['a signed-in user', staff, 'getAllAuthenticated', 'getOneAuthenticated'],
+  ] as const)('for %s', (_who, user, listMethod, lookupMethod) => {
+    it('returns the matching list view', async () => {
+      service[listMethod].mockResolvedValue(expectedPage);
+      await expect(controller.getAll(query, user)).resolves.toEqual(
+        expectedPage,
+      );
+      expect(service[listMethod]).toHaveBeenCalledExactlyOnceWith(query);
+    });
 
-  it('returns 404 for a missing record', async () => {
-    service.getOne.mockResolvedValue(null);
-    await expect(controller.getOne(recordId)).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
+    it('returns the matching view of a record', async () => {
+      service[lookupMethod].mockResolvedValue(detection);
+      await expect(controller.getOne(recordId, user)).resolves.toEqual(
+        detection,
+      );
+      expect(service[lookupMethod]).toHaveBeenCalledExactlyOnceWith(recordId);
+    });
+
+    it('returns 404 for a record the view does not have', async () => {
+      service[lookupMethod].mockResolvedValue(null);
+      await expect(controller.getOne(recordId, user)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
   });
 
   it('returns the signed image URL', async () => {

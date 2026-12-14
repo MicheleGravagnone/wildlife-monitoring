@@ -49,7 +49,7 @@ export const detection: Detection = {
   capturedAt: new Date(detectionInput.capturedAt),
   classifiedAt: new Date(detectionInput.classifiedAt),
 };
-export const expectedPage: DetectionPage = {
+export const expectedPage: DetectionPage<Detection> = {
   items: [detection],
   page: 2,
   pageSize: 10,

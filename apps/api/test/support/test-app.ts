@@ -7,6 +7,7 @@ import { hashPassword } from '../../src/auth/password.js';
 import { configureApp } from '../../src/app.setup.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
 import { sensorInput, deploymentInput, detectionInput } from './fixtures.js';
+import type { CreateDetectionDto } from '../../src/detections/dto/create-detection.dto.js';
 import { RabbitmqService } from '../../src/rabbitmq/rabbitmq.service.js';
 import { StorageService } from '../../src/storage/storage.service.js';
 
@@ -108,7 +109,7 @@ export function useTestApp() {
     ).body;
   }
 
-  async function createDetection(overrides: { imageKey?: string } = {}) {
+  async function createDetection(overrides: Partial<CreateDetectionDto> = {}) {
     const deployment = await createDeployment();
     return (
       await request(app.getHttpServer())

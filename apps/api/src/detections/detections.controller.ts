@@ -9,6 +9,7 @@ import {
   Res,
   HttpStatus,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { DetectionsService } from './detections.service.js';
@@ -24,6 +25,13 @@ import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js'
 import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 import { RequireSession } from '../auth/require-session.decorator.js';
 import { OptionalSessionGuard } from '../auth/optional-session.guard.js';
+import { CurrentUser } from '../auth/current-user.decorator.js';
+import { PerUserResponseInterceptor } from '../auth/per-user-response.interceptor.js';
+import type { PublicUser } from '../auth/public-user.js';
+import type {
+  AuthenticatedDetection,
+  PublicDetection,
+} from './detection-views.js';
 
 @Controller('detections')
 export class DetectionsController {
@@ -31,18 +39,28 @@ export class DetectionsController {
 
   @Get()
   @UseGuards(OptionalSessionGuard)
+  @UseInterceptors(PerUserResponseInterceptor)
   getAll(
     @Query({ schema: listDetectionQuerySchema }) dto: ListDetectionsQueryDto,
-  ): Promise<DetectionPage> {
-    return this.detectionsService.getAll(dto);
+    @CurrentUser() user?: PublicUser,
+  ): Promise<
+    DetectionPage<PublicDetection> | DetectionPage<AuthenticatedDetection>
+  > {
+    return user
+      ? this.detectionsService.getAllAuthenticated(dto)
+      : this.detectionsService.getAllPublic(dto);
   }
 
   @Get(':id')
   @UseGuards(OptionalSessionGuard)
+  @UseInterceptors(PerUserResponseInterceptor)
   async getOne(
     @Param('id', { schema: z.uuid() }) id: UUID,
-  ): Promise<Detection> {
-    const detection = await this.detectionsService.getOne(id);
+    @CurrentUser() user?: PublicUser,
+  ): Promise<PublicDetection | AuthenticatedDetection> {
+    const detection = user
+      ? await this.detectionsService.getOneAuthenticated(id)
+      : await this.detectionsService.getOnePublic(id);
     if (detection == null) {
       throw new NotFoundException();
     }
@@ -51,6 +69,7 @@ export class DetectionsController {
 
   @Get(':id/image')
   @RequireSession()
+  @UseInterceptors(PerUserResponseInterceptor)
   async getImageUrl(
     @Param('id', { schema: z.uuid() }) id: UUID,
   ): Promise<SignedImageUrl> {

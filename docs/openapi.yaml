@@ -144,10 +144,8 @@ paths:
       operationId: listDetections
       x-status: implemented
       x-planned-changes: |
-        Implemented today without separate response views: `page` and `pageSize` work,
-        and it returns the `DetectionPage` envelope of full database records,
-        including `imageKey`, newest `capturedAt` first (ties broken by `id`).
-        The `PublicDetectionPage` view for visitors, the filters (`from`, `to`,
+        Implemented today: both response views, `page` and `pageSize`, newest
+        `capturedAt` first (ties broken by `id`). The filters (`from`, `to`,
         `q`, `species`, `parkName`, `timeOfDay`, `deploymentId`, `sensorId`,
         `classificationStatus`, `minConfidence`) and `sort` are planned. Until
         then the endpoint rejects any query parameter other than `page` and
@@ -248,7 +246,9 @@ paths:
       x-status: implemented
       x-planned-changes: |
         The `capturedAt` against deployment
-        `installedAt` check (`422`) is not enforced yet.
+        `installedAt` check (`422`) is not enforced yet. The response is the
+        stored record, including `imageKey` and `captureId` and without the
+        deployment fields and `timeOfDay` of `Detection`.
       summary: Create a classified detection
       description: |
         Stores an immutable classified capture event. In the asynchronous
@@ -327,7 +327,6 @@ paths:
       tags: [detections]
       operationId: getDetection
       x-status: implemented
-      x-planned-changes: Response views are planned. Today it returns the full database record.
       summary: Get a detection
       description: |
         Returns the public view to visitors and the authenticated view to

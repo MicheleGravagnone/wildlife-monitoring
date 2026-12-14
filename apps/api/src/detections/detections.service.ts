@@ -12,9 +12,17 @@ import {
   type SignedImageUrl,
 } from '../storage/storage.service.js';
 import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js';
+import {
+  authenticatedDetectionSelect,
+  publicDetectionSelect,
+  toAuthenticatedDetection,
+  toPublicDetection,
+  type AuthenticatedDetection,
+  type PublicDetection,
+} from './detection-views.js';
 
-export type DetectionPage = {
-  items: Detection[];
+export type DetectionPage<T> = {
+  items: T[];
   page: number;
   pageSize: number;
   total: number;
@@ -49,34 +57,77 @@ export class DetectionsService {
     private readonly storage: StorageService,
   ) {}
 
-  async getAll(dto: ListDetectionsQueryDto): Promise<DetectionPage> {
-    const skip = (dto.page - 1) * dto.pageSize;
-    const take = dto.pageSize;
-    const [items, total] = await Promise.all([
-      this.prisma.detection.findMany({
-        orderBy: [
-          {
-            capturedAt: 'desc',
-          },
-          {
-            id: 'desc',
-          },
-        ],
-        skip,
-        take,
-      }),
-      this.prisma.detection.count(),
-    ]);
-    return {
-      items,
-      page: dto.page,
-      pageSize: dto.pageSize,
-      total,
-    };
+  getAllPublic(
+    dto: ListDetectionsQueryDto,
+  ): Promise<DetectionPage<PublicDetection>> {
+    // One filter for both queries, so `total` cannot count hidden records.
+    const where = {
+      classificationStatus: 'IDENTIFIED',
+    } satisfies Prisma.DetectionWhereInput;
+    return this.getPage(
+      dto,
+      (paging) =>
+        this.prisma.detection.findMany({
+          ...paging,
+          where,
+          select: publicDetectionSelect,
+        }),
+      () => this.prisma.detection.count({ where }),
+      toPublicDetection,
+    );
   }
 
-  getOne(id: UUID): Promise<Detection | null> {
-    return this.prisma.detection.findUnique({ where: { id } });
+  getAllAuthenticated(
+    dto: ListDetectionsQueryDto,
+  ): Promise<DetectionPage<AuthenticatedDetection>> {
+    return this.getPage(
+      dto,
+      (paging) =>
+        this.prisma.detection.findMany({
+          ...paging,
+          select: authenticatedDetectionSelect,
+        }),
+      () => this.prisma.detection.count(),
+      toAuthenticatedDetection,
+    );
+  }
+
+  /** Returns null when the detection is missing or not IDENTIFIED. */
+  async getOnePublic(id: UUID): Promise<PublicDetection | null> {
+    const record = await this.prisma.detection.findUnique({
+      where: { id, classificationStatus: 'IDENTIFIED' },
+      select: publicDetectionSelect,
+    });
+    return record && toPublicDetection(record);
+  }
+
+  async getOneAuthenticated(id: UUID): Promise<AuthenticatedDetection | null> {
+    const record = await this.prisma.detection.findUnique({
+      where: { id },
+      select: authenticatedDetectionSelect,
+    });
+    return record && toAuthenticatedDetection(record);
+  }
+
+  private async getPage<Row, View>(
+    { page, pageSize }: ListDetectionsQueryDto,
+    findMany: (paging: {
+      orderBy: Prisma.DetectionOrderByWithRelationInput[];
+      skip: number;
+      take: number;
+    }) => Promise<Row[]>,
+    count: () => Promise<number>,
+    toView: (row: Row) => View,
+  ): Promise<DetectionPage<View>> {
+    const [rows, total] = await Promise.all([
+      findMany({
+        orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      count(),
+    ]);
+    return { items: rows.map((row) => toView(row)), page, pageSize, total };
   }
 
   /** Returns null when the detection does not exist or has no image. */
