@@ -10,6 +10,15 @@ import cookieParser from 'cookie-parser';
 export const API_PREFIX = 'api';
 export const DEFAULT_API_VERSION = '1';
 
+/** How many reverse proxies to trust. Unset or empty means none. */
+export function readProxyHops(value = process.env.TRUST_PROXY_HOPS): number {
+  if (!value) return 0;
+  if (!/^\d+$/.test(value)) {
+    throw new Error('TRUST_PROXY_HOPS must be a whole number, 0 or higher');
+  }
+  return Number(value);
+}
+
 /** HTTP configuration shared by the server and the end-to-end tests. */
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix(API_PREFIX);
@@ -22,7 +31,7 @@ export function configureApp(app: INestApplication): void {
 
   // Behind a reverse proxy, req.ip (the login rate limit key) comes from
   // X-Forwarded-For. Trust it only where a proxy is known to set it.
-  const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? 0);
+  const proxyHops = readProxyHops();
   if (proxyHops > 0) {
     (app as NestExpressApplication).set('trust proxy', proxyHops);
   }
