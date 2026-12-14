@@ -1,4 +1,4 @@
-import { useTestApp } from '../support/test-app.js';
+import { useTestApp, bearer, PROVISIONING_TOKEN } from '../support/test-app.js';
 
 describe('Deployment HTTP API', () => {
   const api = useTestApp();
@@ -49,6 +49,7 @@ describe('Deployment HTTP API', () => {
     await api
       .http()
       .post('/api/v1/deployments')
+      .set('Authorization', bearer(PROVISIONING_TOKEN))
       .send({ ...input, ...changes })
       .expect(400);
   });

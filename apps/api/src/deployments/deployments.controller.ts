@@ -12,6 +12,7 @@ import { DeploymentsService } from './deployments.service.js';
 import type { CreateDeploymentDto } from './dto/create-deployment.dto.js';
 import type { Deployment } from '../generated/prisma/client.js';
 import { createDeploymentSchema } from './dto/create-deployment.dto.js';
+import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 
 @Controller('deployments')
 export class DeploymentsController {
@@ -34,6 +35,7 @@ export class DeploymentsController {
   }
 
   @Post()
+  @RequireServiceToken('provisioning')
   create(
     @Body({ schema: createDeploymentSchema }) dto: CreateDeploymentDto,
   ): Promise<Deployment> {

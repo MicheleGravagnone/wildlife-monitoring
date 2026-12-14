@@ -12,6 +12,7 @@ import type { Sensor } from '../generated/prisma/client.js';
 import { SensorsService } from './sensors.service.js';
 import type { CreateSensorDto } from './dto/create-sensor.dto.js';
 import { createSensorSchema } from './dto/create-sensor.dto.js';
+import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 
 @Controller('sensors')
 export class SensorsController {
@@ -32,6 +33,7 @@ export class SensorsController {
   }
 
   @Post()
+  @RequireServiceToken('provisioning')
   create(
     @Body({ schema: createSensorSchema }) dto: CreateSensorDto,
   ): Promise<Sensor> {

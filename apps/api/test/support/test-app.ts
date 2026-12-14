@@ -9,6 +9,11 @@ import { sensorInput, deploymentInput, detectionInput } from './fixtures.js';
 import { RabbitmqService } from '../../src/rabbitmq/rabbitmq.service.js';
 import { StorageService } from '../../src/storage/storage.service.js';
 
+export const PROVISIONING_TOKEN = 'e2e-provisioning-token';
+export const INGESTION_TOKEN = 'e2e-ingestion-token';
+
+export const bearer = (token: string) => `Bearer ${token}`;
+
 export function useTestApp() {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -21,6 +26,8 @@ export function useTestApp() {
         'TEST_DATABASE_URL must point to a separate, migrated test database',
       );
     vi.stubEnv('DATABASE_URL', databaseUrl);
+    vi.stubEnv('PROVISIONING_TOKEN', PROVISIONING_TOKEN);
+    vi.stubEnv('INGESTION_TOKEN', INGESTION_TOKEN);
     const module = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -74,6 +81,7 @@ export function useTestApp() {
     return (
       await request(app.getHttpServer())
         .post('/api/v1/sensors')
+        .set('Authorization', bearer(PROVISIONING_TOKEN))
         .send(newSensorInput())
         .expect(201)
     ).body;
@@ -84,6 +92,7 @@ export function useTestApp() {
     return (
       await request(app.getHttpServer())
         .post('/api/v1/deployments')
+        .set('Authorization', bearer(PROVISIONING_TOKEN))
         .send({ ...deploymentInput, sensorId: id })
         .expect(201)
     ).body;
@@ -94,6 +103,7 @@ export function useTestApp() {
     return (
       await request(app.getHttpServer())
         .post('/api/v1/detections')
+        .set('Authorization', bearer(INGESTION_TOKEN))
         .send({
           ...detectionInput,
           eventId: randomUUID(),

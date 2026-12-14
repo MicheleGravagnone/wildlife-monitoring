@@ -20,6 +20,7 @@ import { createDetectionSchema } from './dto/create-detection.dto.js';
 import z from 'zod';
 import { listDetectionQuerySchema } from './dto/list-detections-query.dto.js';
 import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js';
+import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 
 @Controller('detections')
 export class DetectionsController {
@@ -55,6 +56,7 @@ export class DetectionsController {
   }
 
   @Post()
+  @RequireServiceToken('ingestion')
   async create(
     @Body({ schema: createDetectionSchema }) dto: CreateDetectionDto,
     @Res({ passthrough: true }) res: Response,

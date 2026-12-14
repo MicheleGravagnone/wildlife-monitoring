@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { useTestApp } from '../support/test-app.js';
+import { useTestApp, bearer, INGESTION_TOKEN } from '../support/test-app.js';
 
 describe('Detection HTTP API', () => {
   const api = useTestApp();
@@ -48,6 +48,7 @@ describe('Detection HTTP API', () => {
     const replay = await api
       .http()
       .post('/api/v1/detections')
+      .set('Authorization', bearer(INGESTION_TOKEN))
       .send(input)
       .expect(200);
     expect(replay.body).toEqual(detection);
@@ -64,6 +65,7 @@ describe('Detection HTTP API', () => {
     await api
       .http()
       .post('/api/v1/detections')
+      .set('Authorization', bearer(INGESTION_TOKEN))
       .send({ ...input, speciesLabel: 'Deer' })
       .expect(409);
   });
@@ -79,6 +81,7 @@ describe('Detection HTTP API', () => {
     const response = await api
       .http()
       .post('/api/v1/detections')
+      .set('Authorization', bearer(INGESTION_TOKEN))
       .send({
         ...input,
         eventId: randomUUID(),
