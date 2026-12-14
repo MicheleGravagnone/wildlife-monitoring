@@ -4,29 +4,43 @@ describe('Deployment HTTP API', () => {
   const api = useTestApp();
 
   it('creates, retrieves, and lists a persisted record', async () => {
+    const { cookie } = await api.createSession();
     const record = await api.createDeployment();
     const lookup = await api
       .http()
       .get(`/api/v1/deployments/${record.id}`)
+      .set('Cookie', cookie)
       .expect(200);
     expect(lookup.body).toEqual(record);
-    const list = await api.http().get('/api/v1/deployments').expect(200);
+    const list = await api
+      .http()
+      .get('/api/v1/deployments')
+      .set('Cookie', cookie)
+      .expect(200);
     expect(list.body).toContainEqual(record);
     expect(new Date(record.createdAt).toISOString()).toBe(record.createdAt);
   });
 
   it('rejects malformed IDs', async () => {
-    await api.http().get('/api/v1/deployments/invalid-id').expect(400);
+    const { cookie } = await api.createSession();
+    await api
+      .http()
+      .get('/api/v1/deployments/invalid-id')
+      .set('Cookie', cookie)
+      .expect(400);
   });
 
   it('returns 404 for missing records', async () => {
+    const { cookie } = await api.createSession();
     await api
       .http()
       .get('/api/v1/deployments/00000000-0000-4000-8000-000000000000')
+      .set('Cookie', cookie)
       .expect(404);
   });
 
   it('preserves an installation when its sensor moves', async () => {
+    const { cookie } = await api.createSession();
     const sensor = await api.createSensor();
     const first = await api.createDeployment(sensor.id);
     const second = await api.createDeployment(sensor.id);
@@ -34,6 +48,7 @@ describe('Deployment HTTP API', () => {
     const lookup = await api
       .http()
       .get(`/api/v1/deployments/${first.id}`)
+      .set('Cookie', cookie)
       .expect(200);
     expect(lookup.body).toEqual(first);
   });

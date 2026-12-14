@@ -1,9 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { hashPassword } from '../../src/auth/password.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { useTestApp } from '../support/test-app.js';
+import { useTestApp, TEST_PASSWORD as password } from '../support/test-app.js';
 
-const password = 'correct horse battery';
 const invalid = {
   statusCode: 401,
   message: 'Invalid email or password',
@@ -12,52 +9,13 @@ const invalid = {
 
 describe('Session HTTP API', () => {
   const api = useTestApp();
-  const userIds: string[] = [];
-
-  // Registered after useTestApp, so it runs before the app is closed.
-  afterEach(async () => {
-    await api
-      .get(PrismaService)
-      .user.deleteMany({ where: { id: { in: userIds.splice(0) } } });
-  });
-
-  async function createUser() {
-    const user = await api.get(PrismaService).user.create({
-      data: {
-        name: 'Ada',
-        surname: 'Nowak',
-        email: `e2e-${randomUUID()}@example.com`,
-        emailVerified: true,
-        role: 'DEVELOPER',
-        passwordHash: await hashPassword(password),
-      },
-    });
-    userIds.push(user.id);
-    const {
-      passwordHash: _hash,
-      emailVerified: _verified,
-      ...publicUser
-    } = user;
-    return publicUser;
-  }
-
-  const login = (email: string, secret = password) =>
-    api.http().post('/api/v1/auth/login').send({ email, password: secret });
-
   const me = (cookie?: string) => {
     const request = api.http().get('/api/v1/auth/me');
     return cookie ? request.set('Cookie', cookie) : request;
   };
 
-  async function signIn() {
-    const user = await createUser();
-    const response = await login(user.email).expect(200);
-    const setCookie = response.headers['set-cookie']![0]!;
-    return { user, response, setCookie, cookie: setCookie.split(';')[0]! };
-  }
-
   it('logs in and sets a locked-down session cookie', async () => {
-    const { user, response, setCookie } = await signIn();
+    const { user, response, setCookie } = await api.createSession();
 
     expect(response.body).toStrictEqual(user);
     expect(response.body).not.toHaveProperty('passwordHash');
@@ -69,7 +27,7 @@ describe('Session HTTP API', () => {
   });
 
   it('stores only a hash of the session token', async () => {
-    const { user, cookie } = await signIn();
+    const { user, cookie } = await api.createSession();
 
     const [session] = await api
       .get(PrismaService)
@@ -80,13 +38,13 @@ describe('Session HTTP API', () => {
   });
 
   it('normalizes the email', async () => {
-    const user = await createUser();
+    const user = await api.createUser();
 
-    await login(`  ${user.email.toUpperCase()} `).expect(200, user);
+    await api.login(`  ${user.email.toUpperCase()} `).expect(200, user);
   });
 
   it('returns the current user only with a valid cookie', async () => {
-    const { user, cookie } = await signIn();
+    const { user, cookie } = await api.createSession();
 
     await me(cookie).expect(200, user);
     await me().expect(401);
@@ -95,7 +53,7 @@ describe('Session HTTP API', () => {
   });
 
   it('rejects an expired session', async () => {
-    const { user, cookie } = await signIn();
+    const { user, cookie } = await api.createSession();
     await api.get(PrismaService).session.updateMany({
       where: { userId: user.id },
       data: { expiresAt: new Date(Date.now() - 1000) },
@@ -105,7 +63,7 @@ describe('Session HTTP API', () => {
   });
 
   it('revokes the session on logout', async () => {
-    const { cookie } = await signIn();
+    const { cookie } = await api.createSession();
 
     const response = await api
       .http()
@@ -128,10 +86,10 @@ describe('Session HTTP API', () => {
   );
 
   it('answers a wrong password and an unknown email identically', async () => {
-    const user = await createUser();
+    const user = await api.createUser();
 
-    const wrong = await login(user.email, 'wrong').expect(401, invalid);
-    const unknown = await login('nobody@example.com').expect(401, invalid);
+    const wrong = await api.login(user.email, 'wrong').expect(401, invalid);
+    const unknown = await api.login('nobody@example.com').expect(401, invalid);
 
     expect(wrong.headers['set-cookie']).toBeUndefined();
     expect(unknown.headers['set-cookie']).toBeUndefined();
@@ -147,10 +105,10 @@ describe('Session HTTP API', () => {
 
   it('limits repeated login attempts', async () => {
     for (let attempt = 0; attempt < 5; attempt++) {
-      await login('nobody@example.com').expect(401);
+      await api.login('nobody@example.com').expect(401);
     }
 
-    const response = await login('nobody@example.com').expect(429);
+    const response = await api.login('nobody@example.com').expect(429);
 
     expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
   });

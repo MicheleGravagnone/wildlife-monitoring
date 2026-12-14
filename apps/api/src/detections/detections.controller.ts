@@ -8,6 +8,7 @@ import {
   Param,
   Res,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { DetectionsService } from './detections.service.js';
@@ -21,12 +22,15 @@ import z from 'zod';
 import { listDetectionQuerySchema } from './dto/list-detections-query.dto.js';
 import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js';
 import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
+import { RequireSession } from '../auth/require-session.decorator.js';
+import { OptionalSessionGuard } from '../auth/optional-session.guard.js';
 
 @Controller('detections')
 export class DetectionsController {
   constructor(private readonly detectionsService: DetectionsService) {}
 
   @Get()
+  @UseGuards(OptionalSessionGuard)
   getAll(
     @Query({ schema: listDetectionQuerySchema }) dto: ListDetectionsQueryDto,
   ): Promise<DetectionPage> {
@@ -34,6 +38,7 @@ export class DetectionsController {
   }
 
   @Get(':id')
+  @UseGuards(OptionalSessionGuard)
   async getOne(
     @Param('id', { schema: z.uuid() }) id: UUID,
   ): Promise<Detection> {
@@ -45,6 +50,7 @@ export class DetectionsController {
   }
 
   @Get(':id/image')
+  @RequireSession()
   async getImageUrl(
     @Param('id', { schema: z.uuid() }) id: UUID,
   ): Promise<SignedImageUrl> {

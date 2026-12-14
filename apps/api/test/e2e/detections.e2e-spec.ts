@@ -92,10 +92,12 @@ describe('Detection HTTP API', () => {
   });
 
   it('returns a signed URL for a detection image', async () => {
+    const { cookie } = await api.createSession();
     const detection = await api.createDetection({ imageKey: 'captures/a.jpg' });
     await api
       .http()
       .get(`/api/v1/detections/${detection.id}/image`)
+      .set('Cookie', cookie)
       .expect(200, {
         url: 'https://storage.test/captures/a.jpg',
         expiresAt: '2026-11-02T08:15:00.000Z',
@@ -103,10 +105,12 @@ describe('Detection HTTP API', () => {
   });
 
   it('returns 404 for a detection without an image', async () => {
+    const { cookie } = await api.createSession();
     const detection = await api.createDetection();
     await api
       .http()
       .get(`/api/v1/detections/${detection.id}/image`)
+      .set('Cookie', cookie)
       .expect(404);
   });
 
@@ -114,6 +118,11 @@ describe('Detection HTTP API', () => {
     [randomUUID(), 404],
     ['not-a-uuid', 400],
   ])('rejects an image request for %s', async (id, status) => {
-    await api.http().get(`/api/v1/detections/${id}/image`).expect(status);
+    const { cookie } = await api.createSession();
+    await api
+      .http()
+      .get(`/api/v1/detections/${id}/image`)
+      .set('Cookie', cookie)
+      .expect(status);
   });
 });
