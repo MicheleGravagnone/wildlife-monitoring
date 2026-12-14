@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  UnauthorizedException,
-  type OnModuleInit,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { LoginDto } from './dto/login.dto.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -14,21 +10,17 @@ import {
 } from './session.js';
 
 @Injectable()
-export class AuthService implements OnModuleInit {
+export class AuthService {
   /** Verified against when the email is unknown, so both failures cost the same. */
-  private dummyHash: string;
+  private readonly dummyHash = hashPassword(createSessionToken());
 
   constructor(private readonly prisma: PrismaService) {}
-
-  async onModuleInit() {
-    this.dummyHash = await hashPassword(createSessionToken());
-  }
 
   async login({ email, password }: LoginDto) {
     const user = await this.prisma.user.findUnique({ where: { email } });
     const valid = await verifyPassword(
       password,
-      user?.passwordHash ?? this.dummyHash,
+      user?.passwordHash ?? (await this.dummyHash),
     );
     if (!user || !valid) {
       throw new UnauthorizedException('Invalid email or password');
