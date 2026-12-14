@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type INestApplication } from '@nestjs/common';
+import { type INestApplication, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
@@ -28,6 +28,7 @@ export function useTestApp() {
     vi.stubEnv('DATABASE_URL', databaseUrl);
     vi.stubEnv('PROVISIONING_TOKEN', PROVISIONING_TOKEN);
     vi.stubEnv('INGESTION_TOKEN', INGESTION_TOKEN);
+    vi.stubEnv('COOKIE_SECURE', 'false');
     const module = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -115,6 +116,7 @@ export function useTestApp() {
   }
 
   return {
+    get: <T>(provider: Type<T>): T => app.get(provider),
     http: () => request(app.getHttpServer()),
     newSensorInput,
     createSensor,

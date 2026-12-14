@@ -24,6 +24,7 @@ async function bootstrap() {
       { type: 'http', scheme: 'bearer', bearerFormat: 'opaque' },
       'ingestion',
     )
+    .addCookieAuth('wm_session', undefined, 'sessionCookie')
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup(`${API_PREFIX}/docs`, app, documentFactory);
