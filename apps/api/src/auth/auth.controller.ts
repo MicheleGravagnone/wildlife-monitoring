@@ -9,7 +9,6 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiCookieAuth } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
@@ -17,12 +16,12 @@ import { readSessionToken } from './authenticated-request.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { loginSchema, type LoginDto } from './dto/login.dto.js';
 import type { PublicUser } from './public-user.js';
+import { RequireSession } from './require-session.decorator.js';
 import {
   SESSION_COOKIE,
   SESSION_TTL_MS,
   sessionCookieOptions,
 } from './session.js';
-import { SessionGuard } from './session.guard.js';
 
 export const LOGIN_LIMIT = 5;
 export const LOGIN_WINDOW_MS = 60_000;
@@ -62,8 +61,7 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(SessionGuard)
-  @ApiCookieAuth('sessionCookie')
+  @RequireSession()
   me(@CurrentUser() user: PublicUser): PublicUser {
     return user;
   }
