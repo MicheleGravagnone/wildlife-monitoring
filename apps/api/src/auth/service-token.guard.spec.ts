@@ -49,7 +49,6 @@ describe('ServiceTokenGuard', () => {
     ['a missing header', undefined],
     ['an empty header', ''],
     ['another scheme', 'Basic provisioning-secret'],
-    ['a lowercase scheme', 'bearer provisioning-secret'],
     ['no scheme', 'provisioning-secret'],
     ['a scheme without a token', 'Bearer'],
     ['an empty token', 'Bearer '],
@@ -65,6 +64,14 @@ describe('ServiceTokenGuard', () => {
       new UnauthorizedException(),
     );
   });
+
+  it.each(['bearer', 'BEARER'])(
+    'accepts the scheme written as %s',
+    (scheme) => {
+      const header = `${scheme} provisioning-secret`;
+      expect(guard.canActivate(context('provisioning', header))).toBe(true);
+    },
+  );
 
   it('rejects the provisioning token on an ingestion route', () => {
     expect(() =>
