@@ -27,3 +27,13 @@ output "secret_ids" {
   description = "Secret Manager secret IDs"
   value       = sort(keys(google_secret_manager_secret.secrets))
 }
+
+output "lb_ip" {
+  description = "Load balancer IP: point the DNS A record here"
+  value       = google_compute_global_address.lb.address
+}
+
+output "app_url" {
+  description = "Public URL of the app"
+  value       = "https://${var.domain_name}"
+}

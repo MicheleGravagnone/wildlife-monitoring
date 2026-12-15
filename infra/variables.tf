@@ -22,3 +22,8 @@ variable "backups_bucket_name" {
   type        = string
   description = "bucket name for Postgres backups in the wildlife project"
 }
+
+variable "domain_name" {
+  type        = string
+  description = "public domain name served by the load balancer"
+}
