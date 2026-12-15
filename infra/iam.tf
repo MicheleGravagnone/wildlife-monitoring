@@ -19,3 +19,9 @@ resource "google_service_account_iam_member" "vm_self_token_creator" {
   role               = "roles/iam.serviceAccountTokenCreator"
   member             = local.vm_sa_member
 }
+
+resource "google_storage_bucket_iam_member" "vm_backups_object_creator" {
+  bucket = google_storage_bucket.backups.name
+  role   = "roles/storage.objectCreator"
+  member = local.vm_sa_member
+}

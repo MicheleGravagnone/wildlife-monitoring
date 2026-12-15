@@ -17,3 +17,8 @@ variable "captures_bucket_name" {
   type        = string
   description = "bucket name for captures in the wildlife project"
 }
+
+variable "backups_bucket_name" {
+  type        = string
+  description = "bucket name for Postgres backups in the wildlife project"
+}
