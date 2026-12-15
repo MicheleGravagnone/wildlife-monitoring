@@ -22,3 +22,8 @@ output "vm_private_ip" {
   description = "VM private IP in the wildlife subnet"
   value       = google_compute_instance.wildlife.network_interface[0].network_ip
 }
+
+output "secret_ids" {
+  description = "Secret Manager secret IDs"
+  value       = sort(keys(google_secret_manager_secret.secrets))
+}
