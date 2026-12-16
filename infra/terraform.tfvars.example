@@ -1,0 +1,6 @@
+project_id = "projectid"
+region = "region"
+zone = "region-a"
+captures_bucket_name = "bucket-name"
+backups_bucket_name = "bucket-name-backups"
+domain_name = "wildlife.example.com"

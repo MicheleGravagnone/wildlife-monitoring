@@ -101,3 +101,11 @@ local/
 
 # test photos folder
 testowowo/
+
+# terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+override.tf
