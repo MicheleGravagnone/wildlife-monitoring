@@ -21,7 +21,8 @@ export function readProxyHops(value = process.env.TRUST_PROXY_HOPS): number {
 
 /** HTTP configuration shared by the server and the end-to-end tests. */
 export function configureApp(app: INestApplication): void {
-  app.setGlobalPrefix(API_PREFIX);
+  // /metrics stays at the root: it is for Prometheus, not API clients.
+  app.setGlobalPrefix(API_PREFIX, { exclude: ['metrics'] });
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: DEFAULT_API_VERSION,
