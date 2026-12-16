@@ -11,7 +11,7 @@ import {
 
 @Injectable()
 export class AuthService {
-  /** Verified against when the email is unknown, so both failures cost the same. */
+  /** Verified against when the email is unknown, so both failures cost the same */
   private readonly dummyHash = hashPassword(createSessionToken());
 
   constructor(private readonly prisma: PrismaService) {}
@@ -43,7 +43,7 @@ export class AuthService {
     });
   }
 
-  /** The user behind a session token, or null if it is unknown or expired. */
+  /** The user behind a session token, or null if it is unknown or expired */
   async findUser(token: string): Promise<PublicUser | null> {
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: hashSessionToken(token) },

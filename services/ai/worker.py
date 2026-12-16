@@ -70,7 +70,7 @@ def parse_capture(body: bytes) -> dict[str, str]:
 
 
 def make_storage_client() -> gcs.Client:
-    # The client reads STORAGE_EMULATOR_HOST itself; without it, it talks to real GCS.
+    # The client reads STORAGE_EMULATOR_HOST itself; without it, it talks to real GCS
     return gcs.Client()
 
 

@@ -5,7 +5,7 @@ export type PublicUser = Pick<
   'id' | 'name' | 'surname' | 'email' | 'role'
 >;
 
-/** Lists the fields to expose, so a new column stays private by default. */
+/** Lists the fields to expose, so a new column stays private by default */
 export const toPublicUser = ({
   id,
   name,

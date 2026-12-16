@@ -46,7 +46,7 @@ describe('DetectionsService', () => {
     capturedAt: detection.capturedAt,
     speciesLabel: 'Red fox',
     parkName: 'Test park',
-    // 08:00 UTC on 2 November is more than an hour after sunrise in Łódź.
+    // 08:00 UTC on 2 November is more than an hour after sunrise in Łódź
     timeOfDay: 'day',
   };
   const { captureId: _captureId, imageKey: _imageKey, ...stored } = detection;

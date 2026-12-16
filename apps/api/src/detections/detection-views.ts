@@ -1,10 +1,9 @@
 import { Prisma } from '../generated/prisma/client.js';
 import { timeOfDay, type TimeOfDay } from './time-of-day.js';
 
-// Each view selects and maps its fields one by one, so a new column stays
-// private until it is added here.
+// Each view maps its fields one by one, so a new column stays private until added here
 
-/** What visitors see: no coordinates and nothing about the hardware. */
+/** What visitors see: no coordinates and nothing about the hardware */
 export type PublicDetection = {
   id: string;
   capturedAt: Date;
@@ -24,7 +23,7 @@ export type PublicDetectionRecord = Prisma.DetectionGetPayload<{
   select: typeof publicDetectionSelect;
 }>;
 
-/** The record must be IDENTIFIED, which guarantees a species label. */
+/** The record must be IDENTIFIED, which guarantees a species label */
 export const toPublicDetection = (
   record: PublicDetectionRecord,
 ): PublicDetection => ({
@@ -63,7 +62,7 @@ export type AuthenticatedDetectionRecord = Prisma.DetectionGetPayload<{
   select: typeof authenticatedDetectionSelect;
 }>;
 
-/** What signed-in users see. The image key stays on the server. */
+/** What signed-in users see. The image key stays on the server */
 export type AuthenticatedDetection = Omit<
   AuthenticatedDetectionRecord,
   'imageKey' | 'deployment'

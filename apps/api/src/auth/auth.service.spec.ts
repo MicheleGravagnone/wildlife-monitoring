@@ -3,7 +3,7 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import { AuthService } from './auth.service.js';
 import { verifyPassword } from './password.js';
 
-// Keeps the real implementation and records the calls.
+// Keeps the real implementation and records the calls
 vi.mock('./password.js', { spy: true });
 
 describe('AuthService.login', () => {

@@ -10,18 +10,18 @@ import { PrismaService } from '../prisma/prisma.service.js';
 const USAGE = `Usage: npm run user:create -- --email <email> --name <name> --surname <surname> --role <${Object.values(Role).join('|')}>
 The password is read from stdin: typed at a prompt, or piped in.`;
 
-/** A failure with a message that is safe to print. */
+/** A failure with a message that is safe to print */
 export class CliError extends Error {}
 
 const userSchema = z.object({
-  // The same rule as login, or a new user could never sign in.
+  // The same rule as login, or a new user could never sign in
   email: loginSchema.shape.email,
   name: z.string().trim().min(1),
   surname: z.string().trim().min(1),
   role: z.enum(Role),
 });
 
-// Not trimmed: login compares the password exactly as sent.
+// Not trimmed: login compares the password exactly as sent
 const passwordSchema = z.string().min(12).max(1024);
 
 export type NewUser = z.infer<typeof userSchema>;
@@ -39,7 +39,7 @@ export function parseUserArgs(argv: string[]): NewUser {
       },
     }));
   } catch {
-    // parseArgs quotes the offending argument, which may be a password.
+    // parseArgs quotes the offending argument, which may be a password
     throw new CliError(
       `Unknown or incomplete argument. Never pass the password as an argument.\n${USAGE}`,
     );
@@ -65,10 +65,9 @@ export function parsePassword(value: string): string {
 
 type Input = NodeJS.ReadableStream & { isTTY?: boolean };
 
-/** Reads one line typed at a terminal, without showing it. */
+/** Reads one line typed at a terminal, without showing it */
 function promptHidden(input: Input, output: NodeJS.WritableStream) {
-  // readline puts the terminal in raw mode, so only it could echo the keys,
-  // and what it writes is thrown away.
+  // readline puts the terminal in raw mode and only it could echo the keys, so its output is discarded
   const discard = new Writable({
     write: (_chunk, _encoding, done) => done(),
   });
@@ -87,7 +86,7 @@ function promptHidden(input: Input, output: NodeJS.WritableStream) {
       readline.close();
     });
     readline.once('SIGINT', () => readline.close());
-    // Ctrl+C and Ctrl+D end up here; after a line, reject does nothing.
+    // Ctrl+C and Ctrl+D end up here; after a line, reject does nothing
     readline.once('close', () => {
       output.write('\n');
       cancel();
@@ -138,14 +137,14 @@ export async function createUser(
   }
 }
 
-/** Prisma puts the query, hash included, in some messages: print none of it. */
+/** Prisma puts the query, hash included, in some messages: print none of it */
 function describeError(error: unknown): string {
   if (error instanceof CliError) return error.message;
   const { code, name } = error as { code?: string; name?: string };
   return `Could not create the user (${code ?? name ?? 'unknown error'})`;
 }
 
-/** Returns the process exit code. */
+/** Returns the process exit code */
 export async function run(
   argv: string[],
   io: {
@@ -156,7 +155,7 @@ export async function run(
 ): Promise<number> {
   let prisma: UserStore | undefined;
   try {
-    // Flags first, so a typo is reported before asking for the password.
+    // Flags first, so a typo is reported before asking for the password
     const user = parseUserArgs(argv);
     const password = parsePassword(await readPassword(io.input, io.output));
     prisma = io.connect();
@@ -167,12 +166,12 @@ export async function run(
     io.output.write(`${describeError(error)}\n`);
     return 1;
   } finally {
-    // An open connection pool would keep the process from exiting.
+    // An open connection pool would keep the process from exiting
     await prisma?.$disconnect();
   }
 }
 
-// False when a test imports this file.
+// False when a test imports this file
 if (import.meta.main) {
   process.exitCode = await run(process.argv.slice(2), {
     input: process.stdin,

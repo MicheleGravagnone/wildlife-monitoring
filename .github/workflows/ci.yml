@@ -46,6 +46,7 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --profile app config -q
+          OBS_DIR=./deploy/observability docker compose --profile app -f compose.yaml -f deploy/compose.observability.yaml config -q
 
   integration:
     name: Database and HTTP tests

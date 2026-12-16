@@ -6,11 +6,11 @@ import {
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 
-/** Routes are served under /api/v<version>, e.g. /api/v1/sensors. */
+/** Routes are served under /api/v<version>, e.g. /api/v1/sensors */
 export const API_PREFIX = 'api';
 export const DEFAULT_API_VERSION = '1';
 
-/** How many reverse proxies to trust. Unset or empty means none. */
+/** How many reverse proxies to trust. Unset or empty means none */
 export function readProxyHops(value = process.env.TRUST_PROXY_HOPS): number {
   if (!value) return 0;
   if (!/^\d+$/.test(value)) {
@@ -19,9 +19,10 @@ export function readProxyHops(value = process.env.TRUST_PROXY_HOPS): number {
   return Number(value);
 }
 
-/** HTTP configuration shared by the server and the end-to-end tests. */
+/** HTTP configuration shared by the server and the end-to-end tests */
 export function configureApp(app: INestApplication): void {
-  app.setGlobalPrefix(API_PREFIX);
+  // /metrics stays at the root: it is for Prometheus, not API clients
+  app.setGlobalPrefix(API_PREFIX, { exclude: ['metrics'] });
   app.enableVersioning({
     type: VersioningType.URI,
     defaultVersion: DEFAULT_API_VERSION,
@@ -29,8 +30,7 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.use(cookieParser());
 
-  // Behind a reverse proxy, req.ip (the login rate limit key) comes from
-  // X-Forwarded-For. Trust it only where a proxy is known to set it.
+  // Behind a proxy, req.ip (the login rate limit key) comes from X-Forwarded-For: trust it only where a proxy sets it
   const proxyHops = readProxyHops();
   if (proxyHops > 0) {
     (app as NestExpressApplication).set('trust proxy', proxyHops);

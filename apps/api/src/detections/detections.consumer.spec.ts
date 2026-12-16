@@ -20,7 +20,7 @@ describe('DetectionsConsumer', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    // Keep the expected warnings and errors out of the test output.
+    // Keep the expected warnings and errors out of the test output
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {});
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
