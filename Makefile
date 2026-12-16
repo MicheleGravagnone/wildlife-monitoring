@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help setup dev dev-api dev-web test-e2e up down stack status logs env reset
+.PHONY: help setup dev dev-api dev-web test-e2e up down obs-up obs-down stack status logs env reset
 
 # Output helpers
 ifdef NO_COLOR
@@ -24,6 +24,9 @@ step = @printf '\n$(BOLD)$(CYAN)==> %s$(RESET)\n' '$(1)'
 ok   = @printf '$(GREEN)✔ %s$(RESET)\n' '$(1)'
 warn = @printf '$(YELLOW)! %s$(RESET)\n' '$(1)'
 
+# Base stack plus observability, so Compose knows every service and `down` leaves no orphans.
+OBS = OBS_DIR=./deploy/observability docker compose -f compose.yaml -f deploy/compose.observability.yaml
+
 STATUS = docker compose --profile app ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
 
 prefixed = @set -o pipefail; prefix=$$(printf '$(CYAN)[$(1)]$(RESET) '); \
@@ -33,7 +36,7 @@ prefixed = @set -o pipefail; prefix=$$(printf '$(CYAN)[$(1)]$(RESET) '); \
 help: ## Show this list of targets
 	@printf 'Usage: $(BOLD)make <target>$(RESET)\n\n'
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
-		awk 'BEGIN {FS = ":.*## "}; {printf "  $(CYAN)%-9s$(RESET) %s\n", $$1, $$2}'
+		awk 'BEGIN {FS = ":.*## "}; {printf "  $(CYAN)%-10s$(RESET) %s\n", $$1, $$2}'
 
 setup: env up ## First-time setup: .env, services, dependencies, Prisma client, migrations
 	$(call step,Installing npm dependencies)
@@ -90,7 +93,20 @@ up: ## Start PostgreSQL, RabbitMQ and the GCS emulator, then create the RabbitMQ
 
 down: ## Stop all containers (data in volumes is kept)
 	$(call step,Stopping all containers)
-	@docker compose --profile app down
+	@$(OBS) --profile app down
+	$(call ok,Stopped. Data in volumes is kept)
+
+obs-up: ## Start Prometheus, Loki, Alloy and Grafana (the API is not started: see make stack)
+	$(call step,Starting the observability stack)
+	@$(OBS) up -d prometheus loki alloy grafana
+	@echo
+	$(call ok,Observability is up)
+	@printf '  Grafana      http://localhost:3001\n'
+
+obs-down: ## Stop only the observability containers (data in volumes is kept)
+	$(call step,Stopping the observability containers)
+	@$(OBS) stop prometheus loki alloy grafana
+	@$(OBS) rm -f prometheus loki alloy grafana
 	$(call ok,Stopped. Data in volumes is kept)
 
 stack: up ## Build and start the full containerized stack
@@ -132,5 +148,5 @@ reset: ## Delete all local data (volumes) and run setup again
 	@read -p "Type Yes to continue: " res; \
 		[ "$$res" = "Yes" ] || { printf '$(YELLOW)Aborted. Nothing was deleted.$(RESET)\n'; exit 1; }
 	$(call step,Removing containers and volumes)
-	@docker compose --profile app down -v
+	@$(OBS) --profile app down -v
 	@$(MAKE) --no-print-directory setup

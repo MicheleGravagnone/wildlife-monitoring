@@ -1,0 +1,69 @@
+# PLG observability stack (Prometheus, Loki, Grafana + Alloy), layered on top of compose.yaml.
+# From the repo root:  OBS_DIR=./deploy/observability docker compose -f compose.yaml -f deploy/compose.observability.yaml up -d
+# From deploy/:        docker compose -f compose.yaml -f compose.observability.yaml up -d
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.10.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ${OBS_DIR:-./observability}/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    logging: *default-logging
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/config.yml"]
+    volumes:
+      - ${OBS_DIR:-./observability}/loki-config.yml:/etc/loki/config.yml:ro
+      - loki_data:/loki
+    logging: *default-logging
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.23.0
+    command: ["run", "/etc/alloy/config.alloy"]
+    environment:
+      # Compose project whose container logs are shipped (see config.alloy).
+      OBS_COMPOSE_PROJECT: ${OBS_COMPOSE_PROJECT:-wildlife-monitor}
+    volumes:
+      - ${OBS_DIR:-./observability}/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    logging: *default-logging
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.2.8
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      # Read by the PostgreSQL datasource provisioning file.
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASS: ${POSTGRES_PASS:?Set POSTGRES_PASS in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ${OBS_DIR:-./observability}/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+      - loki
+    logging: *default-logging
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  loki_data:
+  grafana_data:
