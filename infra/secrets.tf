@@ -6,6 +6,7 @@ locals {
     "wildlife-rabbitmq-ai-pass",
     "wildlife-provisioning-token",
     "wildlife-ingestion-token",
+    "wildlife-grafana-pass",
   ])
 }
 
