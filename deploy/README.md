@@ -1,12 +1,15 @@
 # Production deployment
 
-This folder holds everything a server needs to run Wildlife Monitor: the production Compose file, the RabbitMQ setup script, and an example environment file. The server doesn't need the source code. It pulls prebuilt images from GHCR, which CI publishes on every push to `main` (tagged with the full commit SHA and `main`).
+This folder holds everything a server needs to run Wildlife Monitor: the production Compose file, the observability overlay, the RabbitMQ setup script, and the files that build `.env`. The server doesn't need the source code. It pulls prebuilt images from GHCR, which CI publishes on every push to `main` (tagged with the full commit SHA and `main`).
 
 | File | Purpose |
 |---|---|
 | `compose.yaml` | `db`, `rabbitmq`, `migrate`, `rabbitmq-init`, `api`, `ai`, and `web`. Only `web` publishes a port. |
+| `compose.observability.yaml` | Overlay that adds Prometheus, Loki, Alloy, and Grafana. Its configuration is in `observability/`. Only Grafana publishes a port, bound to `127.0.0.1`. |
 | `rabbitmq-init.sh` | Creates the RabbitMQ exchanges, queues, and per-service users. The local `compose.yaml` mounts the same script. |
 | `.env.example` | Template for `.env`, which holds secrets and the image tag. `.env` is ignored by Git. |
+| `config.env.example` | Template for `.env.config`: the non-secret half of `.env`. |
+| `fetch-secrets.sh` | Builds `.env` from `.env.config` plus the secrets in Google Secret Manager. |
 
 ## Prerequisites
 
@@ -15,6 +18,23 @@ This folder holds everything a server needs to run Wildlife Monitor: the product
 - Access to the GHCR images. If the packages are private, run `docker login ghcr.io` first.
 
 ## Configure
+
+There are two ways to get a `.env`. Both produce the same file.
+
+### On the GCE VM: from Secret Manager
+
+Secrets live in Secret Manager (created by `infra/secrets.tf`, 7 in total), so no password is typed or stored on disk by hand.
+
+```sh
+cp config.env.example .env.config   # edit: IMAGE_TAG, GCS_BUCKET, and the other non-secret values
+./fetch-secrets.sh
+```
+
+The script copies `.env.config` into a temporary file, appends the 7 secrets, and moves the result to `.env` with mode 600. It fails without writing `.env` if the config file is missing, a secret can't be read, or a value is empty or spans several lines. Every secret needs a version first: Terraform creates the secrets empty. The VM's service account needs access to them, which `infra/` grants.
+
+Set `GCP_PROJECT` if `gcloud` has no default project. `CONFIG_FILE` and `OUT_FILE` change the input and output paths.
+
+### By hand
 
 ```sh
 cp .env.example .env
@@ -25,6 +45,8 @@ Then edit `.env`:
 - **Passwords.** Replace every example value. Keep `RABBITMQ_API_PASS` and `RABBITMQ_AI_PASS` URL-safe, because they are inserted into `amqp://` URLs.
 - **`IMAGE_TAG`.** Use the full commit SHA of a `main` commit whose CI run published images. Pin a SHA rather than `main`, so you always know which code is running and can roll back.
 - **`WEB_PORT`.** The host port for the web frontend and the `/api/` proxy. Defaults to 80.
+
+`.env` is also the file `fetch-secrets.sh` produces, so re-run the script after changing a secret or `.env.config`, and don't edit `.env` directly on the VM.
 
 PostgreSQL and RabbitMQ apply `POSTGRES_*` and `RABBITMQ_USER` / `RABBITMQ_PASS` only when their volume is first created. Changing them later has no effect unless you change the password inside the service or delete the volume, which deletes its data. `RABBITMQ_API_PASS` and `RABBITMQ_AI_PASS` are the exception: `rabbitmq-init` sets them again on every run.
 
@@ -51,6 +73,26 @@ docker compose -p wildlife-prod up -d --wait --no-deps api ai web
 The one-offs run with `run --rm` rather than as part of `up --wait`, because `up --wait` doesn't report a one-off container's result reliably. It can fail when a one-off exits successfully, and it doesn't check a one-off that is still running when the other services become healthy. `run` returns the container's real exit code, so a failed migration stops the sequence before the new API starts.
 
 Always use the same project name (`-p wildlife-prod`). Compose prefixes volume names with it, so a different name starts a new stack with empty volumes and no data.
+
+## Observability
+
+The overlay adds Prometheus, Loki, Alloy, and Grafana to the same project. Set `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`, and `OBS_COMPOSE_PROJECT` (the project name Alloy collects logs from, `wildlife-prod` here) in `.env`, then run from this folder:
+
+```sh
+docker compose -p wildlife-prod -f compose.yaml -f compose.observability.yaml up -d
+```
+
+Grafana listens on `127.0.0.1:3001` (`GRAFANA_PORT` changes it), so reach it through an SSH tunnel.
+
+## Edge protections
+
+nginx in `web` is the public entry point, behind the GCP load balancer:
+
+- **Client IP.** The load balancer sends `X-Client-IP`. nginx trusts that header only from the load balancer ranges (`130.211.0.0/22` and `35.191.0.0/16`), so a client can't spoof its own address. The API keeps `TRUST_PROXY_HOPS: 1`.
+- **Login rate limit.** `POST /api/v1/auth/login` allows 5 requests per minute per client IP, with a burst of 5. Beyond that, nginx answers `429` without reaching the API. The API enforces its own limit of 5 per minute as well.
+- **`/metrics`.** Returns `404` at the edge.
+
+The `real_ip` behaviour only works behind the load balancer. Testing the image locally, nginx ignores `X-Client-IP`, so all requests share one address.
 
 ## Check the deployment
 
