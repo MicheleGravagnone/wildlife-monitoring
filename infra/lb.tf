@@ -40,6 +40,8 @@ resource "google_compute_backend_service" "wildlife" {
   timeout_sec           = 3600
   health_checks         = [google_compute_health_check.wildlife.id]
 
+  custom_request_headers = ["X-Client-IP: {client_ip_address}"]
+
   backend {
     group = google_compute_instance_group.wildlife.id
   }
