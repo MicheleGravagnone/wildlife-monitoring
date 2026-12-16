@@ -105,6 +105,27 @@ jobs:
       - name: Run unit tests
         run: pytest services/ai -v
 
+  terraform:
+    name: Terraform checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ^1.10.0
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+      - name: Initialize without the remote backend
+        run: terraform init -backend=false -input=false
+      - name: Validate
+        run: terraform validate
+
   images-build:
     name: Build ${{ matrix.name }} image
     runs-on: ubuntu-latest
