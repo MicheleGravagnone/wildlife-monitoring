@@ -1,6 +1,5 @@
 #!/bin/sh
-# Declares the RabbitMQ topology and the per-service users through the management HTTP API.
-# Used by both compose.yaml (dev) and deploy/compose.yaml (prod), so dev and prod can't drift.
+# Declares the RabbitMQ topology and per-service users via the management API, shared by dev and prod compose
 set -eu
 
 : "${RABBITMQ_MGMT_URL:?}" "${RABBITMQ_ADMIN_USER:?}" "${RABBITMQ_ADMIN_PASS:?}"
@@ -9,8 +8,7 @@ set -eu
 VHOST=%2F
 QUORUM_WITH_DLX='{"durable":true,"arguments":{"x-queue-type":"quorum","x-delivery-limit":3,"x-dead-letter-exchange":"wildlife.dlx"}}'
 
-# call METHOD PATH BODY: logs the method, path and HTTP status (never the body, which may hold a password).
-# --fail-with-body exits non-zero on 4xx/5xx and still prints RabbitMQ's error reason.
+# call METHOD PATH BODY: logs method, path and status, never the body (it may hold a password)
 call() {
   printf '%-6s %-52s ' "$1" "$2"
   curl -sS --fail-with-body \
@@ -20,8 +18,7 @@ call() {
     "$RABBITMQ_MGMT_URL/$2"
 }
 
-# user NAME PASSWORD CONFIGURE WRITE READ TOPIC_WRITE
-# No tags, so service users can't log in to the management UI.
+# user NAME PASSWORD CONFIGURE WRITE READ TOPIC_WRITE: no tags, so service users can't log in to the management UI
 user() {
   call PUT "users/$1" "{\"password\":\"$2\",\"tags\":\"\"}"
   call PUT "permissions/$VHOST/$1" "{\"configure\":\"$3\",\"write\":\"$4\",\"read\":\"$5\"}"
@@ -42,7 +39,7 @@ call POST "bindings/$VHOST/e/wildlife/q/detections.classified" '{"routing_key":"
 call POST "bindings/$VHOST/e/wildlife.dlx/q/captures.raw.dlq" '{"routing_key":"capture.raw"}'
 call POST "bindings/$VHOST/e/wildlife.dlx/q/detections.classified.dlq" '{"routing_key":"detection.classified"}'
 
-# 3. Service users. Regexes are JSON strings.
+# 3. Service users. Regexes are JSON strings
 user api "$RABBITMQ_API_PASS" '^$' '^wildlife$' '^(detections\\.classified|detections\\.classified\\.dlq|captures\\.raw\\.dlq)$' '^capture\\.raw$'
 user ai "$RABBITMQ_AI_PASS" '^$' '^wildlife$' '^captures\\.raw$' '^detection\\.classified$'
 

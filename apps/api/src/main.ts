@@ -15,7 +15,7 @@ async function bootstrap() {
     .setDescription('Wildlife monitoring project for the city of Łódź')
     .setVersion('1.0')
     .addTag('wildlife')
-    // One scheme per scope, so Swagger UI asks for each token separately.
+    // One scheme per scope, so Swagger UI asks for each token separately
     .addBearerAuth(
       { type: 'http', scheme: 'bearer', bearerFormat: 'opaque' },
       'provisioning',

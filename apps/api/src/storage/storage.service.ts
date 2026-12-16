@@ -22,7 +22,7 @@ export class StorageService {
 
     const emulatorHost = process.env.STORAGE_EMULATOR_HOST;
     if (emulatorHost) {
-      // A trailing slash would produce "//download" in URLs.
+      // A trailing slash would produce "//download" in URLs
       this.publicEndpoint = (
         process.env.GCS_PUBLIC_ENDPOINT || emulatorHost
       ).replace(/\/+$/, '');

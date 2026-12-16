@@ -9,8 +9,7 @@ locals {
   ])
 }
 
-# Only the secret containers are managed here. Values (versions) are added
-# out of band so they never end up in Terraform state.
+# Only the secret containers are managed here: values are added out of band, outside Terraform state
 resource "google_secret_manager_secret" "secrets" {
   for_each  = local.secret_ids
   secret_id = each.value

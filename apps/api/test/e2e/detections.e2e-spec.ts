@@ -7,7 +7,7 @@ describe('Detection HTTP API', () => {
   const unclassified = (classificationStatus: 'UNKNOWN' | 'NO_ANIMAL') =>
     ({ classificationStatus, speciesLabel: null, confidence: null }) as const;
 
-  /** One detection of each status, the identified one with an image. */
+  /** One detection of each status, the identified one with an image */
   async function createOneOfEach() {
     return {
       identified: await api.createDetection({ imageKey: 'captures/a.jpg' }),
@@ -33,7 +33,7 @@ describe('Detection HTTP API', () => {
       .get(`/api/v1/detections/${identified.id}`)
       .expect(200);
 
-    // toStrictEqual on the whole body: any extra key fails the test.
+    // toStrictEqual on the whole body: any extra key fails the test
     expect(list.body).toStrictEqual({
       items: [publicViewOf(identified)],
       page: 1,

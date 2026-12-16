@@ -1,6 +1,4 @@
-# PLG observability stack (Prometheus, Loki, Grafana + Alloy), layered on top of compose.yaml.
-# From the repo root:  OBS_DIR=./deploy/observability docker compose -f compose.yaml -f deploy/compose.observability.yaml up -d
-# From deploy/:        docker compose -f compose.yaml -f compose.observability.yaml up -d
+# Overlay on compose.yaml: from the repo root, set OBS_DIR=./deploy/observability
 x-logging: &default-logging
   driver: json-file
   options:
@@ -33,7 +31,6 @@ services:
     image: grafana/alloy:v1.23.0
     command: ["run", "/etc/alloy/config.alloy"]
     environment:
-      # Compose project whose container logs are shipped (see config.alloy).
       OBS_COMPOSE_PROJECT: ${OBS_COMPOSE_PROJECT:-wildlife-monitor}
     volumes:
       - ${OBS_DIR:-./observability}/config.alloy:/etc/alloy/config.alloy:ro
@@ -50,7 +47,7 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
-      # Read by the PostgreSQL datasource provisioning file.
+      # Read by the datasource provisioning file
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASS: ${POSTGRES_PASS:?Set POSTGRES_PASS in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}

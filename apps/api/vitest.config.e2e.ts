@@ -5,8 +5,7 @@ export default defineConfig({
   test: {
     globals: true,
     include: ['test/e2e/**/*.e2e-spec.ts'],
-    // All files share one database, and list endpoints read every row, so
-    // parallel files race with each other's cleanup.
+    // Files share one database and list endpoints read every row, so parallel files race on cleanup
     fileParallelism: false,
   },
 });

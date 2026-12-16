@@ -56,7 +56,7 @@ export function useTestApp() {
 
   afterEach(async () => {
     try {
-      // Sessions go with their users (onDelete: Cascade).
+      // Sessions go with their users (onDelete: Cascade)
       if (prisma && userIds.length) {
         await prisma.user.deleteMany({ where: { id: { in: userIds } } });
       }
@@ -125,7 +125,7 @@ export function useTestApp() {
     ).body;
   }
 
-  /** A staff user, returned as the API shows it. */
+  /** A staff user, returned as the API shows it */
   async function createUser() {
     const user = await prisma.user.create({
       data: {
@@ -151,7 +151,7 @@ export function useTestApp() {
       .post('/api/v1/auth/login')
       .send({ email, password });
 
-  /** Signs in a new user. Login allows 5 calls per test. */
+  /** Signs in a new user. Login allows 5 calls per test */
   async function createSession() {
     const user = await createUser();
     const response = await login(user.email).expect(200);

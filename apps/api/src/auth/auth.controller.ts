@@ -30,7 +30,7 @@ export const LOGIN_WINDOW_MS = 60_000;
 
 @Controller('auth')
 export class AuthController {
-  // Read once, so an invalid COOKIE_SECURE fails at startup.
+  // Read once, so an invalid COOKIE_SECURE fails at startup
   private readonly cookieOptions = sessionCookieOptions();
 
   constructor(private readonly authService: AuthService) {}

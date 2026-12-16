@@ -9,10 +9,7 @@ import {
   type AuthenticatedRequest,
 } from './authenticated-request.js';
 
-/**
- * For public routes that answer signed-in users differently. It never rejects:
- * without a valid session, request.user stays undefined.
- */
+/** For public routes that answer signed-in users differently: never rejects, request.user stays undefined without a session */
 @Injectable()
 export class OptionalSessionGuard implements CanActivate {
   constructor(private readonly authService: AuthService) {}

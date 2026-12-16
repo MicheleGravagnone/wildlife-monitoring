@@ -39,7 +39,7 @@ export class ServiceTokenGuard implements CanActivate {
   };
 
   constructor(private readonly reflector: Reflector) {
-    // One shared value would let either service use the other's routes.
+    // One shared value would let either service use the other's routes
     if (this.digests.provisioning.equals(this.digests.ingestion)) {
       throw new Error('PROVISIONING_TOKEN and INGESTION_TOKEN must differ');
     }

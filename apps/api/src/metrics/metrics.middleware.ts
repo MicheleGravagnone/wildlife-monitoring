@@ -17,9 +17,7 @@ export class MetricsMiddleware implements NestMiddleware {
     const start = process.hrtime.bigint();
     res.on('finish', () => {
       const elapsed = process.hrtime.bigint() - start;
-      // req.route is the matched route template (not the URL), so ids in
-      // paths do not explode label cardinality. On a 404 it is only this
-      // middleware's own wildcard route, which is not a real endpoint.
+      // req.route is the route template, not the URL, so ids do not explode label cardinality
       const path: string | undefined = req.route?.path;
       const route = path && !path.includes('*') ? path : 'unmatched';
       this.metrics.recordHttpRequest(

@@ -24,7 +24,7 @@ step = @printf '\n$(BOLD)$(CYAN)==> %s$(RESET)\n' '$(1)'
 ok   = @printf '$(GREEN)✔ %s$(RESET)\n' '$(1)'
 warn = @printf '$(YELLOW)! %s$(RESET)\n' '$(1)'
 
-# Base stack plus observability, so Compose knows every service and `down` leaves no orphans.
+# Base stack plus observability, so `down` leaves no orphans
 OBS = OBS_DIR=./deploy/observability docker compose -f compose.yaml -f deploy/compose.observability.yaml
 
 STATUS = docker compose --profile app ps -a --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
@@ -63,11 +63,7 @@ dev-api: up ## Run only the API with hot reload
 dev-web: ## Run only the frontend (uses the mock API by default)
 	$(call prefixed,web,npm run dev:web)
 
-# `up` is a prerequisite, so the database is running and healthy before anything else.
-# The recipe is one shell command (joined with `\`) so the variables loaded from .env
-# are still set in the later steps; `$$` passes a literal `$` to the shell.
-# The guard keeps tests away from the development database. `migrate deploy` creates
-# the test database if it is missing.
+# One shell command (joined with `\`) so variables from .env stay set; the guard keeps tests off the development database
 test-e2e: up ## Run the end-to-end tests against the test database
 	$(call step,Preparing the test database)
 	@set -e; set -a; . ./.env; set +a; \
@@ -79,9 +75,7 @@ test-e2e: up ## Run the end-to-end tests against the test database
 	DATABASE_URL="$$TEST_DATABASE_URL" npm run db:migrate:deploy; \
 	npm run test:e2e
 
-# One-off containers run with `compose run`, not as part of `up --wait`: `--wait` reports a
-# one-off that exits while it is watching as a failure, even with exit code 0, and never checks
-# one that exits after it returns. `run` returns the container's real exit code.
+# One-offs use `compose run`, not `up --wait`, which reports a one-off that exits as a failure even with exit code 0
 up: ## Start PostgreSQL, RabbitMQ and the GCS emulator, then create the RabbitMQ topology and the bucket
 	$(call step,Starting base services)
 	@docker compose up -d --wait db rabbitmq gcs

@@ -12,7 +12,7 @@ import { MetricsModule } from './metrics/metrics.module.js';
 
 @Module({
   imports: [
-    // Only routes that use ThrottlerGuard are limited.
+    // Only routes that use ThrottlerGuard are limited
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 5 }]),
     AuthModule,
     SensorsModule,

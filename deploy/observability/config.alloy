@@ -1,22 +1,18 @@
-// Find every container on the local Docker daemon.
 discovery.docker "containers" {
   host = "unix:///var/run/docker.sock"
 }
 
-// Turn Docker metadata into Loki labels.
 discovery.relabel "containers" {
   targets = discovery.docker.containers.targets
 
-  // Only ship logs of this project's containers: the daemon may run others.
-  // The name comes from the environment because Compose derives it from the
-  // directory (wildlife-monitor locally, deploy on the VM).
+  // Keep only this project's containers: its name differs per host, so it comes from the env
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
     regex         = sys.env("OBS_COMPOSE_PROJECT")
     action        = "keep"
   }
 
-  // Container names come as "/name": drop the leading slash.
+  // Container names come as "/name": drop the slash
   rule {
     source_labels = ["__meta_docker_container_name"]
     regex         = "/(.*)"

@@ -60,7 +60,7 @@ export class DetectionsService {
   getAllPublic(
     dto: ListDetectionsQueryDto,
   ): Promise<DetectionPage<PublicDetection>> {
-    // One filter for both queries, so `total` cannot count hidden records.
+    // One filter for both queries, so `total` cannot count hidden records
     const where = {
       classificationStatus: 'IDENTIFIED',
     } satisfies Prisma.DetectionWhereInput;
@@ -92,7 +92,7 @@ export class DetectionsService {
     );
   }
 
-  /** Returns null when the detection is missing or not IDENTIFIED. */
+  /** Returns null when the detection is missing or not IDENTIFIED */
   async getOnePublic(id: UUID): Promise<PublicDetection | null> {
     const record = await this.prisma.detection.findUnique({
       where: { id, classificationStatus: 'IDENTIFIED' },
@@ -130,7 +130,7 @@ export class DetectionsService {
     return { items: rows.map((row) => toView(row)), page, pageSize, total };
   }
 
-  /** Returns null when the detection does not exist or has no image. */
+  /** Returns null when the detection does not exist or has no image */
   async getImageUrl(id: UUID): Promise<SignedImageUrl | null> {
     const detection = await this.prisma.detection.findUnique({
       where: { id },

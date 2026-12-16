@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-// Lowercased because Postgres returns UUIDs in lowercase: a retry sent in
-// uppercase must still compare equal to the stored row.
+// Lowercased because Postgres returns UUIDs in lowercase, so a retry in uppercase still matches
 const uuid = z.uuid().toLowerCase();
 
 export const createCaptureSchema = z.strictObject({
