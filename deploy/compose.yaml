@@ -69,7 +69,7 @@ services:
       PROVISIONING_TOKEN: ${PROVISIONING_TOKEN:?Set PROVISIONING_TOKEN in .env}
       INGESTION_TOKEN: ${INGESTION_TOKEN:?Set INGESTION_TOKEN in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      # One proxy (nginx in web) sits in front, so the client IP is the last X-Forwarded-For entry
+      # Stays 1 behind the GCP ALB: nginx real_ip rewrites its remote address to the client IP from X-Client-IP, so the last X-Forwarded-For entry it appends is the client
       TRUST_PROXY_HOPS: 1
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
       RABBITMQ_URL: amqp://api:${RABBITMQ_API_PASS}@rabbitmq:5672

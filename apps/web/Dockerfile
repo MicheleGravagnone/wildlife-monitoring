@@ -26,6 +26,7 @@ ENV API_UPSTREAM=http://api:3000
 
 COPY apps/web/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
+COPY apps/web/nginx/proxy-api.conf /etc/nginx/snippets/proxy-api.conf
 COPY --from=builder /app/apps/web/dist /usr/share/nginx/html
 
 EXPOSE 8080
