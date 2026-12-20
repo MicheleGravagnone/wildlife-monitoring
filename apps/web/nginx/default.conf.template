@@ -27,6 +27,15 @@ server {
         include /etc/nginx/snippets/proxy-api.conf;
     }
 
+    # Camera JPEGs go up to 5 MB (MAX_IMAGE_BYTES in the API), above nginx's 1 MB default.
+    # Exact match, so every other route keeps the small default. Repeats headers and proxy settings like login
+    location = /api/v1/captures {
+        client_max_body_size 6m;
+        include /etc/nginx/snippets/security-headers.conf;
+        set $api_upstream ${API_UPSTREAM};
+        include /etc/nginx/snippets/proxy-api.conf;
+    }
+
     location /api/ {
         include /etc/nginx/snippets/security-headers.conf;
         set $api_upstream ${API_UPSTREAM};
