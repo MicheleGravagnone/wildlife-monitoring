@@ -33,7 +33,7 @@ nginx sends a strict Content-Security-Policy and other security headers on every
 
 ## Mock API
 
-Most endpoints the frontend uses exist only in [docs/openapi.yaml](../../docs/openapi.yaml) so far, so by default the app answers them itself with a mock API (`src/mocks`). The mock serves deterministic sample data, and new sightings keep arriving while the app is open. Any email and password sign in to the mock. Set `VITE_API_MOCKS=false` to use the real API instead.
+The frontend relies on endpoints (statistics, the live stream, sensor health, pipeline status) that are still marked `x-status: planned` in [docs/openapi.yaml](../../docs/openapi.yaml), so by default the app answers them itself with a mock API (`src/mocks`). The mock serves deterministic sample data, and new sightings keep arriving while the app is open. Any email and password sign in to the mock. Set `VITE_API_MOCKS=false` to use the real API instead.
 
 - `?mocks=inpage` mocks requests in the page instead of through a service worker. The app falls back to this automatically if the worker can't start.
 - `?mockUser=staff` starts the mock signed in.

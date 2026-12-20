@@ -8,11 +8,18 @@ The repository uses npm workspaces. Root scripts (`npm run build`, `npm test`, `
 apps/
   api/                    NestJS API (workspace @wildlife-monitor/api)
     src/
-      main.ts             Application bootstrap, validation, Swagger
+      main.ts             Application bootstrap, validation, Swagger (not in production)
       app.module.ts       Feature composition
+      auth/               Sessions, login, password hashing, service-token guards
       sensors/            Physical device registration and lookup
       deployments/        Fixed installations and locations
-      detections/         Classified capture events
+      captures/           Photo upload: stores the image and queues it for the AI worker
+      detections/         Classified capture events, response views, queue consumer
+      storage/            Google Cloud Storage uploads and signed URLs
+      rabbitmq/           Broker connection, publishing and consuming
+      health/             Readiness check
+      metrics/            Prometheus metrics
+      cli/                Command to create staff users
       prisma/             Shared database provider and lifecycle
     prisma/               Schema and versioned migrations
     test/                 HTTP tests and shared test support
@@ -27,10 +34,13 @@ apps/
       components/         Bubbles, drawers, dropdowns and other shared UI
       lib/                Species and park reference data, time and sun helpers
     public/assets/        Colour-graded photographs and their credits
+    nginx/                Production nginx config: /api proxy, rate limit, security headers
+    Dockerfile            Builds the app and serves it with nginx
 services/
   ai/                     Dockerized SpeciesNet worker, Dockerfile, and pytest unit tests
-deploy/                   Production Compose files, secrets script, database backup, systemd units
-infra/                    Terraform for the Google Cloud infrastructure
+deploy/                   Production Compose files, observability config, secrets script, database backup, systemd units
+infra/                    Terraform for the Google Cloud infrastructure (VM, load balancer, buckets, IAM, secrets)
+.github/workflows/        CI: checks, tests, Terraform validation, image builds and publishing
 docs/                     Domain rules, API contracts, diagrams, and wireframes
 compose.yaml              Local stack: PostgreSQL, RabbitMQ, GCS emulator, migrations, API, AI worker
 Makefile                  Setup and day-to-day commands; run `make` to list them
@@ -40,7 +50,7 @@ Makefile                  Setup and day-to-day commands; run `make` to list them
 
 - Unit tests (`*.spec.ts`) live next to their implementation. `test/e2e/` contains HTTP tests grouped by feature; `test/support/` contains their shared setup.
 - Feature modules depend on the Prisma module directly, without dependencies on unrelated feature modules.
-- Prisma is the source of persistence model types; input DTOs define request validation. Explicit public response DTOs will be introduced with access controls.
+- Prisma is the source of persistence model types; input DTOs define request validation. Detection responses are built by the view mappers in `detections/detection-views.ts`, which list every field explicitly, so a new column stays private until it is added there.
 
 ## Staff users
 
@@ -98,4 +108,4 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and on pushes 
 - database-backed HTTP tests against PostgreSQL;
 - AI worker unit tests;
 - Terraform formatting and validation for `infra/`;
-- Docker image builds for every service, and publishing to GitHub Container Registry on `main`.
+- Docker image builds for every service, and publishing to GitHub Container Registry on `main` (tagged with the commit SHA).

@@ -22,6 +22,7 @@ make dev
 | `make test-e2e` | Run the end-to-end tests on the test database                              |
 | `make up`       | Start the base services and wait until they are healthy                    |
 | `make stack`    | Build and start the full containerized stack                               |
+| `make obs-up`   | Start Prometheus, Loki, Alloy and Grafana (`make obs-down` stops them)     |
 | `make status`   | Every container with its state, health, and ports                          |
 | `make logs`     | Follow logs of all services, or one with `make logs s=api`                 |
 | `make down`     | Stop all containers; data in volumes is kept                               |
@@ -29,7 +30,7 @@ make dev
 
 Set `NO_COLOR=1` to turn off coloured output.
 
-The API is available at <http://localhost:3000>; Swagger UI is at <http://localhost:3000/api/docs>. Resource routes are versioned under `/api/v1`: `/api/v1/sensors`, `/api/v1/deployments`, and `/api/v1/detections`.
+The API is available at <http://localhost:3000>; Swagger UI is at <http://localhost:3000/api/docs>. Resource routes are versioned under `/api/v1`, for example `/api/v1/sensors`, `/api/v1/detections`, and `/api/v1/auth/login`. Most routes need a staff session or a service token: see [API contract and status](api-contract.md) and, to sign in, [Staff users](development.md#staff-users).
 
 ## Without Make
 
@@ -74,6 +75,15 @@ On first startup the AI worker downloads the SpeciesNet model weights into the p
 | `migrate`       | `app`   | One-off: applies pending Prisma migrations                                | none                                                                                   |
 | `api`           | `app`   | NestJS API                                                                | <http://localhost:3000>                                                                |
 | `ai`            | `app`   | AI inference worker                                                       | none                                                                                   |
+
+`make obs-up` adds the observability containers from `deploy/compose.observability.yaml`. Prometheus only sees the API when it runs in a container (`make stack`), not under `make dev`:
+
+| Service      | Purpose                                         | Address                                                                   |
+| ------------ | ----------------------------------------------- | ------------------------------------------------------------------------- |
+| `prometheus` | Scrapes the API and RabbitMQ metrics            | none                                                                      |
+| `loki`       | Stores container logs                           | none                                                                      |
+| `alloy`      | Collects container logs and sends them to Loki  | none                                                                      |
+| `grafana`    | Dashboards over Prometheus, Loki and PostgreSQL | <http://localhost:3001> (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) |
 
 Published ports are bound to `127.0.0.1`, so the services are reachable only from your machine. The `full` profile currently starts the same services as `app`.
 

@@ -4,9 +4,9 @@ The machine-readable contract for implemented and planned routes is [openapi.yam
 
 ## Implemented
 
-The API currently exposes unauthenticated `GET /<resource>`, `GET /<resource>/:id`, and `POST /<resource>` for `sensors`, `deployments`, and `detections`. Records persist in PostgreSQL through Prisma. Unknown lookup IDs return `404`; malformed UUIDs and invalid DTOs return `400`. Unknown input properties are rejected. Unique constraint violations on creation return `409`.
+The API exposes `GET /<resource>`, `GET /<resource>/:id`, and `POST /<resource>` for `sensors`, `deployments`, and `detections`. [API endpoints](#api-endpoints) lists who may call each route. Records persist in PostgreSQL through Prisma. Unknown lookup IDs return `404`; malformed UUIDs and invalid DTOs return `400`. Unknown input properties are rejected. Unique constraint violations on creation return `409`.
 
-Responses currently serialize full Prisma records, including `imageKey` and `captureId` for detections. `captureId` is read-only: it is `null` unless a detection is linked to a capture, and `POST` rejects it. Dates serialize as ISO 8601 strings. Classification input and output use Prisma enum names: `IDENTIFIED`, `UNKNOWN`, and `NO_ANIMAL`; the lowercase values in the domain model are database mappings.
+Sensor and deployment routes return the stored record. Detection reads use a public or an authenticated view, so `imageKey` never leaves the server; `POST /detections` returns the full record to the ingestion service. `captureId` is read-only: it is `null` unless a detection is linked to a capture, and `POST` rejects it. Dates serialize as ISO 8601 strings. Classification input and output use Prisma enum names: `IDENTIFIED`, `UNKNOWN`, and `NO_ANIMAL`; the lowercase values in the domain model are database mappings.
 
 `GET /api/v1/health` is a public readiness check. It pings PostgreSQL and returns `200` with `{"status":"ok"}` when the database is reachable, or `503` with `{"status":"error"}` when it isn't. In both cases `details` lists each component as `up` or `down`. Failure messages are logged and never returned. Compose health checks use it to start dependent services only once the API can reach its database. Plain Docker does not restart unhealthy containers, so checking dependencies here doesn't cause restart loops during a database outage. An orchestrator that restarts on failed checks would need a separate liveness endpoint that checks only the process.
 
@@ -20,22 +20,25 @@ Resource routes are versioned in the URI under `/api/v1` (for example `GET /api/
 
 ## API endpoints
 
-The API will expose the following endpoints:
+The API exposes the following endpoints:
 
 - `GET /api/v1/sensors`: lists physical Sensors; user authentication required.
 - `GET /api/v1/sensors/:id`: returns a physical Sensor; user authentication required.
 - `GET /api/v1/detections`: lists detections using the public or authenticated response view, depending on the caller's session.
 - `GET /api/v1/detections/:id`: returns a detection using the appropriate response view. Records excluded from the public view return `404` to unauthenticated callers.
-- `GET /api/v1/detections/:id/image`: returns a short-lived image URL; user authentication required. Returns `404` if no image is available.
 - `GET /api/v1/deployments`: lists Deployments; user authentication required.
 - `GET /api/v1/deployments/:id`: returns a Deployment; user authentication required.
 - `POST /api/v1/deployments`: registers a new immutable installation for an existing Sensor; provisioning service credentials required.
 - `POST /api/v1/sensors`: registers a new immutable physical Sensor; provisioning service credentials required.
 - `GET /api/v1/detections/:id/image`: returns `{ url, expiresAt }` for the detection's image, or `404` when the detection or its image is missing. The URL expires after 15 minutes (the local emulator's URL is unsigned and does not expire). User authentication required.
 - `POST /api/v1/captures`: accepts raw captured image uploads (multipart/form-data) with capture metadata (`eventId`, `deploymentId`, `capturedAt`); persists to object storage, enqueues an inference task to RabbitMQ, and returns `202 Accepted`; ingestion service credentials required.
+- `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`: staff sign-in, sign-out and current user, described below.
+- `GET /metrics`: Prometheus metrics, served at the root without the `/api` prefix. Only Prometheus reaches it: the production nginx answers `404` for it.
 - `POST /api/v1/detections`: creates an immutable classified capture event directly; ingestion service credentials required. In the asynchronous capture workflow, this persistence step is handled internally by consuming the `detections.classified` queue.
 
 There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or detections.
+
+Operations marked `x-status: planned` in [openapi.yaml](openapi.yaml) are not implemented yet: the statistics routes (`/stats/*`), the live detection stream (`/detections/stream`), sensor health and heartbeats (`/sensors/health`, `/sensors/{id}/health`, `/heartbeats`), and the staff pipeline views (`/system/pipeline`, `/system/dead-letters`).
 
 ## Asynchronous messaging contract (RabbitMQ / AMQP)
 

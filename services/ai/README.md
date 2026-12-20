@@ -11,7 +11,7 @@ A RabbitMQ worker that runs Google's [SpeciesNet](https://github.com/google/came
 
 Malformed messages are rejected without requeue so they reach the dead-letter queue. Transient failures are requeued, the worker reconnects to RabbitMQ when the connection drops, and it shuts down cleanly on SIGTERM and SIGINT.
 
-The message formats are specified in [the capture queue contract](../../docs/api-contract.md#queue-capturesraw). The API's capture upload route and RabbitMQ consumer are still planned, so the worker can currently be exercised with a message matching that contract. For a step-by-step Windows/PowerShell smoke test with local `.webp` images, see [the local SpeciesNet pipeline test guide](../../docs/local-ai-pipeline-test.md).
+The message formats are specified in [the capture queue contract](../../docs/api-contract.md#queue-capturesraw). The API's `POST /api/v1/captures` route publishes these jobs and its consumer stores the results, so the worker runs as part of the whole stack. To exercise it alone, publish a message matching that contract. For a step-by-step Windows/PowerShell smoke test with local `.webp` images, see [the local SpeciesNet pipeline test guide](../../docs/local-ai-pipeline-test.md).
 
 ## Configuration
 
