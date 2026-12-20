@@ -98,3 +98,19 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
 }
+
+model DeadLetter {
+  id             String   @id @default(uuid()) @db.Uuid
+  queue          String
+  // Hash of queue + death time + payload: a redelivered copy gets the same value
+  fingerprint    String   @unique
+  deadLetteredAt DateTime @db.Timestamptz(3)
+  eventId        String?  @db.Uuid
+  deploymentId   String?
+  reason         String
+  attempts       Int
+  payload        String
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([deadLetteredAt, id])
+}
