@@ -5,7 +5,11 @@ import {
   DETECTIONS_CLASSIFIED_DLQ,
 } from '../rabbitmq/rabbitmq.constants.js';
 import type { RabbitmqService } from '../rabbitmq/rabbitmq.service.js';
-import { DeadLettersConsumer } from './dead-letters.consumer.js';
+import type { MetricsService } from '../metrics/metrics.service.js';
+import {
+  DeadLettersConsumer,
+  REQUEUE_DELAY_MS,
+} from './dead-letters.consumer.js';
 import type { DeadLettersService } from './dead-letters.service.js';
 
 const msg = {
@@ -16,6 +20,7 @@ const msg = {
 describe('DeadLettersConsumer', () => {
   const service = { store: vi.fn() };
   const rabbitmq = { consume: vi.fn() };
+  const metrics = { recordDeadLetter: vi.fn() };
   const channel = { ack: vi.fn(), nack: vi.fn() };
   const ch = channel as unknown as ConfirmChannel;
   let consumer: DeadLettersConsumer;
@@ -27,6 +32,7 @@ describe('DeadLettersConsumer', () => {
     consumer = new DeadLettersConsumer(
       service as unknown as DeadLettersService,
       rabbitmq as unknown as RabbitmqService,
+      metrics as unknown as MetricsService,
     );
   });
 
@@ -34,13 +40,20 @@ describe('DeadLettersConsumer', () => {
     vi.restoreAllMocks();
   });
 
-  it('subscribes to both dead-letter queues', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('subscribes to both dead-letter queues with a small prefetch', () => {
     consumer.onApplicationBootstrap();
 
     expect(rabbitmq.consume.mock.calls.map(([queue]) => queue)).toEqual([
       CAPTURES_RAW_DLQ,
       DETECTIONS_CLASSIFIED_DLQ,
     ]);
+    expect(
+      rabbitmq.consume.mock.calls.map(([, , prefetch]) => prefetch),
+    ).toEqual([2, 2]);
   });
 
   it.each([
@@ -61,12 +74,31 @@ describe('DeadLettersConsumer', () => {
     expect(channel.nack).not.toHaveBeenCalled();
   });
 
-  it('requeues, and never drops, the message when the database fails', async () => {
-    service.store.mockRejectedValue(new Error('db down'));
+  it('counts a new dead letter but not a duplicate delivery', async () => {
+    service.store.mockResolvedValueOnce({ created: true });
+    service.store.mockResolvedValueOnce({ created: false });
 
     await consumer.handleMessage(CAPTURES_RAW_DLQ, msg, ch);
+    await consumer.handleMessage(CAPTURES_RAW_DLQ, msg, ch);
 
+    expect(metrics.recordDeadLetter).toHaveBeenCalledExactlyOnceWith(
+      CAPTURES_RAW_DLQ,
+      'other',
+    );
+  });
+
+  it('waits before requeueing, and never drops, the message when the database fails', async () => {
+    vi.useFakeTimers();
+    service.store.mockRejectedValue(new Error('db down'));
+
+    const handled = consumer.handleMessage(CAPTURES_RAW_DLQ, msg, ch);
+    await vi.advanceTimersByTimeAsync(REQUEUE_DELAY_MS - 1);
+    expect(channel.nack).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    await handled;
     expect(channel.nack).toHaveBeenCalledExactlyOnceWith(msg, false, true);
     expect(channel.ack).not.toHaveBeenCalled();
+    expect(metrics.recordDeadLetter).not.toHaveBeenCalled();
   });
 });

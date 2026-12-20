@@ -1586,7 +1586,7 @@ components:
           {
             type: integer,
             minimum: 1,
-            description: 'How many times RabbitMQ dead-lettered it for that reason.',
+            description: 'Failed deliveries RabbitMQ counted (`x-delivery-count`), at least 1.',
           }
 
     DeadLetterPage:

@@ -1,4 +1,5 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query, UseInterceptors } from '@nestjs/common';
+import { PerUserResponseInterceptor } from '../auth/per-user-response.interceptor.js';
 import { RequireSession } from '../auth/require-session.decorator.js';
 import {
   DeadLettersService,
@@ -15,6 +16,7 @@ export class DeadLettersController {
 
   @Get()
   @RequireSession()
+  @UseInterceptors(PerUserResponseInterceptor)
   list(
     @Query({ schema: listDeadLettersQuerySchema }) dto: ListDeadLettersQueryDto,
   ): Promise<DeadLetterPage> {
