@@ -1,0 +1,13 @@
+[Unit]
+Description=Wildlife Monitor database backup to GCS
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# Only the non-secret config goes into the unit's environment. docker compose still reads
+# deploy/.env on its own (WorkingDirectory below), so this is least privilege for systemd,
+# not isolation from the secrets
+EnvironmentFile=/opt/wildlife-monitor/deploy/.env.config
+WorkingDirectory=/opt/wildlife-monitor/deploy
+ExecStart=/opt/wildlife-monitor/deploy/backup-db.sh
