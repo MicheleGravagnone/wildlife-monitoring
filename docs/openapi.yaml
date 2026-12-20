@@ -833,12 +833,12 @@ paths:
     get:
       tags: [system]
       operationId: listDeadLetters
-      x-status: planned
-      summary: Dead-lettered captures
+      x-status: implemented
+      summary: Dead-lettered messages
       description: |
-        Messages that reached `captures.dlq`. The backend consumes the DLQ
-        and stores each message as a record, so it can list them without
-        touching the queue. Newest first.
+        Messages that reached `captures.raw.dlq` or `detections.classified.dlq`.
+        The backend consumes both queues and stores each message as a record,
+        so it can list them without touching the queue. Newest first.
       security:
         - sessionCookie: []
       parameters:
@@ -1555,9 +1555,15 @@ components:
 
     DeadLetter:
       type: object
-      required: [id, deadLetteredAt, eventId, deviceId, reason, attempts]
+      required: [id, queue, deadLetteredAt, eventId, deviceId, reason, attempts]
       properties:
         id: { type: string, format: uuid }
+        queue:
+          {
+            type: string,
+            description: 'The dead-letter queue the message came from.',
+            examples: [captures.raw.dlq],
+          }
         deadLetteredAt: { type: string, format: date-time }
         eventId:
           {
@@ -1565,10 +1571,23 @@ components:
             format: uuid,
             description: '`null` when the payload was unreadable.',
           }
-        deviceId: { type: [string, 'null'] }
+        deviceId:
+          {
+            type: [string, 'null'],
+            description: '`null` when the payload had no known deployment.',
+          }
         reason:
-          { type: string, examples: [imageKey not found in object storage] }
-        attempts: { type: integer, minimum: 1 }
+          {
+            type: string,
+            description: "RabbitMQ's death reason (`rejected`, `delivery_limit`), or `unknown`.",
+            examples: [delivery_limit],
+          }
+        attempts:
+          {
+            type: integer,
+            minimum: 1,
+            description: 'How many times RabbitMQ dead-lettered it for that reason.',
+          }
 
     DeadLetterPage:
       allOf:

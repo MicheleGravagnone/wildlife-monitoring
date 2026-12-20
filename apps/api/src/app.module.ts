@@ -8,6 +8,7 @@ import { HealthModule } from './health/health.module.js';
 import { RabbitmqModule } from './rabbitmq/rabbitmq.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { CapturesModule } from './captures/captures.module.js';
+import { DeadLettersModule } from './dead-letters/dead-letters.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
 
 @Module({
@@ -23,6 +24,7 @@ import { MetricsModule } from './metrics/metrics.module.js';
     StorageModule,
     CapturesModule,
     MetricsModule,
+    DeadLettersModule,
   ],
 })
 export class AppModule {}

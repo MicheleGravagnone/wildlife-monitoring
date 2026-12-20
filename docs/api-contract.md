@@ -38,7 +38,7 @@ The API exposes the following endpoints:
 
 There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or detections.
 
-Operations marked `x-status: planned` in [openapi.yaml](openapi.yaml) are not implemented yet: the statistics routes (`/stats/*`), the live detection stream (`/detections/stream`), sensor health and heartbeats (`/sensors/health`, `/sensors/{id}/health`, `/heartbeats`), and the staff pipeline views (`/system/pipeline`, `/system/dead-letters`).
+Operations marked `x-status: planned` in [openapi.yaml](openapi.yaml) are not implemented yet: the statistics routes (`/stats/*`), the live detection stream (`/detections/stream`), sensor health and heartbeats (`/sensors/health`, `/sensors/{id}/health`, `/heartbeats`), and the staff pipeline view (`/system/pipeline`). `GET /system/dead-letters` is implemented and requires a session.
 
 ## Asynchronous messaging contract (RabbitMQ / AMQP)
 
@@ -112,3 +112,5 @@ Published by the AI inference worker upon model evaluation.
 ### Dead-Letter Exchange (DLX): `wildlife.dlx`
 
 Malformed payloads, missing object-storage blobs, or repeated inference failures are dead-lettered to `wildlife.dlx`, either immediately or after the delivery limit is exceeded, without blocking the primary ingestion queues. The message keeps its original routing key, so failures from `captures.raw` land in `captures.raw.dlq` and failures from `detections.classified` land in `detections.classified.dlq`.
+
+The API consumes both dead-letter queues and stores every message in the `DeadLetter` table, with the raw payload kept as text, the reason, count and time read from RabbitMQ's `x-death` header, and `eventId` and `deploymentId` read from the payload when it parses. Unreadable payloads are stored too, with `null` ids. A message is acknowledged only after its row is saved, and a database failure requeues it. A redelivered copy of the same dead letter is recognised by a fingerprint and not stored twice. `GET /system/dead-letters` lists the rows, newest first.
