@@ -5,6 +5,17 @@ resource "google_compute_instance" "wildlife" {
   tags                      = [local.vm_network_tag]
   allow_stopping_for_update = true
 
+  # SSH access is granted by IAM roles (roles/compute.osLogin) instead of keys in metadata
+  metadata = {
+    enable-oslogin = "TRUE"
+  }
+
+  shielded_instance_config {
+    enable_secure_boot          = true
+    enable_vtpm                 = true
+    enable_integrity_monitoring = true
+  }
+
   boot_disk {
     initialize_params {
       image = "debian-cloud/debian-12"
