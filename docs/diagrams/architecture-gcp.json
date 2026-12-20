@@ -1,0 +1,72 @@
+{
+  "title": "Wildlife Monitor system architecture on Google Cloud",
+  "description": "ESP32 camera traps and browsers reach a global HTTPS load balancer, which forwards to nginx on a Compute Engine VM running Docker Compose. nginx proxies to the NestJS API, which stores data in PostgreSQL, uploads images to Cloud Storage and publishes captures to RabbitMQ. The Python AI service consumes captures, reads images from Cloud Storage and publishes classifications back. A systemd timer dumps PostgreSQL to a backups bucket every six hours. Secrets come from Secret Manager. Prometheus, Loki, Alloy and Grafana provide observability.",
+  "width": 1440,
+  "height": 850,
+  "footer": "Solid arrows: runtime traffic.  Dashed: deploy-time configuration.  Browsers load photos straight from Cloud Storage through 15-minute signed URLs.",
+
+  "groups": [
+    { "id": "gcp", "x": 215, "y": 50, "w": 1195, "h": 740, "label": "Google Cloud project", "icon": "cloud", "color": "#4285F4", "fill": "#fbfcfe" },
+    { "id": "vm", "x": 440, "y": 96, "w": 700, "h": 664, "label": "Compute Engine VM · Debian 12 · Docker Compose · private IP (IAP SSH, Cloud NAT)", "icon": "server" },
+    { "id": "rabbitmq", "x": 660, "y": 300, "w": 220, "h": 200, "label": "RabbitMQ", "icon": "queue", "color": "#ff6600", "fill": "#fff", "tab": "bottom" },
+    { "id": "obs", "x": 460, "y": 560, "w": 660, "h": 170, "label": "Observability overlay", "icon": "pulse", "color": "#e6522c", "fill": "#fff" }
+  ],
+
+  "nodes": [
+    { "id": "sensor", "x": 30, "y": 262, "w": 150, "h": 80, "title": "ESP32", "sub": "camera · PIR", "icon": "chip", "color": "#0f766e" },
+    { "id": "browser", "x": 30, "y": 420, "w": 150, "h": 70, "title": "Browser", "sub": "React web app", "icon": "browser", "color": "#475569" },
+    { "id": "lb", "kind": "card", "x": 245, "y": 285, "w": 160, "h": 130, "title": "HTTPS Load Balancer", "sub": "managed certificate|TLS 1.2+ · HSTS|adds X-Client-IP", "icon": "lb", "color": "#4285F4" },
+
+    { "id": "nginx", "x": 460, "y": 140, "w": 150, "h": 70, "title": "nginx", "sub": "SPA + proxy", "icon": "nginx", "color": "#009639" },
+    { "id": "api", "x": 670, "y": 140, "w": 170, "h": 70, "title": "NestJS API", "sub": "auth · validation", "icon": "code", "color": "#E0234E" },
+    { "id": "db", "x": 940, "y": 140, "w": 170, "h": 70, "title": "PostgreSQL 17", "sub": "detections · users", "icon": "db", "color": "#336791" },
+
+    { "id": "q-captures", "kind": "pill", "x": 680, "y": 330, "w": 180, "h": 36, "title": "captures.raw", "icon": "queue", "color": "#ff6600" },
+    { "id": "q-detections", "kind": "pill", "x": 680, "y": 380, "w": 180, "h": 36, "title": "detections.classified", "icon": "queue", "color": "#ff6600" },
+    { "id": "q-dlq", "kind": "pill", "x": 680, "y": 430, "w": 180, "h": 36, "title": "dead-letter queues", "icon": "queue", "color": "#b42318" },
+
+    { "id": "ai", "x": 940, "y": 400, "w": 170, "h": 80, "title": "AI service", "sub": "SpeciesNet", "icon": "ai", "color": "#7c3aed" },
+    { "id": "backup", "x": 940, "y": 255, "w": 170, "h": 70, "title": "Backup timer", "sub": "systemd · every 6 h", "icon": "clock", "color": "#0f766e" },
+
+    { "id": "alloy", "x": 474, "y": 605, "w": 146, "h": 64, "tile": 34, "title": "Alloy", "sub": "container logs", "icon": "funnel", "color": "#f46800" },
+    { "id": "loki", "x": 636, "y": 605, "w": 146, "h": 64, "tile": 34, "title": "Loki", "sub": "log store", "icon": "logs", "color": "#d99200" },
+    { "id": "prom", "x": 798, "y": 605, "w": 146, "h": 64, "tile": 34, "title": "Prometheus", "sub": "API + RabbitMQ", "icon": "pulse", "color": "#e6522c" },
+    { "id": "grafana", "x": 960, "y": 605, "w": 146, "h": 64, "tile": 34, "title": "Grafana", "sub": "localhost :3001", "icon": "chart", "color": "#f46800" },
+
+    { "id": "gcs-captures", "x": 1210, "y": 100, "w": 180, "h": 80, "title": "Cloud Storage", "sub": "captures · private", "icon": "bucket", "color": "#4285F4" },
+    { "id": "gcs-backups", "x": 1210, "y": 255, "w": 180, "h": 70, "title": "Cloud Storage", "sub": "backups · 60 day TTL", "icon": "bucket", "color": "#4285F4" },
+    { "id": "secrets", "x": 1210, "y": 590, "w": 180, "h": 70, "title": "Secret Manager", "sub": "7 secrets", "icon": "key", "color": "#d97706" }
+  ],
+
+  "edges": [
+    { "path": ["sensor.right", "lb.left@0.35"], "label": "HTTPS", "label_at": [186, 296] },
+    { "path": ["browser.right", "lb.left@0.65"], "label": "HTTPS", "label_at": [186, 449] },
+    { "path": ["lb.top", [325, 175], "nginx.left"], "label": "HTTP :80" },
+    { "from": "nginx.right", "to": "api.left" },
+    { "from": "api.right", "to": "db.left", "label": "SQL" },
+
+    { "from": "api.bottom-35", "to": "q-captures.top-50", "label": "publish", "label_at": [712, 262], "label_anchor": "end" },
+    { "path": ["q-detections.left", [650, 398], [650, 235], [690, 235], "api.bottom-65"], "label": "consume", "label_at": [642, 300], "label_anchor": "end" },
+
+    { "path": ["q-captures.right", [910, 348], [910, 416], "ai.left@0.2"], "label": "consume", "label_at": [886, 342], "label_anchor": "middle" },
+    { "path": ["ai.left@0.75", [895, 460], [895, 398], "q-detections.right"], "label": "publish", "label_at": [917, 474], "label_anchor": "middle" },
+
+    { "from": "db.bottom", "to": "backup.top", "label": "pg_dump", "label_at": [1033, 238] },
+    { "from": "backup.right", "to": "gcs-backups.left", "label": "gcloud", "label_at": [1138, 282], "label_anchor": "middle" },
+
+    { "path": ["api.top", [755, 112], [1175, 112], [1175, 140], "gcs-captures.left"], "label": "upload JPEG · sign read URLs", "label_at": [965, 128], "label_anchor": "middle" },
+    { "path": ["ai.right@0.4375", [1175, 435], [1175, 165], "gcs-captures.left@0.8125"], "label": "read", "label_at": [1182, 380] },
+
+    { "from": "alloy.right", "to": "loki.left" },
+    { "path": ["loki.bottom", [709, 692], [1033, 692], "grafana.bottom"] },
+    { "from": "prom.right", "to": "grafana.left" },
+
+    { "from": "vm.right@0.797", "to": "secrets.left", "dashed": true }
+  ],
+
+  "texts": [
+    { "x": 1182, "y": 394, "text": "image" },
+    { "x": 1175, "y": 612, "text": "fetch-secrets", "anchor": "middle" },
+    { "x": 1175, "y": 650, "text": "at deploy", "anchor": "middle" }
+  ]
+}
