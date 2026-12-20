@@ -4,10 +4,9 @@ A monorepo for wildlife monitoring: a NestJS REST API, a React web frontend (Tro
 
 The domain separates physical **sensors**, fixed **deployments**, and classified **detections**, preserving observation locations when a sensor moves. The backend coordinates asynchronous photo capture ingestion with an AI vision service via **RabbitMQ** before persisting immutable observations to PostgreSQL.
 
-![Logical architecture: ESP32 and browser connect over HTTPS to NGINX, which forwards to the backend; the backend stores data in PostgreSQL and images in object storage, pushes captures to a RabbitMQ queue consumed by the AI service, which reads images by key and pushes classifications to a second queue consumed by the backend; both queues dead-letter to a DLQ consumed by the backend](docs/diagrams/architecture-logical.png)
-**TO BE UPDATED AFTER RABBITMQ CHANGES**
+![System architecture on Google Cloud: sensors and browsers reach an HTTPS load balancer, which forwards to nginx and the NestJS API on a Compute Engine VM; the API uses PostgreSQL, Cloud Storage and RabbitMQ, the AI service classifies captures through RabbitMQ, a timer backs up the database to a bucket, and Prometheus, Loki and Grafana provide observability](docs/diagrams/architecture-gcp.svg)
 
-See [Architecture](docs/architecture.md) for the planned AWS deployment and UI wireframes.
+See [Architecture](docs/architecture.md) for the Google Cloud deployment and UI wireframes.
 
 ## Tech stack
 
@@ -58,7 +57,7 @@ Current routes expose full database records. [API contract and status](docs/api-
 | Document                                                         | What it covers                                                 |
 | ---------------------------------------------------------------- | -------------------------------------------------------------- |
 | [Getting started](docs/getting-started.md)                       | Running the stack, Make targets, services, configuration       |
-| [Architecture](docs/architecture.md)                             | System diagrams, AWS deployment plan, wireframes               |
+| [Architecture](docs/architecture.md)                             | System diagram, Google Cloud deployment, wireframes            |
 | [Domain model](docs/domain-model.md)                             | Sensors, deployments, detections, and the rules between them   |
 | [API contract and status](docs/api-contract.md)                  | Route status and the RabbitMQ messaging contract               |
 | [openapi.yaml](docs/openapi.yaml)                                | Machine-readable API contract                                  |

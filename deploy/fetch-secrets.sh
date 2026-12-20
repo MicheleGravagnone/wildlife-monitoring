@@ -45,6 +45,11 @@ for entry in "${secrets[@]}"; do
     echo "Secret $secret_id has more than one line" >&2
     exit 1
   fi
+  # Compose expands $ in .env, and passwords end up raw inside postgresql:// and amqp:// URLs
+  if [[ ! "$value" =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "Secret $secret_id may only contain letters, digits, _ and - (try: openssl rand -hex 24)" >&2
+    exit 1
+  fi
   printf '%s=%s\n' "$var_name" "$value" >> "$tmp_file"
 done
 

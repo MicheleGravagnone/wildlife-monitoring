@@ -1,3 +1,4 @@
+import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { API_PREFIX, configureApp } from './app.setup.js';
@@ -10,6 +11,13 @@ async function bootstrap() {
   app.enableShutdownHooks();
   app.getHttpAdapter().getInstance().disable('x-powered-by');
 
+  // The route map stays private in production
+  if (process.env.NODE_ENV !== 'production') setupSwagger(app);
+
+  await app.listen(process.env.PORT ?? 3000);
+}
+
+function setupSwagger(app: INestApplication): void {
   const config = new DocumentBuilder()
     .setTitle('Torb - Wildlife monitoring')
     .setDescription('Wildlife monitoring project for the city of Łódź')
@@ -28,8 +36,6 @@ async function bootstrap() {
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup(`${API_PREFIX}/docs`, app, documentFactory);
-
-  await app.listen(process.env.PORT ?? 3000);
 }
 
 await bootstrap();

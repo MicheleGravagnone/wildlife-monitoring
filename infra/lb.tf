@@ -41,6 +41,8 @@ resource "google_compute_backend_service" "wildlife" {
   health_checks         = [google_compute_health_check.wildlife.id]
 
   custom_request_headers = ["X-Client-IP: {client_ip_address}"]
+  # Set here and not in nginx, so http://localhost never gets pinned to HTTPS in a browser
+  custom_response_headers = ["Strict-Transport-Security: max-age=31536000; includeSubDomains"]
 
   backend {
     group = google_compute_instance_group.wildlife.id
@@ -64,10 +66,19 @@ resource "google_compute_url_map" "https" {
   default_service = google_compute_backend_service.wildlife.id
 }
 
+resource "google_compute_ssl_policy" "modern" {
+  name            = "wildlife-ssl-policy"
+  profile         = "MODERN"
+  min_tls_version = "TLS_1_2"
+
+  depends_on = [google_project_service.apis["compute.googleapis.com"]]
+}
+
 resource "google_compute_target_https_proxy" "wildlife" {
   name             = "wildlife-https-proxy"
   url_map          = google_compute_url_map.https.id
   ssl_certificates = [google_compute_managed_ssl_certificate.wildlife.id]
+  ssl_policy       = google_compute_ssl_policy.modern.id
 }
 
 resource "google_compute_global_forwarding_rule" "https" {

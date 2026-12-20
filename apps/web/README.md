@@ -29,7 +29,7 @@ Open <http://localhost:8080>. nginx serves the app and forwards `/api` to `API_U
 
 The image is built without the mock API by default, so it needs a real API behind `/api` and ships no fake sign-in. For a self-contained demo, build with `--build-arg VITE_API_MOCKS=true`.
 
-nginx sends a strict Content-Security-Policy and other security headers on every response (`nginx/security-headers.conf`). If you add a new third-party origin (another tile server, analytics, an embed), allow it in that file's policy or the browser will block it. Fonts are bundled from `@fontsource` packages rather than loaded from Google.
+nginx sends a strict Content-Security-Policy and other security headers on every response (`nginx/security-headers.conf`). If you add a new third-party origin (another tile server, analytics, an embed), allow it in that file's policy or the browser will block it. Detection photos are signed `storage.googleapis.com` URLs, so that origin is allowed in `img-src`. Fonts are bundled from `@fontsource` packages rather than loaded from Google.
 
 ## Mock API
 

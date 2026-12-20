@@ -29,6 +29,8 @@ apps/
     public/assets/        Colour-graded photographs and their credits
 services/
   ai/                     Dockerized SpeciesNet worker, Dockerfile, and pytest unit tests
+deploy/                   Production Compose files, secrets script, database backup, systemd units
+infra/                    Terraform for the Google Cloud infrastructure
 docs/                     Domain rules, API contracts, diagrams, and wireframes
 compose.yaml              Local stack: PostgreSQL, RabbitMQ, GCS emulator, migrations, API, AI worker
 Makefile                  Setup and day-to-day commands; run `make` to list them
@@ -95,4 +97,5 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pull requests and on pushes 
 - code quality and unit tests (format, lint, typecheck, build, unit tests, Compose validation);
 - database-backed HTTP tests against PostgreSQL;
 - AI worker unit tests;
+- Terraform formatting and validation for `infra/`;
 - Docker image builds for every service, and publishing to GitHub Container Registry on `main`.
