@@ -2,7 +2,11 @@ import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 import { DETECTIONS_CLASSIFIED_QUEUE } from '../rabbitmq/rabbitmq.constants.js';
 import { RabbitmqService } from '../rabbitmq/rabbitmq.service.js';
-import { DetectionsConsumer } from './detections.consumer.js';
+import {
+  DetectionsConsumer,
+  MAX_ATTEMPTS,
+  REQUEUE_DELAY_MS,
+} from './detections.consumer.js';
 import { DetectionsService } from './detections.service.js';
 import { detection, detectionInput } from '../../test/support/fixtures.js';
 
@@ -28,6 +32,10 @@ describe('DetectionsConsumer', () => {
       service as unknown as DetectionsService,
       rabbitmq as unknown as RabbitmqService,
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   afterAll(() => {
@@ -80,7 +88,6 @@ describe('DetectionsConsumer', () => {
   it.each([
     ['dead-letters', 'a bad request', new BadRequestException(), false],
     ['dead-letters', 'a conflict', new ConflictException(), false],
-    ['requeues', 'an unexpected error', new Error('Database is down'), true],
   ])('%s the message on %s', async (_, __, error, requeue) => {
     service.create.mockRejectedValue(error);
 
@@ -92,5 +99,61 @@ describe('DetectionsConsumer', () => {
       requeue,
     );
     expect(channel.ack).not.toHaveBeenCalled();
+  });
+
+  it('waits, then requeues, a message that failed unexpectedly', async () => {
+    vi.useFakeTimers();
+    service.create.mockRejectedValue(new Error('Database is down'));
+
+    const handled = consumer.handleMessage(validMessage, confirmChannel);
+    await vi.advanceTimersByTimeAsync(REQUEUE_DELAY_MS - 1);
+    expect(channel.nack).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1);
+    await handled;
+    expect(channel.nack).toHaveBeenCalledExactlyOnceWith(
+      validMessage,
+      false,
+      true,
+    );
+    expect(channel.ack).not.toHaveBeenCalled();
+  });
+
+  it('dead-letters a message that keeps failing after the last attempt', async () => {
+    vi.useFakeTimers();
+    service.create.mockRejectedValue(new Error('Constraint we cannot name'));
+
+    for (let attempt = 1; attempt < MAX_ATTEMPTS; attempt++) {
+      const handled = consumer.handleMessage(validMessage, confirmChannel);
+      await vi.advanceTimersByTimeAsync(REQUEUE_DELAY_MS);
+      await handled;
+    }
+    expect(channel.nack).toHaveBeenCalledTimes(MAX_ATTEMPTS - 1);
+    expect(channel.nack).toHaveBeenLastCalledWith(validMessage, false, true);
+
+    await consumer.handleMessage(validMessage, confirmChannel);
+    expect(channel.nack).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+    expect(channel.nack).toHaveBeenLastCalledWith(validMessage, false, false);
+  });
+
+  it('forgets earlier failures once the message succeeds', async () => {
+    vi.useFakeTimers();
+    service.create.mockRejectedValueOnce(new Error('blip'));
+    service.create.mockResolvedValue({ detection, created: true });
+
+    const failed = consumer.handleMessage(validMessage, confirmChannel);
+    await vi.advanceTimersByTimeAsync(REQUEUE_DELAY_MS);
+    await failed;
+    await consumer.handleMessage(validMessage, confirmChannel);
+    expect(channel.ack).toHaveBeenCalledTimes(1);
+
+    // A later failure starts from one again, so it requeues instead of giving up
+    service.create.mockRejectedValue(new Error('blip'));
+    for (let attempt = 1; attempt < MAX_ATTEMPTS; attempt++) {
+      const handled = consumer.handleMessage(validMessage, confirmChannel);
+      await vi.advanceTimersByTimeAsync(REQUEUE_DELAY_MS);
+      await handled;
+    }
+    expect(channel.nack).not.toHaveBeenCalledWith(validMessage, false, false);
   });
 });

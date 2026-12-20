@@ -11,9 +11,18 @@ import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 import { createDetectionSchema } from './dto/create-detection.dto.js';
 import { DetectionsService } from './detections.service.js';
 
+// A nack with requeue=true never counts toward x-delivery-limit, so without
+// our own cap a persistent error would redeliver the message forever.
+export const MAX_ATTEMPTS = 5;
+// Pause before each requeue, so a database outage is not a hot loop
+export const REQUEUE_DELAY_MS = 2_000;
+
 @Injectable()
 export class DetectionsConsumer implements OnApplicationBootstrap {
   private readonly logger = new Logger(DetectionsConsumer.name);
+  // Failed attempts per eventId. Memory only: a restart gives a message a
+  // fresh set of attempts, which is harmless. Entries leave on ack or give-up.
+  private readonly failures = new Map<string, number>();
 
   constructor(
     private readonly service: DetectionsService,
@@ -51,6 +60,7 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
     try {
       const { created } = await this.service.create(parsed.data);
       channel.ack(msg);
+      this.failures.delete(parsed.data.eventId);
       this.logger.log(
         `Processed detection ${parsed.data.eventId} (${created ? 'created' : 'duplicate replay'})`,
       );
@@ -63,13 +73,35 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
           `Rejected detection ${parsed.data.eventId}: ${err.message}`,
         );
         channel.nack(msg, false, false);
+        this.failures.delete(parsed.data.eventId);
       } else {
-        this.logger.error(
-          `Failed to process detection ${parsed.data.eventId}, requeueing: ${String(err)}`,
-        );
-        channel.nack(msg, false, true);
+        await this.retryOrGiveUp(msg, channel, parsed.data.eventId, err);
       }
       return;
     }
+  }
+
+  private async retryOrGiveUp(
+    msg: ConsumeMessage,
+    channel: ConfirmChannel,
+    eventId: string,
+    err: unknown,
+  ): Promise<void> {
+    const attempts = (this.failures.get(eventId) ?? 0) + 1;
+    if (attempts >= MAX_ATTEMPTS) {
+      this.failures.delete(eventId);
+      this.logger.error(
+        `Giving up on detection ${eventId} after ${attempts} attempts, dead-lettering: ${String(err)}`,
+      );
+      channel.nack(msg, false, false);
+      return;
+    }
+    this.failures.set(eventId, attempts);
+    this.logger.error(
+      `Failed to process detection ${eventId} (attempt ${attempts}/${MAX_ATTEMPTS}), requeueing in ${REQUEUE_DELAY_MS} ms: ${String(err)}`,
+    );
+    // The message stays unacked during the pause
+    await new Promise((resolve) => setTimeout(resolve, REQUEUE_DELAY_MS));
+    channel.nack(msg, false, true);
   }
 }
