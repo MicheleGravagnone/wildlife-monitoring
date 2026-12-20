@@ -1,6 +1,6 @@
 # Production deployment
 
-This folder holds everything a server needs to run Wildlife Monitor: the production Compose file, the observability overlay, the RabbitMQ setup script, and the files that build `.env`. The server doesn't need the source code. It pulls prebuilt images from GHCR, which CI publishes on every push to `main` (tagged with the full commit SHA and `main`).
+This folder holds everything a server needs to run Wildlife Monitor: the production Compose file, the observability overlay, the RabbitMQ setup script, the files that build `.env`, and the database backup job. The server doesn't need the source code. It pulls prebuilt images from GHCR, which CI publishes on every push to `main` (tagged with the full commit SHA and `main`).
 
 | File | Purpose |
 |---|---|
@@ -10,6 +10,8 @@ This folder holds everything a server needs to run Wildlife Monitor: the product
 | `.env.example` | Template for `.env`, which holds secrets and the image tag. `.env` is ignored by Git. |
 | `config.env.example` | Template for `.env.config`: the non-secret half of `.env`. |
 | `fetch-secrets.sh` | Builds `.env` from `.env.config` plus the secrets in Google Secret Manager. |
+| `backup-db.sh` | Dumps PostgreSQL and uploads the dump to the backups bucket. |
+| `systemd/` | The timer and service that run `backup-db.sh` every 6 hours. |
 
 ## Prerequisites
 
@@ -30,7 +32,7 @@ cp config.env.example .env.config   # edit: IMAGE_TAG, GCS_BUCKET, and the other
 ./fetch-secrets.sh
 ```
 
-The script copies `.env.config` into a temporary file, appends the 7 secrets, and moves the result to `.env` with mode 600. It fails without writing `.env` if the config file is missing, a secret can't be read, or a value is empty or spans several lines. Every secret needs a version first: Terraform creates the secrets empty. The VM's service account needs access to them, which `infra/` grants.
+The script copies `.env.config` into a temporary file, appends the 7 secrets, and moves the result to `.env` with mode 600. It fails without writing `.env` if the config file is missing, a secret can't be read, or a value is empty, spans several lines, or has characters other than letters, digits, `_` and `-`. Compose expands `$` in `.env`, and the passwords go unescaped into `postgresql://` and `amqp://` URLs, so a secret such as `openssl rand -hex 24` is safe and one with `@`, `/`, `:` or `$` is not. Every secret needs a version first: Terraform creates the secrets empty. The VM's service account needs access to them, which `infra/` grants.
 
 Set `GCP_PROJECT` if `gcloud` has no default project. `CONFIG_FILE` and `OUT_FILE` change the input and output paths.
 
@@ -42,7 +44,7 @@ cp .env.example .env
 
 Then edit `.env`:
 
-- **Passwords.** Replace every example value. Keep `RABBITMQ_API_PASS` and `RABBITMQ_AI_PASS` URL-safe, because they are inserted into `amqp://` URLs.
+- **Passwords.** Replace every example value. Use only letters, digits, `_` and `-` (for example `openssl rand -hex 24`). The passwords are inserted into `postgresql://` and `amqp://` URLs and Compose expands `$` in `.env`.
 - **`IMAGE_TAG`.** Use the full commit SHA of a `main` commit whose CI run published images. Pin a SHA rather than `main`, so you always know which code is running and can roll back.
 - **`WEB_PORT`.** The host port for the web frontend and the `/api/` proxy. Defaults to 80.
 
@@ -91,8 +93,61 @@ nginx in `web` is the public entry point, behind the GCP load balancer:
 - **Client IP.** The load balancer sends `X-Client-IP`. nginx trusts that header only from the load balancer ranges (`130.211.0.0/22` and `35.191.0.0/16`), so a client can't spoof its own address. The API keeps `TRUST_PROXY_HOPS: 1`.
 - **Login rate limit.** `POST /api/v1/auth/login` allows 5 requests per minute per client IP, with a burst of 5. Beyond that, nginx answers `429` without reaching the API. The API enforces its own limit of 5 per minute as well.
 - **`/metrics`.** Returns `404` at the edge.
+- **Upload size.** nginx allows request bodies up to 1 MB, except `POST /api/v1/captures`, which allows 6 MB for camera images (the API accepts up to 5 MB).
+- **Content-Security-Policy.** Sent on every response. Detection photos are signed `storage.googleapis.com` URLs, so that origin is allowed in `img-src`.
+- **TLS and HSTS.** The load balancer, not nginx, enforces TLS 1.2 or newer and sends `Strict-Transport-Security`, so a local `http://localhost` is never pinned to HTTPS.
+- **Swagger.** The API serves `/api/docs` only outside production, so it is not reachable here.
 
 The `real_ip` behaviour only works behind the load balancer. Testing the image locally, nginx ignores `X-Client-IP`, so all requests share one address.
+
+## Database backups
+
+A systemd timer runs `backup-db.sh` at 00:00, 06:00, 12:00, and 18:00 UTC, so a failure loses at most 6 hours of data. If the VM was off at a scheduled time, `Persistent=true` runs the missed backup at boot, and `RandomizedDelaySec=5m` spreads the start.
+
+Each run:
+
+1. Runs `pg_dump -Fc` inside the `db` container (custom format, already compressed) into a private temporary file.
+2. Checks the file isn't empty and that `pg_restore --list` can read it, also inside `db`, so the host needs no PostgreSQL client.
+3. Uploads it to `gs://$BACKUPS_BUCKET/wildlife-<UTC timestamp>.dump` with `--if-generation-match=0`, which fails instead of overwriting an existing object.
+4. Logs the file name and size.
+
+The VM's service account has `roles/storage.objectCreator` on the backups bucket, which can add objects but not replace or delete them. The bucket deletes objects after 60 days.
+
+Set `BACKUPS_BUCKET` in `.env.config`. The service reads `.env.config` only, never `.env`, so systemd doesn't hand the application secrets to the job. `docker compose` still reads `.env` from this folder, because `compose.yaml` needs it. A failed run is retried up to 5 times in 10 minutes, because after a reboot the database may not be healthy yet.
+
+Install and start the timer (once, on the VM):
+
+```sh
+sudo cp systemd/wildlife-backup.service systemd/wildlife-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now wildlife-backup.timer
+systemctl list-timers wildlife-backup.timer
+```
+
+The units assume this folder is at `/opt/wildlife-monitor/deploy`. To run a backup now and read its log:
+
+```sh
+sudo systemctl start wildlife-backup.service
+journalctl -u wildlife-backup -n 20
+gcloud storage ls gs://$BACKUPS_BUCKET/
+```
+
+### Restore
+
+A backup you haven't restored isn't a backup, so rehearse this once. To restore after losing the VM's disk:
+
+1. On a new VM, build `.env` with `fetch-secrets.sh`, then start only the database: `docker compose -p wildlife-prod up -d --wait db`. This creates an empty database from the `POSTGRES_*` values.
+2. Pick a dump with `gcloud storage ls gs://$BACKUPS_BUCKET/` and download it with `gcloud storage cp`.
+3. Restore it into the running database:
+
+   ```sh
+   docker compose -p wildlife-prod exec -T db sh -c \
+     'pg_restore --no-owner --clean --if-exists -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < wildlife-<timestamp>.dump
+   ```
+
+4. Run the deploy sequence above. `migrate` finds the schema already applied.
+
+`pg_restore` reads dumps made by the same or an older PostgreSQL major version, so keep `db` on `postgres:17` or restore with the version that made the dump.
 
 ## Check the deployment
 

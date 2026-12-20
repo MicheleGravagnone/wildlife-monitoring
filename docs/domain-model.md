@@ -88,7 +88,7 @@ The capture-to-observation workflow separates photo reception from AI model infe
 [ ESP32 Sensor ]
        │
        ▼ (1. POST raw capture + metadata)
-[ Backend Ingestion API ] ──► [ Object Storage (S3/MinIO) ] (2. Save imageKey)
+[ Backend Ingestion API ] ──► [ Object Storage (GCS) ] (2. Save imageKey)
        │
        ▼ (3. Publish job to 'captures.raw' & return 202 Accepted)
 [ RabbitMQ Broker ]
@@ -105,7 +105,7 @@ The capture-to-observation workflow separates photo reception from AI model infe
 
 1. **Photo capture upload**:
    - The ESP32 camera uploads the raw image and metadata (`eventId`, `deploymentId`, `capturedAt`).
-   - The backend stores the image in private object storage (e.g. MinIO/S3), generating an immutable `imageKey`.
+   - The backend stores the image in private object storage (Google Cloud Storage; fake-gcs-server locally), generating an immutable `imageKey`.
    - The backend dispatches a processing task to RabbitMQ (`captures.raw`) and responds immediately with `202 Accepted`. This quick turnaround minimizes device radio transmission time and conserves battery.
 2. **AI model inference**:
    - An external Python inference service (running PyTorch/ONNX computer vision models) consumes jobs from `captures.raw`.
@@ -116,4 +116,4 @@ The capture-to-observation workflow separates photo reception from AI model infe
    - The backend consumes the `detections.classified` queue and persists the immutable `Detection` record in PostgreSQL via Prisma.
    - Idempotency guarantees: if an `eventId` has already been recorded with matching data, the event is acknowledged without duplication; if conflicting data is received for an existing `eventId`, an alert or rejection is logged.
 4. **Dead-letter handling**:
-   - Corrupted or unprocessable images are routed via a RabbitMQ Dead Letter Exchange (DLX) to `captures.dlq` after maximum retries, ensuring malformed payloads do not stall worker queues.
+   - Corrupted or unprocessable images are routed via a RabbitMQ Dead Letter Exchange (DLX) to `captures.raw.dlq` after maximum retries, ensuring malformed payloads do not stall worker queues.
