@@ -2,9 +2,14 @@
 Description=Wildlife Monitor database backup to GCS
 After=docker.service
 Requires=docker.service
+# Retry up to 5 times in 10 minutes: after a reboot the db container may not be healthy yet
+StartLimitIntervalSec=10min
+StartLimitBurst=5
 
 [Service]
 Type=oneshot
+Restart=on-failure
+RestartSec=30s
 # Only the non-secret config goes into the unit's environment. docker compose still reads
 # deploy/.env on its own (WorkingDirectory below), so this is least privilege for systemd,
 # not isolation from the secrets
