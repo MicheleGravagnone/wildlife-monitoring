@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: wildlife
+    type: file
+    # Edits made in the UI are not kept: change the JSON files instead
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards/json
