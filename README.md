@@ -4,7 +4,7 @@ A monorepo for wildlife monitoring: a NestJS REST API, a React web frontend (Tro
 
 The domain separates physical **sensors**, fixed **deployments**, and classified **detections**, preserving observation locations when a sensor moves. The backend coordinates asynchronous photo capture ingestion with an AI vision service via **RabbitMQ** before persisting immutable observations to PostgreSQL.
 
-![System architecture on Google Cloud: sensors and browsers reach an HTTPS load balancer, which forwards to nginx and the NestJS API on a Compute Engine VM; the API uses PostgreSQL, Cloud Storage and RabbitMQ, the AI service classifies captures through RabbitMQ, a timer backs up the database to a bucket, and Prometheus, Loki and Grafana provide observability](docs/diagrams/architecture-gcp.svg)
+![System architecture on Google Cloud: sensors and browsers reach an application load balancer (L7), which forwards to nginx and the NestJS API on a Compute Engine VM; the API uses PostgreSQL, Cloud Storage and RabbitMQ, the AI service classifies captures through RabbitMQ, a timer backs up the database to a bucket, and Prometheus, Loki and Grafana provide observability](docs/diagrams/architecture-gcp.svg)
 
 See [Architecture](docs/architecture.md) for the Google Cloud deployment and UI wireframes.
 
