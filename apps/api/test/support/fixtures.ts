@@ -55,4 +55,8 @@ export const expectedPage: DetectionPage<Detection> = {
   pageSize: 10,
   total: 1,
 };
-export const query: ListDetectionsQueryDto = { page: 2, pageSize: 10 };
+export const query: ListDetectionsQueryDto = {
+  page: 2,
+  pageSize: 10,
+  sort: 'newest',
+};

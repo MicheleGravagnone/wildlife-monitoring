@@ -108,8 +108,8 @@ export function filterDetections(
       const staffHit =
         staff &&
         (d.deviceId.toLowerCase().includes(needle) ||
-          d.id.startsWith(needle) ||
-          d.eventId.startsWith(needle));
+          d.id === needle ||
+          d.eventId === needle);
       if (!species.includes(needle) && !staffHit) return false;
     }
     return true;

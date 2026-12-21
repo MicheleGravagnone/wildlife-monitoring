@@ -1,4 +1,6 @@
-import { sunTimes, timeOfDay } from './time-of-day.js';
+import { sunTimes, timeOfDay, timeOfDayRanges } from './time-of-day.js';
+
+const HOUR = 3_600_000;
 
 const MINUTE_MS = 60_000;
 
@@ -52,4 +54,57 @@ describe('timeOfDay in Łódź', () => {
       expect(offset(61)).toBe(after);
     },
   );
+});
+
+describe('timeOfDayRanges', () => {
+  const inRanges = (ranges: { gte: Date; lt: Date }[], at: Date) =>
+    ranges.some((r) => at >= r.gte && at < r.lt);
+
+  // The ranges are a second statement of the rules in `timeOfDay`, so check they agree
+  it('selects exactly the instants that timeOfDay classifies the same way', () => {
+    const from = new Date('2026-03-20T00:00:00.000Z');
+    const to = new Date('2026-12-22T00:00:00.000Z');
+    const ranges = {
+      dawn: timeOfDayRanges(['dawn'], from, to),
+      day: timeOfDayRanges(['day'], from, to),
+      dusk: timeOfDayRanges(['dusk'], from, to),
+      night: timeOfDayRanges(['night'], from, to),
+    };
+
+    for (let t = from.getTime(); t < to.getTime(); t += 53 * MINUTE_MS) {
+      const at = new Date(t);
+      const actual = timeOfDay(at);
+      for (const [name, r] of Object.entries(ranges)) {
+        expect(inRanges(r, at)).toBe(name === actual);
+      }
+    }
+  }, 20_000);
+
+  it('agrees on the exact edges around sunrise and sunset', () => {
+    const { sunrise, sunset } = sunTimes(new Date('2026-06-21T12:00:00.000Z'));
+    const from = new Date('2026-06-21T00:00:00.000Z');
+    const to = new Date('2026-06-22T00:00:00.000Z');
+    const all = (['dawn', 'day', 'dusk', 'night'] as const).map(
+      (name) => [name, timeOfDayRanges([name], from, to)] as const,
+    );
+
+    for (const edge of [sunrise, sunset]) {
+      for (const offset of [-1, 0, 1]) {
+        for (const base of [-HOUR, 0, HOUR]) {
+          const at = new Date(edge + base + offset);
+          for (const [name, r] of all) {
+            expect(inRanges(r, at)).toBe(name === timeOfDay(at));
+          }
+        }
+      }
+    }
+  });
+
+  it('returns nothing for an empty selection or an empty window', () => {
+    const day = new Date('2026-06-21T00:00:00.000Z');
+    expect(timeOfDayRanges([], day, new Date('2026-06-22T00:00:00Z'))).toEqual(
+      [],
+    );
+    expect(timeOfDayRanges(['day'], day, day)).toEqual([]);
+  });
 });
