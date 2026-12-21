@@ -87,7 +87,7 @@ export function Dropdown<V extends string>({
         return close(false);
       default:
         if (e.key.length === 1 && /\S/.test(e.key)) {
-          const now = Date.now();
+          const now = e.timeStamp;
           typed.current.text =
             (now - typed.current.at < 600 ? typed.current.text : '') +
             e.key.toLowerCase();
@@ -185,6 +185,10 @@ export function Dropdown<V extends string>({
           {options.map((o, i) => {
             const sel = o.value === value;
             return (
+              // The listbox keeps focus and points at the active option with
+              // aria-activedescendant, so options are neither focusable nor
+              // keyboard targets themselves.
+              // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus
               <div
                 key={o.value}
                 id={`${id}-o${i}`}

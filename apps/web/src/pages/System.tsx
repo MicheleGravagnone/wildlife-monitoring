@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useDeadLetters, usePipeline } from '../api/hooks';
 import { useBubbleProps } from '../components/Bubble';
 import { checkedAgo, CountTag, LoadError, staffH2 } from '../components/ui';
@@ -569,8 +570,9 @@ function HourBar({
   max: number;
   generatedAt?: string;
 }) {
+  const [mountedAt] = useState(Date.now);
   const end =
-    (generatedAt ? Date.parse(generatedAt) : Date.now()) - (23 - index) * HOUR;
+    (generatedAt ? Date.parse(generatedAt) : mountedAt) - (23 - index) * HOUR;
   const bubble = useBubbleProps(() => ({
     title: `${count} captures`,
     sub: `${fmtTime(end - HOUR)} – ${fmtTime(end)}`,

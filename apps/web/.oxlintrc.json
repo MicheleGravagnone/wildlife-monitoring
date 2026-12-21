@@ -4,8 +4,23 @@
   "rules": {
     "typescript/no-floating-promises": "error",
     "react/rules-of-hooks": "error",
-    "react/exhaustive-deps": "warn"
+    "react/exhaustive-deps": "warn",
+    // ARIA roles are valid; the native tags (dialog, fieldset, output) bring
+    // browser styling and behaviour that the custom layout would have to undo.
+    "jsx-a11y/prefer-tag-over-role": "off"
   },
+  "overrides": [
+    {
+      // useCameraRig and useFlight return their refs next to functions that
+      // read them, so the compiler lint takes `ref={rig.title}` for a read
+      // during render. The refs are only attached here, never read.
+      "files": [
+        "src/pages/overview/TrailCamera.tsx",
+        "src/pages/overview/MapSection.tsx"
+      ],
+      "rules": { "react/refs": "off" }
+    }
+  ],
   "env": {
     "browser": true
   }

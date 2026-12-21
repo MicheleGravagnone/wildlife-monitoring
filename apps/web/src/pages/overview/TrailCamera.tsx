@@ -74,6 +74,9 @@ export function TrailCamera({
   };
 
   return (
+    // The arrow keys act where focus already is inside the camera (its screen
+    // and buttons); the wrapper only receives their bubbled key events.
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
       className="wm-cam"
       ref={rig.root}

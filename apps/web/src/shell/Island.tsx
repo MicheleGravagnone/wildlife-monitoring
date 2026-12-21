@@ -123,6 +123,7 @@ export function Island({
   };
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <nav
       aria-label="Primary"
       style={islandStyle}

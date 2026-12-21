@@ -53,7 +53,8 @@ export default function Live({
   const [params] = useSearchParams();
   const mapRef = useRef<LiveMapHandle>(null);
 
-  const night = useMemo(() => lastNight(Date.now()), []);
+  const [openedAt] = useState(Date.now);
+  const night = useMemo(() => lastNight(openedAt), [openedAt]);
   const replayStart = night.sunset - 45 * 60_000;
 
   const [replay, setReplay] = useState(false);
@@ -62,7 +63,9 @@ export default function Live({
   const [speed, setSpeed] = useState(900);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const replayRef = useRef(replay);
-  replayRef.current = replay;
+  useEffect(() => {
+    replayRef.current = replay;
+  }, [replay]);
 
   useEffect(() => liveBadge.set({ newCount: 0 }), []);
   const onArrive = useCallback(() => {
@@ -98,6 +101,8 @@ export default function Live({
     focused.current = true;
     const t = Date.parse(d.capturedAt);
     if (Date.now() - t > LIVE_WINDOW) {
+      // A one-off jump to the sighting once it has arrived, not derived state.
+      // oxlint-disable-next-line react/set-state-in-effect
       setReplay(true);
       setPlaying(false);
       setPlayhead(t + 60_000);
@@ -1076,6 +1081,7 @@ function DetailCard({
 }) {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [dragging, setDragging] = useState(false);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(
     null,
   );
@@ -1108,6 +1114,7 @@ function DetailCard({
   const onDown = (e: RPointerEvent) => {
     if (mobile || (e.target as HTMLElement).closest('button')) return;
     drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
+    setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onMove = (e: RPointerEvent) => {
@@ -1151,7 +1158,10 @@ function DetailCard({
           aria-label={`${labelOf(d)} sighting`}
           onPointerDown={onDown}
           onPointerMove={onMove}
-          onPointerUp={() => (drag.current = null)}
+          onPointerUp={() => {
+            drag.current = null;
+            setDragging(false);
+          }}
           onPointerLeave={() => !drag.current && setTilt({ x: 0, y: 0 })}
           style={{
             transformStyle: 'preserve-3d',
@@ -1167,7 +1177,7 @@ function DetailCard({
             border: '8px solid #F2F1EC',
             ...(mobile
               ? { borderBottom: 0 }
-              : { cursor: drag.current ? 'grabbing' : 'grab' }),
+              : { cursor: dragging ? 'grabbing' : 'grab' }),
             boxShadow: '0 30px 70px rgba(0,0,0,0.6)',
           }}
         >

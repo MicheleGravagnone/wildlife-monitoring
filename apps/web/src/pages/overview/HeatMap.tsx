@@ -329,6 +329,9 @@ export default function HeatMap({
         attributionControl: { compact: true },
       });
     } catch {
+      // The map could not start (no WebGL): there is nothing to sync, so the
+      // fallback has to be set from here.
+      // oxlint-disable-next-line react/set-state-in-effect
       setFailed(true);
       latest.current.onFail();
       return;
@@ -434,6 +437,9 @@ export default function HeatMap({
     if (!m || !styled) return;
     /** The view as the day found it. */
     let from: { center: [number, number]; zoom: number } | null = null;
+    // `night` is a ref the parent hands in as a channel to this map; it is
+    // written here, once the map exists, and cleared on cleanup.
+    // oxlint-disable-next-line react/immutability
     night.current = (day) => {
       dayNow.current = day;
       const own = darkOf(light.current);
