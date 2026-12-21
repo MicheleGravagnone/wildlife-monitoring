@@ -26,6 +26,13 @@ export class MetricsService {
     registers: [this.registry],
   });
 
+  private readonly deadLettersStoredTotal = new Counter({
+    name: 'dead_letters_stored_total',
+    help: 'Dead-lettered messages stored in the database',
+    labelNames: ['queue', 'reason'] as const,
+    registers: [this.registry],
+  });
+
   constructor() {
     collectDefaultMetrics({ register: this.registry });
   }
@@ -39,6 +46,10 @@ export class MetricsService {
     const labels = { method, route, status_code: String(statusCode) };
     this.httpRequestsTotal.inc(labels);
     this.httpRequestDuration.observe(labels, durationSeconds);
+  }
+
+  recordDeadLetter(queue: string, reason: string): void {
+    this.deadLettersStoredTotal.inc({ queue, reason });
   }
 
   async getMetrics(): Promise<{ contentType: string; body: string }> {

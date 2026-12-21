@@ -1,0 +1,44 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: dead-letters
+    folder: Wildlife
+    interval: 1m
+    rules:
+      - uid: wildlife-dead-letter-stored
+        title: Dead letter stored
+        condition: C
+        for: 0s
+        # No data means no dead letters yet (a counter exists only after its first increment), so it is not a problem
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: A message was dead-lettered in the last 10 minutes
+          description: See the Dead letters dashboard, or GET /api/v1/system/dead-letters.
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(increase(dead_letters_stored_total[10m]))
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings: { mode: dropNN }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator: { type: gt, params: [0] }

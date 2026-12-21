@@ -24,11 +24,11 @@ const death = (extra: object = {}) => ({
 });
 
 describe('parseDeadLetter', () => {
-  it('reads reason, attempts and time from x-death, and ids from the payload', () => {
+  it('reads reason, attempts and time from the headers, and ids from the payload', () => {
     const body = JSON.stringify({ eventId, deploymentId: 'dep-1' });
 
     const result = parseDeadLetter(
-      message(body, death({ count: 4 })),
+      message(body, { ...death(), 'x-delivery-count': 4 }),
       'q',
       now,
     );
@@ -88,5 +88,37 @@ describe('parseDeadLetter', () => {
 
     expect(redelivered.fingerprint).toBe(a.fingerprint);
     expect(later.fingerprint).not.toBe(a.fingerprint);
+  });
+
+  it('counts attempts from x-delivery-count, not from the x-death count', () => {
+    const result = parseDeadLetter(
+      message('{}', {
+        ...death({ reason: 'delivery_limit' }),
+        'x-delivery-count': 4,
+      }),
+      'q',
+      now,
+    );
+    expect(result.attempts).toBe(4);
+  });
+
+  it('replaces NUL bytes so Postgres accepts the payload', () => {
+    const result = parseDeadLetter(message('a\u0000b'), 'q', now);
+    expect(result.payload).toBe('a\uFFFDb');
+  });
+
+  it('truncates a huge payload but still fingerprints all of it', () => {
+    const a = parseDeadLetter(message('x'.repeat(70_000) + 'a'), 'q', now);
+    const b = parseDeadLetter(message('x'.repeat(70_000) + 'b'), 'q', now);
+
+    expect(a.payload.length).toBeLessThan(66_000);
+    expect(a.payload.endsWith('[truncated]')).toBe(true);
+    expect(a.fingerprint).not.toBe(b.fingerprint);
+  });
+
+  it('gives the same fingerprint to replays of a message without x-death', () => {
+    const first = parseDeadLetter(message('{}'), 'q', now);
+    const replay = parseDeadLetter(message('{}'), 'q', new Date('2030-01-01'));
+    expect(replay.fingerprint).toBe(first.fingerprint);
   });
 });

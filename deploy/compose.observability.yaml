@@ -47,10 +47,13 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
-      # Read by the datasource provisioning file
+      # Read by the provisioning files
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
       POSTGRES_PASS: ${POSTGRES_PASS:?Set POSTGRES_PASS in .env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      # Where alerts are sent. The default is a dead address, so Grafana still
+      # starts when the secret is missing; the alert then fails to send and says so in its log
+      GRAFANA_DISCORD_WEBHOOK_URL: ${GRAFANA_DISCORD_WEBHOOK_URL:-https://discord.invalid/not-configured}
     volumes:
       - grafana_data:/var/lib/grafana
       - ${OBS_DIR:-./observability}/grafana/provisioning:/etc/grafana/provisioning:ro
