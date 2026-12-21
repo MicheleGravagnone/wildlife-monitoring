@@ -9,7 +9,7 @@ import { useDaily } from '../../api/hooks';
 import { Dropdown } from '../../components/Dropdown';
 import { IconChevron, IconFilters } from '../../components/icons';
 import { Chip } from '../../components/ui';
-import { useIsMobile } from '../../lib/hooks';
+import { useIsMobile, useNow } from '../../lib/hooks';
 import { PARKS } from '../../lib/parks';
 import { SPECIES } from '../../lib/species';
 import { fmtDate, fmtDay } from '../../lib/time';
@@ -123,7 +123,7 @@ export function FiltersIsland({
 
   const buckets = daily.data?.buckets ?? [];
   const maxDay = Math.max(1, ...buckets.map((b) => b.sightings));
-  const today = fmtDate(Date.now());
+  const today = fmtDate(useNow(60_000));
   const periodStart = { '24h': 1, '7d': 7, '30d': 30 }[f.period];
 
   return (

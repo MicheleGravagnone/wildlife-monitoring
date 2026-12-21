@@ -5,7 +5,7 @@ export function createStore<T extends object>(initial: T) {
   const listeners = new Set<() => void>();
   const store = {
     get: () => state,
-    set(patch: Partial<T>) {
+    set: (patch: Partial<T>) => {
       let changed = false;
       for (const k of Object.keys(patch) as (keyof T)[]) {
         if (!Object.is(state[k], patch[k])) changed = true;
@@ -14,7 +14,7 @@ export function createStore<T extends object>(initial: T) {
       state = { ...state, ...patch };
       listeners.forEach((l) => l());
     },
-    subscribe(l: () => void) {
+    subscribe: (l: () => void) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },

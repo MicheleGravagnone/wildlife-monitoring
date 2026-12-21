@@ -663,6 +663,9 @@ function Spotlight({ now, intro }: { now: number; intro: boolean }) {
   // The notch's own motion: one shape that grows out of the edge it is set in.
   const E = 'cubic-bezier(.32,.72,0,1)';
   const panel = (
+    // The click only keeps the card out after a tap; keyboard users get the
+    // same through onFocus, and every control inside is its own button.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       ref={card}
       style={{

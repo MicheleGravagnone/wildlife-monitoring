@@ -97,13 +97,14 @@ export const LiveMap = forwardRef<
     m.once('style.load', () => setReady(true));
     m.once('load', () => setLoaded(true));
     const giveUp = setTimeout(() => setLoaded(true), 10_000);
+    const pins = markers.current;
     return () => {
       clearTimeout(giveUp);
-      markers.current.forEach(({ marker, ground }) => {
+      pins.forEach(({ marker, ground }) => {
         marker.remove();
         ground.remove();
       });
-      markers.current.clear();
+      pins.clear();
       m.remove();
       map.current = null;
     };

@@ -11,7 +11,9 @@ export function useLiveSightings(
     'loading' | 'stream' | 'polling' | 'error'
   >('loading');
   const arrive = useRef(onArrive);
-  arrive.current = onArrive;
+  useEffect(() => {
+    arrive.current = onArrive;
+  });
 
   useEffect(() => {
     let cancelled = false;

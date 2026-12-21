@@ -4,6 +4,7 @@ import { useDetection, useImageUrl, useMe } from '../../api/hooks';
 import { isStaffDetection, type AnyDetection } from '../../api/types';
 import { CloseButton, Drawer } from '../../components/Drawer';
 import { Fields, LoadError, StatusChip } from '../../components/ui';
+import { useNow } from '../../lib/hooks';
 import { speciesFor } from '../../lib/species';
 import { DAY, fmtDateTime, HOUR } from '../../lib/time';
 import { labelOf, subLabelOf } from '../bubbles';
@@ -53,8 +54,9 @@ function Body({ d, onClose }: { d: AnyDetection; onClose: () => void }) {
   const staff = isStaffDetection(d);
   const image = useImageUrl(d.id, staff && d.hasImage);
   const captured = Date.parse(d.capturedAt);
-  const recent = Date.now() - captured < 6 * HOUR;
-  const canLocate = staff && Date.now() - captured < 2 * DAY;
+  const now = useNow(60_000);
+  const recent = now - captured < 6 * HOUR;
+  const canLocate = staff && now - captured < 2 * DAY;
 
   const photo = staff && image.data ? image.data.url : sp?.photo;
   const isCapture = staff && !!image.data;
