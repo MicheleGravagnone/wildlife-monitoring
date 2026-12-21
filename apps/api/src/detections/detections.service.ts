@@ -11,6 +11,10 @@ import {
   StorageService,
   type SignedImageUrl,
 } from '../storage/storage.service.js';
+import {
+  buildDetectionOrderBy,
+  buildDetectionWhere,
+} from './detection-filters.js';
 import type { ListDetectionsQueryDto } from './dto/list-detections-query.dto.js';
 import {
   authenticatedDetectionSelect,
@@ -57,15 +61,14 @@ export class DetectionsService {
     private readonly storage: StorageService,
   ) {}
 
-  getAllPublic(
+  async getAllPublic(
     dto: ListDetectionsQueryDto,
   ): Promise<DetectionPage<PublicDetection>> {
     // One filter for both queries, so `total` cannot count hidden records
-    const where = {
-      classificationStatus: 'IDENTIFIED',
-    } satisfies Prisma.DetectionWhereInput;
+    const where = buildDetectionWhere(dto, false, await this.searchSpan(dto));
     return this.getPage(
       dto,
+      buildDetectionOrderBy(dto.sort, false),
       (paging) =>
         this.prisma.detection.findMany({
           ...paging,
@@ -77,17 +80,20 @@ export class DetectionsService {
     );
   }
 
-  getAllAuthenticated(
+  async getAllAuthenticated(
     dto: ListDetectionsQueryDto,
   ): Promise<DetectionPage<AuthenticatedDetection>> {
+    const where = buildDetectionWhere(dto, true, await this.searchSpan(dto));
     return this.getPage(
       dto,
+      buildDetectionOrderBy(dto.sort, true),
       (paging) =>
         this.prisma.detection.findMany({
           ...paging,
+          where,
           select: authenticatedDetectionSelect,
         }),
-      () => this.prisma.detection.count(),
+      () => this.prisma.detection.count({ where }),
       toAuthenticatedDetection,
     );
   }
@@ -109,8 +115,32 @@ export class DetectionsService {
     return record && toAuthenticatedDetection(record);
   }
 
+  /**
+   * The span a `timeOfDay` filter has to cover. Without `from` or `to` it falls
+   * back to the stored detections, so the number of ranges follows the data
+   */
+  private async searchSpan(
+    dto: ListDetectionsQueryDto,
+  ): Promise<{ from: Date; to: Date } | undefined> {
+    if (!dto.timeOfDay) return undefined;
+    if (dto.from && dto.to) return { from: dto.from, to: dto.to };
+    const { _min, _max } = await this.prisma.detection.aggregate({
+      _min: { capturedAt: true },
+      _max: { capturedAt: true },
+    });
+    // `to` is exclusive, so step past the newest row. No rows gives an empty span
+    const stored = {
+      from: _min.capturedAt ?? new Date(0),
+      to: _max.capturedAt
+        ? new Date(_max.capturedAt.getTime() + 1)
+        : new Date(0),
+    };
+    return { from: dto.from ?? stored.from, to: dto.to ?? stored.to };
+  }
+
   private async getPage<Row, View>(
     { page, pageSize }: ListDetectionsQueryDto,
+    orderBy: Prisma.DetectionOrderByWithRelationInput[],
     findMany: (paging: {
       orderBy: Prisma.DetectionOrderByWithRelationInput[];
       skip: number;
@@ -121,7 +151,7 @@ export class DetectionsService {
   ): Promise<DetectionPage<View>> {
     const [rows, total] = await Promise.all([
       findMany({
-        orderBy: [{ capturedAt: 'desc' }, { id: 'desc' }],
+        orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

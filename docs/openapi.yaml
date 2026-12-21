@@ -143,13 +143,6 @@ paths:
       tags: [detections]
       operationId: listDetections
       x-status: implemented
-      x-planned-changes: |
-        Implemented today: both response views, `page` and `pageSize`, newest
-        `capturedAt` first (ties broken by `id`). The filters (`from`, `to`,
-        `q`, `species`, `parkName`, `timeOfDay`, `deploymentId`, `sensorId`,
-        `classificationStatus`, `minConfidence`) and `sort` are planned. Until
-        then the endpoint rejects any query parameter other than `page` and
-        `pageSize` with `400`.
       summary: List detections
       description: |
         Visitors receive `PublicDetectionPage` with `IDENTIFIED` detections
@@ -162,7 +155,15 @@ paths:
         - night replay (`from` = sunset, `to` = sunrise, `sort=oldest`,
           `pageSize=500`)
 
-        Staff-only parameters are ignored for visitors.
+        Staff-only parameters are ignored for visitors, and so is
+        `sort=confidence`, which falls back to `newest`. The filters combine
+        with AND, and `total` counts the same filtered set as `items`. An
+        unknown parameter, an invalid value, or `from` not earlier than `to`
+        returns `400`.
+
+        `timeOfDay` is derived from `capturedAt` and the sun times in Łódź.
+        It is not stored: the API turns it into `capturedAt` ranges. Without
+        `from` and `to` it spans the stored detections.
       security:
         - {}
         - sessionCookie: []
@@ -174,7 +175,8 @@ paths:
           description: |
             Free-text search. It matches species labels as a
             case-insensitive substring. For staff it also matches a sensor
-            `deviceId`, or a detection `id` or `eventId` prefix.
+            `deviceId` as a substring, or a detection `id` or `eventId` given
+            in full.
           schema: { type: string, minLength: 1, maxLength: 100 }
         - name: species
           in: query

@@ -19,6 +19,7 @@ describe('DetectionsService', () => {
     findUnique: vi.fn(),
     create: vi.fn(),
     count: vi.fn(),
+    aggregate: vi.fn(),
   };
   const captures = { findUnique: vi.fn() };
   const storage = { getSignedImageUrl: vi.fn() };
@@ -83,7 +84,7 @@ describe('DetectionsService', () => {
       delegate.count.mockResolvedValue(11);
 
       await expect(
-        service.getAllPublic({ page: 2, pageSize: 10 }),
+        service.getAllPublic({ page: 2, pageSize: 10, sort: 'newest' }),
       ).resolves.toStrictEqual({
         items: [publicView],
         page: 2,
@@ -91,13 +92,49 @@ describe('DetectionsService', () => {
         total: 11,
       });
       expect(delegate.findMany).toHaveBeenCalledWith({
-        where,
+        where: { AND: [where] },
         select: publicDetectionSelect,
         orderBy: newestFirst,
         skip: 10,
         take: 10,
       });
-      expect(delegate.count).toHaveBeenCalledWith({ where });
+      expect(delegate.count).toHaveBeenCalledWith({ where: { AND: [where] } });
+    });
+
+    it('reads the stored span for timeOfDay without from and to', async () => {
+      delegate.findMany.mockResolvedValue([]);
+      delegate.count.mockResolvedValue(0);
+      delegate.aggregate.mockResolvedValue({
+        _min: { capturedAt: new Date('2026-06-21T05:00:00.000Z') },
+        _max: { capturedAt: new Date('2026-06-21T06:00:00.000Z') },
+      });
+
+      await service.getAllPublic({
+        page: 1,
+        pageSize: 10,
+        sort: 'newest',
+        timeOfDay: ['dawn'],
+      });
+
+      expect(delegate.aggregate).toHaveBeenCalledOnce();
+      const { where } = delegate.findMany.mock.calls[0][0];
+      expect(where.AND).toContainEqual({ OR: expect.any(Array) });
+    });
+
+    it('skips the span lookup when from and to are given', async () => {
+      delegate.findMany.mockResolvedValue([]);
+      delegate.count.mockResolvedValue(0);
+
+      await service.getAllPublic({
+        page: 1,
+        pageSize: 10,
+        sort: 'newest',
+        timeOfDay: ['night'],
+        from: new Date('2026-06-21T00:00:00.000Z'),
+        to: new Date('2026-06-22T00:00:00.000Z'),
+      });
+
+      expect(delegate.aggregate).not.toHaveBeenCalled();
     });
 
     it('looks up only an identified detection', async () => {
@@ -131,7 +168,7 @@ describe('DetectionsService', () => {
       delegate.count.mockResolvedValue(1);
 
       await expect(
-        service.getAllAuthenticated({ page: 2, pageSize: 10 }),
+        service.getAllAuthenticated({ page: 2, pageSize: 10, sort: 'newest' }),
       ).resolves.toStrictEqual({
         items: [staffView],
         page: 2,
@@ -139,12 +176,13 @@ describe('DetectionsService', () => {
         total: 1,
       });
       expect(delegate.findMany).toHaveBeenCalledWith({
+        where: { AND: [] },
         select: authenticatedDetectionSelect,
         orderBy: newestFirst,
         skip: 10,
         take: 10,
       });
-      expect(delegate.count).toHaveBeenCalledWith();
+      expect(delegate.count).toHaveBeenCalledWith({ where: { AND: [] } });
     });
 
     it('reports an image without exposing its key', async () => {
