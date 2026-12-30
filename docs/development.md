@@ -18,6 +18,7 @@ apps/
       storage/            Google Cloud Storage uploads and signed URLs
       rabbitmq/           Broker connection, publishing and consuming
       health/             Readiness check
+      stats/              Public aggregates over identified detections
       metrics/            Prometheus metrics
       cli/                Command to create staff users
       prisma/             Shared database provider and lifecycle

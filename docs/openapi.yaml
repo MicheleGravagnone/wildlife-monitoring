@@ -382,7 +382,7 @@ paths:
     get:
       tags: [stats]
       operationId: getStatsSummary
-      x-status: planned
+      x-status: implemented
       summary: Headline numbers
       description: Totals for the overview's stats strip.
       security: []
@@ -401,7 +401,7 @@ paths:
     get:
       tags: [stats]
       operationId: getSpeciesStats
-      x-status: planned
+      x-status: implemented
       summary: Per-species sightings
       description: |
         One entry per species, sorted by `sightings` descending. Feeds the
@@ -433,7 +433,7 @@ paths:
     get:
       tags: [stats]
       operationId: getParkStats
-      x-status: planned
+      x-status: implemented
       summary: Per-park sightings
       description: |
         One entry per park that has at least one deployment, including
@@ -468,7 +468,7 @@ paths:
     get:
       tags: [stats]
       operationId: getDailyActivity
-      x-status: planned
+      x-status: implemented
       summary: Sightings per day
       description: |
         One bucket per calendar day in `tz`, oldest first, including empty
@@ -501,7 +501,7 @@ paths:
     get:
       tags: [stats]
       operationId: getHourlyActivity
-      x-status: planned
+      x-status: implemented
       summary: Sightings by hour of day
       description: |
         Always 24 buckets, hours 0 to 23 in `tz`, including empty hours.

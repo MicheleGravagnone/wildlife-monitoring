@@ -10,6 +10,7 @@ import { StorageModule } from './storage/storage.module.js';
 import { CapturesModule } from './captures/captures.module.js';
 import { DeadLettersModule } from './dead-letters/dead-letters.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
+import { StatsModule } from './stats/stats.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { MetricsModule } from './metrics/metrics.module.js';
     CapturesModule,
     MetricsModule,
     DeadLettersModule,
+    StatsModule,
   ],
 })
 export class AppModule {}

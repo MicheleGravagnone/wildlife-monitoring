@@ -35,10 +35,11 @@ The API exposes the following endpoints:
 - `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`: staff sign-in, sign-out and current user, described below.
 - `GET /metrics`: Prometheus metrics, served at the root without the `/api` prefix. Only Prometheus reaches it: the production nginx answers `404` for it.
 - `POST /api/v1/detections`: creates an immutable classified capture event directly; ingestion service credentials required. In the asynchronous capture workflow, this persistence step is handled internally by consuming the `detections.classified` queue.
+- `GET /api/v1/stats/summary`, `/species`, `/parks`, `/daily` and `/hourly-activity`: public aggregates over `IDENTIFIED` detections. `summary`, `species`, `parks` and `hourly-activity` accept `from` (inclusive) and `to` (exclusive). `species`, `daily` and `hourly-activity` take `tz`, an IANA zone name that defaults to `Europe/Warsaw`. The `parks` and `activeDeployments` figures in `summary` describe the installed network and ignore the range.
 
 There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or detections.
 
-Operations marked `x-status: planned` in [openapi.yaml](openapi.yaml) are not implemented yet: the statistics routes (`/stats/*`), the live detection stream (`/detections/stream`), sensor health and heartbeats (`/sensors/health`, `/sensors/{id}/health`, `/heartbeats`), and the staff pipeline view (`/system/pipeline`). `GET /system/dead-letters` is implemented and requires a session.
+Operations marked `x-status: planned` in [openapi.yaml](openapi.yaml) are not implemented yet: the live detection stream (`/detections/stream`), sensor health and heartbeats (`/sensors/health`, `/sensors/{id}/health`, `/heartbeats`), and the staff pipeline view (`/system/pipeline`). `GET /system/dead-letters` is implemented and requires a session.
 
 ## Asynchronous messaging contract (RabbitMQ / AMQP)
 

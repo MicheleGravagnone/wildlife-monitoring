@@ -5,7 +5,7 @@ import { timeOfDayValues } from '../time-of-day.js';
  * `?species=fox` arrives as a string and `?species=fox&species=deer` as an
  * array, so a single value is wrapped before the array is validated
  */
-const repeatable = <T extends z.ZodType>(item: T) =>
+export const repeatable = <T extends z.ZodType>(item: T) =>
   z.preprocess(
     (value) => (value === undefined || Array.isArray(value) ? value : [value]),
     z.array(item).min(1).max(20).optional(),
