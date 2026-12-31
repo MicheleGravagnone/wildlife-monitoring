@@ -293,7 +293,7 @@ paths:
     get:
       tags: [detections]
       operationId: streamDetections
-      x-status: planned
+      x-status: implemented
       summary: Live detection stream
       description: |
         Server-Sent Events for the live map. Each new detection is sent as an
@@ -302,7 +302,10 @@ paths:
 
         Use `new EventSource(url, { withCredentials: true })`. After a
         reconnect the browser sends `Last-Event-ID`, and the server replays
-        detections stored after that event.
+        detections stored after that event, at most 500.
+
+        `Detection` is the staff view, with every classification status. The
+        stream ends when the session does.
       security:
         - sessionCookie: []
       parameters:

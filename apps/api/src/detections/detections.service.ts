@@ -55,11 +55,14 @@ function matchesExistingDetection(
   );
 }
 
+import { DetectionStreamService } from './detection-stream.service.js';
+
 @Injectable()
 export class DetectionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly stream: DetectionStreamService,
   ) {}
 
   async getAllPublic(
@@ -204,6 +207,8 @@ export class DetectionsService {
           captureId: capture?.id ?? null,
         },
       });
+      // Not awaited: the caller shouldn't wait for the live clients
+      void this.stream.publish(detection.id);
       return { detection, created: true };
     } catch (err) {
       if (

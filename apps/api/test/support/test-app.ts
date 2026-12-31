@@ -165,7 +165,14 @@ export function useTestApp() {
     return { user, response, setCookie, cookie: setCookie.split(';')[0]! };
   }
 
+  /** Starts a real server, for responses that never end */
+  async function listen() {
+    await app.listen(0, '127.0.0.1');
+    return app.getUrl();
+  }
+
   return {
+    listen,
     createUser,
     login,
     createSession,

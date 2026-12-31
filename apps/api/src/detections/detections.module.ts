@@ -7,9 +7,11 @@ import { RabbitmqModule } from '../rabbitmq/rabbitmq.module.js';
 import { StorageModule } from '../storage/storage.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 
+import { DetectionStreamService } from './detection-stream.service.js';
+
 @Module({
   controllers: [DetectionsController],
-  providers: [DetectionsService, DetectionsConsumer],
+  providers: [DetectionsService, DetectionsConsumer, DetectionStreamService],
   imports: [PrismaModule, RabbitmqModule, StorageModule, AuthModule],
 })
 export class DetectionsModule {}
