@@ -106,6 +106,8 @@ export function Sensors() {
     (s) => s.status === 'offline' || s.status === 'attention',
   );
   const unknown = n('unknown');
+  // With nothing loaded, an empty list would read as "every camera is fine".
+  const failed = health.isError && health.data === undefined;
 
   return (
     <div
@@ -162,168 +164,192 @@ export function Sensors() {
             spot.
           </p>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span
-            aria-live="polite"
-            style={{
-              fontSize: mobile ? 40 : 52,
-              fontWeight: 300,
-              lineHeight: 1,
-              letterSpacing: '-0.02em',
-              fontVariantNumeric: 'tabular-nums',
-              color: 'var(--text)',
-            }}
-          >
-            {health.isPending ? (
-              '…'
-            ) : (
-              <>
-                {listening}
-                <span style={{ color: 'var(--muted)' }}>/{all.length}</span>
-              </>
-            )}
-          </span>
-          <span style={{ fontSize: 13, color: 'var(--body)' }}>
-            cameras listening
-            {health.dataUpdatedAt > 0 && (
-              <span style={{ color: 'var(--muted)' }}>
-                {' '}
-                · checked {checkedAgo(now, health.dataUpdatedAt)}
-              </span>
-            )}
-          </span>
-        </div>
+        {!failed && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <span
+              aria-live="polite"
+              style={{
+                fontSize: mobile ? 40 : 52,
+                fontWeight: 300,
+                lineHeight: 1,
+                letterSpacing: '-0.02em',
+                fontVariantNumeric: 'tabular-nums',
+                color: 'var(--text)',
+              }}
+            >
+              {health.isPending ? (
+                '…'
+              ) : (
+                <>
+                  {listening}
+                  <span style={{ color: 'var(--muted)' }}>/{all.length}</span>
+                </>
+              )}
+            </span>
+            <span style={{ fontSize: 13, color: 'var(--body)' }}>
+              cameras listening
+              {health.dataUpdatedAt > 0 && (
+                <span style={{ color: 'var(--muted)' }}>
+                  {' '}
+                  · checked {checkedAgo(now, health.dataUpdatedAt)}
+                </span>
+              )}
+            </span>
+          </div>
+        )}
       </header>
 
       {health.isError && (
         <LoadError what="sensor health" onRetry={() => void health.refetch()} />
       )}
 
-      <section
-        aria-labelledby="wm-s-today"
-        style={{ padding: mobile ? '26px 0 8px' : '34px 0 12px' }}
-      >
-        <h2 id="wm-s-today" style={staffH2}>
-          Needs a visit
-          <CountTag n={issues.length} label="cameras need a visit" />
-        </h2>
-        {health.isPending ? (
-          <div
-            className="wm-skeleton"
-            style={{ height: 64, borderRadius: 16, marginTop: 14 }}
-          />
-        ) : issues.length === 0 ? (
-          <p style={{ margin: '10px 0 0', fontSize: 14, color: 'var(--body)' }}>
-            Nothing today. Every deployed camera is reporting normally.
-          </p>
-        ) : (
-          <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
-            {issues.map((s) => (
-              <li key={s.sensor.id}>
-                <IssueRow
-                  s={s}
-                  text={issueText(s, now)}
-                  mobile={mobile}
-                  onPick={() => setSelected(s.sensor.id)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {!failed && (
+        <>
+          <section
+            aria-labelledby="wm-s-today"
+            style={{ padding: mobile ? '26px 0 8px' : '34px 0 12px' }}
+          >
+            <h2 id="wm-s-today" style={staffH2}>
+              Needs a visit
+              <CountTag n={issues.length} label="cameras need a visit" />
+            </h2>
+            {health.isPending ? (
+              <div
+                className="wm-skeleton"
+                style={{ height: 64, borderRadius: 16, marginTop: 14 }}
+              />
+            ) : issues.length === 0 ? (
+              <p
+                style={{
+                  margin: '10px 0 0',
+                  fontSize: 14,
+                  color: 'var(--body)',
+                }}
+              >
+                Nothing today. Every deployed camera is reporting normally.
+              </p>
+            ) : (
+              <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0 }}>
+                {issues.map((s) => (
+                  <li key={s.sensor.id}>
+                    <IssueRow
+                      s={s}
+                      text={issueText(s, now)}
+                      mobile={mobile}
+                      onPick={() => setSelected(s.sensor.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <section
-        id="wm-s-grid"
-        aria-labelledby="wm-s-all"
-        style={{ scrollMarginTop: 100, paddingTop: mobile ? 22 : 30 }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 14,
-            marginBottom: 12,
-          }}
-        >
-          <h2 id="wm-s-all" style={staffH2}>
-            Every camera
-          </h2>
-          <div
-            role="group"
-            aria-label="Show cameras"
-            style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+          <section
+            id="wm-s-grid"
+            aria-labelledby="wm-s-all"
+            style={{ scrollMarginTop: 100, paddingTop: mobile ? 22 : 30 }}
           >
-            {(
-              [
-                ['all', `All ${all.length}`],
-                ['online', `Online ${n('online')}`],
-                ['attention', `Attention ${n('attention')}`],
-                ['offline', `Offline ${n('offline')}`],
-                ...(unknown ? [['unknown', `No telemetry ${unknown}`]] : []),
-              ] as [Filter, string][]
-            ).map(([v, l]) => (
-              <Chip key={v} on={filter === v} onClick={() => setFilter(v)}>
-                {l}
-              </Chip>
-            ))}
-          </div>
-        </div>
-        {!stacked && (
-          <div aria-hidden="true" style={{ ...COLS, ...colHead }}>
-            <span>Camera</span>
-            <span>Status</span>
-            <span>Battery</span>
-            <span>Signal</span>
-            <span>Last report</span>
-            <span style={{ textAlign: 'right' }}>Today</span>
-          </div>
-        )}
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {health.isPending
-            ? Array.from({ length: 6 }, (_, i) => (
-                <li
-                  key={i}
-                  className="wm-skeleton"
-                  style={{ height: 58, borderRadius: 12, marginTop: 6 }}
-                />
-              ))
-            : shown.map((s) => (
-                <li key={s.sensor.id}>
-                  <SensorRow
-                    s={s}
-                    now={now}
-                    mobile={stacked}
-                    onPick={() => setSelected(s.sensor.id)}
-                  />
-                </li>
-              ))}
-        </ul>
-        {!health.isPending && shown.length === 0 && all.length > 0 && (
-          <p style={{ margin: '18px 0 0', fontSize: 14, color: 'var(--body)' }}>
-            No camera is{' '}
-            {SENSOR_STATUS[filter as SensorStatus].label.toLowerCase()} right
-            now.{' '}
-            <button
-              type="button"
-              className="wm-textlink"
-              onClick={() => setFilter('all')}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: 14,
+                marginBottom: 12,
+              }}
             >
-              Show every camera
-            </button>
-          </p>
-        )}
-        {unknown > 0 && !health.isPending && (
-          <p
-            style={{ margin: '16px 0 0', fontSize: 13, color: 'var(--muted)' }}
-          >
-            {unknown} {unknown === 1 ? 'camera has' : 'cameras have'} never sent
-            a heartbeat. {unknown === 1 ? 'Its' : 'Their'} captures still
-            arrive; only the health readings are missing.
-          </p>
-        )}
-      </section>
+              <h2 id="wm-s-all" style={staffH2}>
+                Every camera
+              </h2>
+              <div
+                role="group"
+                aria-label="Show cameras"
+                style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}
+              >
+                {(
+                  [
+                    ['all', `All ${all.length}`],
+                    ['online', `Online ${n('online')}`],
+                    ['attention', `Attention ${n('attention')}`],
+                    ['offline', `Offline ${n('offline')}`],
+                    ...(unknown
+                      ? [['unknown', `No telemetry ${unknown}`]]
+                      : []),
+                  ] as [Filter, string][]
+                ).map(([v, l]) => (
+                  <Chip key={v} on={filter === v} onClick={() => setFilter(v)}>
+                    {l}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+            {!stacked && (
+              <div aria-hidden="true" style={{ ...COLS, ...colHead }}>
+                <span>Camera</span>
+                <span>Status</span>
+                <span>Battery</span>
+                <span>Signal</span>
+                <span>Last report</span>
+                <span style={{ textAlign: 'right' }}>Today</span>
+              </div>
+            )}
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {health.isPending
+                ? Array.from({ length: 6 }, (_, i) => (
+                    <li
+                      key={i}
+                      className="wm-skeleton"
+                      style={{ height: 58, borderRadius: 12, marginTop: 6 }}
+                    />
+                  ))
+                : shown.map((s) => (
+                    <li key={s.sensor.id}>
+                      <SensorRow
+                        s={s}
+                        now={now}
+                        mobile={stacked}
+                        onPick={() => setSelected(s.sensor.id)}
+                      />
+                    </li>
+                  ))}
+            </ul>
+            {!health.isPending && shown.length === 0 && all.length > 0 && (
+              <p
+                style={{
+                  margin: '18px 0 0',
+                  fontSize: 14,
+                  color: 'var(--body)',
+                }}
+              >
+                No camera is{' '}
+                {SENSOR_STATUS[filter as SensorStatus].label.toLowerCase()}{' '}
+                right now.{' '}
+                <button
+                  type="button"
+                  className="wm-textlink"
+                  onClick={() => setFilter('all')}
+                >
+                  Show every camera
+                </button>
+              </p>
+            )}
+            {unknown > 0 && !health.isPending && (
+              <p
+                style={{
+                  margin: '16px 0 0',
+                  fontSize: 13,
+                  color: 'var(--muted)',
+                }}
+              >
+                {unknown} {unknown === 1 ? 'camera has' : 'cameras have'} never
+                sent a heartbeat. {unknown === 1 ? 'Its' : 'Their'} captures
+                still arrive; only the health readings are missing.
+              </p>
+            )}
+          </section>
+        </>
+      )}
 
       {selected && (
         <SensorDrawer

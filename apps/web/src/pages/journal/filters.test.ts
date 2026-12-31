@@ -54,4 +54,9 @@ describe('journal filters', () => {
     });
     expect(localDayBounds('2026-07-01').from).toBe('2026-06-30T22:00:00.000Z');
   });
+
+  it('cuts a long search to what the API accepts', () => {
+    const f = { ...DEFAULT_FILTERS, q: ` ${'a'.repeat(150)} ` };
+    expect(toQuery(f, false, 12, Date.now()).q).toBe('a'.repeat(100));
+  });
 });
