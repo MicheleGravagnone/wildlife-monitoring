@@ -9,7 +9,12 @@ import {
 } from '../../test/support/fixtures.js';
 
 describe('DeploymentsService', () => {
-  const delegate = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() };
+  const delegate = {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn(),
+  };
   let service: DeploymentsService;
 
   beforeEach(() => {
@@ -19,9 +24,26 @@ describe('DeploymentsService', () => {
     } as unknown as PrismaService);
   });
 
-  it('returns database records', async () => {
+  it('returns the requested page and the total', async () => {
     delegate.findMany.mockResolvedValue([deployment]);
-    await expect(service.getAll()).resolves.toEqual([deployment]);
+    delegate.count.mockResolvedValue(21);
+    await expect(
+      service.getAll({ page: 3, pageSize: 10, sensorId: recordId }),
+    ).resolves.toEqual({
+      items: [deployment],
+      page: 3,
+      pageSize: 10,
+      total: 21,
+    });
+    expect(delegate.findMany).toHaveBeenCalledWith({
+      where: { sensorId: recordId },
+      orderBy: [{ installedAt: 'desc' }, { id: 'desc' }],
+      skip: 20,
+      take: 10,
+    });
+    expect(delegate.count).toHaveBeenCalledWith({
+      where: { sensorId: recordId },
+    });
   });
 
   it('looks up the requested ID and preserves a missing result', async () => {

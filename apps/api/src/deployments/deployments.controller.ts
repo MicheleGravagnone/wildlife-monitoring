@@ -5,6 +5,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { z } from 'zod';
 import type { UUID } from 'node:crypto';
@@ -15,14 +16,20 @@ import { createDeploymentSchema } from './dto/create-deployment.dto.js';
 import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 import { RequireSession } from '../auth/require-session.decorator.js';
 
+import type { Page } from '../pagination.js';
+import { listDeploymentsQuerySchema } from './dto/list-deployments-query.dto.js';
+import type { ListDeploymentsQueryDto } from './dto/list-deployments-query.dto.js';
+
 @Controller('deployments')
 export class DeploymentsController {
   constructor(private readonly deploymentsService: DeploymentsService) {}
 
   @Get()
   @RequireSession()
-  getAll(): Promise<Deployment[]> {
-    return this.deploymentsService.getAll();
+  getAll(
+    @Query({ schema: listDeploymentsQuerySchema }) dto: ListDeploymentsQueryDto,
+  ): Promise<Page<Deployment>> {
+    return this.deploymentsService.getAll(dto);
   }
 
   @Get(':id')

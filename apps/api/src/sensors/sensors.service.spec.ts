@@ -5,7 +5,12 @@ import { SensorsService } from './sensors.service.js';
 import { sensor, sensorInput, recordId } from '../../test/support/fixtures.js';
 
 describe('SensorsService', () => {
-  const delegate = { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn() };
+  const delegate = {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    count: vi.fn(),
+  };
   let service: SensorsService;
 
   beforeEach(() => {
@@ -15,9 +20,20 @@ describe('SensorsService', () => {
     } as unknown as PrismaService);
   });
 
-  it('returns database records', async () => {
+  it('returns the requested page and the total', async () => {
     delegate.findMany.mockResolvedValue([sensor]);
-    await expect(service.getAll()).resolves.toEqual([sensor]);
+    delegate.count.mockResolvedValue(21);
+    await expect(service.getAll({ page: 3, pageSize: 10 })).resolves.toEqual({
+      items: [sensor],
+      page: 3,
+      pageSize: 10,
+      total: 21,
+    });
+    expect(delegate.findMany).toHaveBeenCalledWith({
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      skip: 20,
+      take: 10,
+    });
   });
 
   it('looks up the requested ID and preserves a missing result', async () => {
