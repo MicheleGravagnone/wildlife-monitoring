@@ -61,7 +61,6 @@ Swagger UI is at <http://localhost:3000/api/docs>. The frontend runs on a built-
 **Planned**
 
 - A live detection stream, and sensor health and heartbeats. These are the operations marked `x-status: planned` in [docs/openapi.yaml](docs/openapi.yaml), and the frontend answers them with its mock API for now.
-- A consumer for the dead-letter queues. Failed messages are collected there, but nothing reads them yet.
 
 [API contract and status](docs/api-contract.md) lists which routes are implemented and which are planned.
 

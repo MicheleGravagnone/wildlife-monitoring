@@ -1,4 +1,8 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { UUID } from 'node:crypto';
 import type { CreateDeploymentDto } from './dto/create-deployment.dto.js';
 import type { Deployment } from '../generated/prisma/client.js';
@@ -48,6 +52,15 @@ export class DeploymentsService {
         err.code === 'P2002'
       ) {
         throw new ConflictException();
+      }
+      // The only foreign key on a deployment is its sensor
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2003'
+      ) {
+        throw new UnprocessableEntityException(
+          'Referenced sensor does not exist',
+        );
       }
       throw err;
     }

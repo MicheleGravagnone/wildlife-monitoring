@@ -4,7 +4,7 @@ The machine-readable contract for implemented and planned routes is [openapi.yam
 
 ## Implemented
 
-The API exposes `GET /<resource>`, `GET /<resource>/:id`, and `POST /<resource>` for `sensors`, `deployments`, and `detections`. [API endpoints](#api-endpoints) lists who may call each route. Records persist in PostgreSQL through Prisma. Unknown lookup IDs return `404`; malformed UUIDs and invalid DTOs return `400`. Unknown input properties are rejected. Unique constraint violations on creation return `409`.
+The API exposes `GET /<resource>`, `GET /<resource>/:id`, and `POST /<resource>` for `sensors`, `deployments`, and `detections`. [API endpoints](#api-endpoints) lists who may call each route. Records persist in PostgreSQL through Prisma. Unknown lookup IDs return `404`; malformed UUIDs and invalid DTOs return `400`. Unknown input properties are rejected. Unique constraint violations on creation return `409`. `POST /deployments` returns `422` for an unknown sensor, and `POST /detections` returns `422` when `capturedAt` is earlier than the deployment's `installedAt`; the detection consumer dead-letters such a message.
 
 Sensor and deployment routes return the stored record. Detection reads use a public or an authenticated view, so `imageKey` never leaves the server; `POST /detections` returns the full record to the ingestion service. `captureId` is read-only: it is `null` unless a detection is linked to a capture, and `POST` rejects it. Dates serialize as ISO 8601 strings. Classification input and output use Prisma enum names: `IDENTIFIED`, `UNKNOWN`, and `NO_ANIMAL`; the lowercase values in the domain model are database mappings.
 

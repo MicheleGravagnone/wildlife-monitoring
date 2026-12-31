@@ -1,4 +1,7 @@
-import { ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DeploymentsService } from './deployments.service.js';
@@ -72,10 +75,22 @@ describe('DeploymentsService', () => {
     );
   });
 
+  it('translates a missing sensor to an unprocessable request', async () => {
+    delegate.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Foreign key violation', {
+        code: 'P2003',
+        clientVersion: '7.10.1',
+      }),
+    );
+    await expect(service.create(deploymentInput)).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+  });
+
   it('preserves other database errors', async () => {
     const error = new Prisma.PrismaClientKnownRequestError(
       'Database request failed',
-      { code: 'P2003', clientVersion: '7.10.1' },
+      { code: 'P2010', clientVersion: '7.10.1' },
     );
     delegate.create.mockRejectedValue(error);
     await expect(service.create(deploymentInput)).rejects.toBe(error);

@@ -1,4 +1,9 @@
-import { BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 import { DETECTIONS_CLASSIFIED_QUEUE } from '../rabbitmq/rabbitmq.constants.js';
 import { RabbitmqService } from '../rabbitmq/rabbitmq.service.js';
@@ -88,6 +93,12 @@ describe('DetectionsConsumer', () => {
   it.each([
     ['dead-letters', 'a bad request', new BadRequestException(), false],
     ['dead-letters', 'a conflict', new ConflictException(), false],
+    [
+      'dead-letters',
+      'a capture older than its deployment',
+      new UnprocessableEntityException(),
+      false,
+    ],
   ])('%s the message on %s', async (_, __, error, requeue) => {
     service.create.mockRejectedValue(error);
 

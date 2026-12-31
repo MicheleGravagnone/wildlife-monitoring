@@ -75,6 +75,20 @@ describe('Deployment HTTP API', () => {
     expect(lookup.body).toEqual(first);
   });
 
+  it('returns 422 for a sensor that does not exist', async () => {
+    const {
+      id: _id,
+      createdAt: _createdAt,
+      ...input
+    } = await api.createDeployment();
+    await api
+      .http()
+      .post('/api/v1/deployments')
+      .set('Authorization', bearer(PROVISIONING_TOKEN))
+      .send({ ...input, sensorId: '00000000-0000-4000-8000-000000000000' })
+      .expect(422);
+  });
+
   it.each([
     ['invalid latitude', { latitude: 91 }],
     ['invalid longitude', { longitude: -181 }],
