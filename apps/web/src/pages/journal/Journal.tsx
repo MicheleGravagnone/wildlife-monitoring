@@ -23,6 +23,7 @@ import { fmtDay, fmtTime } from '../../lib/time';
 import { labelOf, subLabelOf } from '../bubbles';
 import { DetectionDrawer } from './DetectionDrawer';
 import {
+  SEARCH_MAX_LENGTH,
   DEFAULT_FILTERS,
   readFilters,
   toQuery,
@@ -511,6 +512,7 @@ export function Journal() {
               staff ? 'Search species, sensor or event ID' : 'Search a species…'
             }
             value={q}
+            maxLength={SEARCH_MAX_LENGTH}
             onChange={(e) => setQ(e.target.value)}
             style={{
               width: '100%',

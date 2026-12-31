@@ -102,6 +102,9 @@ export function activeCount(f: JournalFilters, staff: boolean): number {
   );
 }
 
+/** The API rejects a longer `q` (docs/openapi.yaml). */
+export const SEARCH_MAX_LENGTH = 100;
+
 export function toQuery(
   f: JournalFilters,
   staff: boolean,
@@ -113,7 +116,7 @@ export function toQuery(
     : { from: rangeFrom(f.period, now), to: undefined };
   return {
     ...range,
-    q: f.q.trim() || undefined,
+    q: f.q.trim().slice(0, SEARCH_MAX_LENGTH) || undefined,
     species: f.species.length ? f.species : undefined,
     parkName: f.park !== 'all' ? f.park : undefined,
     timeOfDay: f.tod !== 'any' ? [f.tod] : undefined,
