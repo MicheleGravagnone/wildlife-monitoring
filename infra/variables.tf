@@ -27,3 +27,9 @@ variable "domain_name" {
   type        = string
   description = "public domain name served by the load balancer"
 }
+
+variable "github_repository" {
+  type        = string
+  description = "owner/name of the GitHub repository allowed to deploy, case-sensitive"
+  default     = "MicheleGravagnone/wildlife-monitoring"
+}

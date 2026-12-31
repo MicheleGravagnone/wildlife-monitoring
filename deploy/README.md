@@ -10,6 +10,7 @@ This folder holds everything a server needs to run Wildlife Monitor: the product
 | `.env.example` | Template for `.env`, which holds secrets and the image tag. `.env` is ignored by Git. |
 | `config.env.example` | Template for `.env.config`: the non-secret half of `.env`. |
 | `fetch-secrets.sh` | Builds `.env` from `.env.config` plus the secrets in Google Secret Manager. |
+| `deploy.sh` | Deploys one image tag: the steps under "Deploy or update", used by the GitHub Actions deploy. |
 | `backup-db.sh` | Dumps PostgreSQL and uploads the dump to the backups bucket. |
 | `systemd/` | The timer and service that run `backup-db.sh` every 6 hours. |
 
@@ -75,6 +76,31 @@ docker compose -p wildlife-prod up -d --wait --no-deps api ai web
 The one-offs run with `run --rm` rather than as part of `up --wait`, because `up --wait` doesn't report a one-off container's result reliably. It can fail when a one-off exits successfully, and it doesn't check a one-off that is still running when the other services become healthy. `run` returns the container's real exit code, so a failed migration stops the sequence before the new API starts.
 
 Always use the same project name (`-p wildlife-prod`). Compose prefixes volume names with it, so a different name starts a new stack with empty volumes and no data.
+
+## Automatic deploys
+
+`.github/workflows/deploy.yml` runs after CI succeeds on `main`. It waits for your approval, copies this folder's tracked files to the server over Identity-Aware Proxy, and runs `deploy.sh <commit SHA>`. GitHub signs in to Google Cloud with a short-lived token, so no key is stored. The workflow does nothing until the repository variable `DEPLOY_ENABLED` is `true`.
+
+`deploy.sh` runs the sequence above with the observability overlay, restarts the observability containers so they reread their configuration, and checks `/api/v1/health` through nginx. If it fails, it restores the previous `.env` and `.env.config`, but containers it already replaced stay on the new version.
+
+### One-time setup
+
+1. Create the infrastructure: `terraform apply` in `infra/`. Add a version to each secret.
+2. Prepare the server. Connect with `gcloud compute ssh wildlife-vm --tunnel-through-iap`, install Docker Engine with the Compose plugin, check that `gcloud` is available, then copy this folder to `/opt/wildlife-monitor/deploy`.
+3. On the server, create `.env.config` from `config.env.example` and deploy once by hand: `sudo /opt/wildlife-monitor/deploy/deploy.sh <SHA>`.
+4. In GitHub, under Settings → Environments, create `production`. Add yourself as a required reviewer and allow deployments only from `main`.
+5. Under Settings → Secrets and variables → Actions → Variables, add:
+
+   | Variable | Value |
+   |---|---|
+   | `GCP_PROJECT_ID` | the project id |
+   | `GCP_ZONE` | the zone of the VM |
+   | `GCP_VM_NAME` | `terraform output -raw vm_name` |
+   | `GCP_WORKLOAD_IDENTITY_PROVIDER` | `terraform output -raw workload_identity_provider` |
+   | `GCP_DEPLOY_SERVICE_ACCOUNT` | `terraform output -raw deploy_service_account_email` |
+   | `DEPLOY_ENABLED` | `true`, once everything above works |
+
+To roll back, run the workflow by hand (Actions → Deploy → Run workflow) with the SHA of an earlier `main` commit. Migrations aren't rolled back, as described under "Roll back".
 
 ## Observability
 
