@@ -109,3 +109,6 @@ testowowo/
 *.tfvars
 !*.tfvars.example
 override.tf
+
+# Lock file of deploy/deploy.sh
+deploy/.deploy.lock

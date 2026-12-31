@@ -4,7 +4,8 @@ locals {
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "secretmanager.googleapis.com",
-    "iap.googleapis.com"
+    "iap.googleapis.com",
+    "sts.googleapis.com"
   ])
 }
 

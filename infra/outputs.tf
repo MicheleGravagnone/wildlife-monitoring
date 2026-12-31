@@ -37,3 +37,13 @@ output "app_url" {
   description = "Public URL of the app"
   value       = "https://${var.domain_name}"
 }
+
+output "workload_identity_provider" {
+  description = "GitHub variable GCP_WORKLOAD_IDENTITY_PROVIDER"
+  value       = google_iam_workload_identity_pool_provider.github.name
+}
+
+output "deploy_service_account_email" {
+  description = "GitHub variable GCP_DEPLOY_SERVICE_ACCOUNT"
+  value       = google_service_account.deploy.email
+}

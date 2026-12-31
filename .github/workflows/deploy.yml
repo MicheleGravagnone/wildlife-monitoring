@@ -1,0 +1,78 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full SHA of the main commit to deploy
+        required: true
+
+permissions:
+  contents: read
+  # Lets the job request the token that Google Cloud accepts instead of a key
+  id-token: write
+
+# Never stop a deploy halfway: a newer one waits
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to production
+    # Off until the server exists. A CI run counts only if a push to main started it
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Holds the job until a reviewer approves it
+    environment: production
+    env:
+      SHA: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+      VM: ${{ vars.GCP_VM_NAME }}
+      ZONE: ${{ vars.GCP_ZONE }}
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the commit is on main
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit SHA"; exit 1; }
+          git merge-base --is-ancestor "$SHA" HEAD
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      # Tracked files only, so .env and .env.config on the server are left alone
+      - name: Copy the deploy folder
+        run: |
+          git archive "$SHA:deploy" | gcloud compute ssh "$VM" --zone "$ZONE" \
+            --tunnel-through-iap --ssh-key-expire-after=30m \
+            --command 'sudo tar -xf - -C /opt/wildlife-monitor/deploy'
+
+      - name: Deploy
+        run: |
+          gcloud compute ssh "$VM" --zone "$ZONE" \
+            --tunnel-through-iap --ssh-key-expire-after=30m \
+            --command "sudo /opt/wildlife-monitor/deploy/deploy.sh $SHA"
