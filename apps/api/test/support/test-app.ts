@@ -38,10 +38,16 @@ export function useTestApp() {
       imports: [AppModule],
     })
       .overrideProvider(RabbitmqService)
-      .useValue({ publishCapture: vi.fn(), consume: vi.fn() })
+      .useValue({
+        publishCapture: vi.fn(),
+        consume: vi.fn(),
+        isConnected: vi.fn(() => true),
+      })
       .overrideProvider(StorageService)
       .useValue({
         uploadImage: vi.fn(),
+        checkAccess: vi.fn(async () => {}),
+        getTotalBytes: vi.fn(async () => 2048),
         getSignedImageUrl: vi.fn(async (imageKey: string) => ({
           url: `https://storage.test/${imageKey}`,
           expiresAt: '2026-11-02T08:15:00.000Z',

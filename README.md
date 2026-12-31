@@ -52,6 +52,7 @@ Swagger UI is at <http://localhost:3000/api/docs>. The frontend runs on a built-
 - Routes for sensors, deployments, and detections with request validation, page-based pagination, and idempotent retries on `eventId`. Detections have a public view (no coordinates or hardware details) and an authenticated view.
 - The full capture pipeline: `POST /captures` stores the photo in Cloud Storage and queues it in RabbitMQ, the AI worker classifies it with SpeciesNet, and the API stores the result. Staff get short-lived signed URLs for photos.
 - Public statistics endpoints: headline totals, figures per species and per park, and daily and hourly activity.
+- A pipeline status view for staff: component health, queue depths, throughput, latency and storage use.
 - A React frontend built against the API contract in [docs/openapi.yaml](docs/openapi.yaml).
 - Observability: a Prometheus `/metrics` endpoint on the API, plus Prometheus, Loki, Alloy and Grafana.
 - A production deployment on Google Cloud, defined in Terraform: HTTPS load balancer, a private VM running Docker Compose, secrets in Secret Manager, and a database backup to Cloud Storage every 6 hours. CI publishes the images to GitHub Container Registry.
@@ -59,7 +60,7 @@ Swagger UI is at <http://localhost:3000/api/docs>. The frontend runs on a built-
 
 **Planned**
 
-- A live detection stream, sensor health and heartbeats, and a pipeline view for staff. These are the operations marked `x-status: planned` in [docs/openapi.yaml](docs/openapi.yaml), and the frontend answers them with its mock API for now.
+- A live detection stream, and sensor health and heartbeats. These are the operations marked `x-status: planned` in [docs/openapi.yaml](docs/openapi.yaml), and the frontend answers them with its mock API for now.
 - A consumer for the dead-letter queues. Failed messages are collected there, but nothing reads them yet.
 
 [API contract and status](docs/api-contract.md) lists which routes are implemented and which are planned.

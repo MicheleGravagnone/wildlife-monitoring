@@ -1,16 +1,17 @@
 import { StorageService } from './storage.service.js';
 
-const { save, getSignedUrl, file } = vi.hoisted(() => {
+const { save, getSignedUrl, file, getFiles } = vi.hoisted(() => {
+  const getFiles = vi.fn();
   const save = vi.fn();
   const getSignedUrl = vi.fn();
   const file = vi.fn(() => ({ save, getSignedUrl }));
-  return { save, getSignedUrl, file };
+  return { save, getSignedUrl, file, getFiles };
 });
 
 vi.mock('@google-cloud/storage', () => ({
   Storage: class {
     bucket() {
-      return { file };
+      return { file, getFiles };
     }
   },
 }));
@@ -34,6 +35,29 @@ describe('StorageService', () => {
   it('requires a bucket', () => {
     vi.stubEnv('GCS_BUCKET', '');
     expect(() => new StorageService()).toThrow('GCS_BUCKET is required');
+  });
+
+  it('sums the image sizes and reuses the result for five minutes', async () => {
+    getFiles.mockResolvedValue([
+      [{ metadata: { size: '100' } }, { metadata: { size: 50 } }],
+    ]);
+    const service = new StorageService();
+
+    await expect(service.getTotalBytes()).resolves.toBe(150);
+    await expect(service.getTotalBytes()).resolves.toBe(150);
+    expect(getFiles).toHaveBeenCalledExactlyOnceWith({ prefix: 'captures/' });
+
+    vi.advanceTimersByTime(5 * 60_000);
+    await service.getTotalBytes();
+    expect(getFiles).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not cache a failed listing', async () => {
+    getFiles.mockRejectedValueOnce(new Error('down')).mockResolvedValue([[]]);
+    const service = new StorageService();
+
+    await expect(service.getTotalBytes()).rejects.toThrow('down');
+    await expect(service.getTotalBytes()).resolves.toBe(0);
   });
 
   it('uploads with the content type in a single request', async () => {

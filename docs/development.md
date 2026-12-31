@@ -19,6 +19,7 @@ apps/
       rabbitmq/           Broker connection, publishing and consuming
       health/             Readiness check
       stats/              Public aggregates over identified detections
+      pipeline/           Pipeline status for the staff System page
       metrics/            Prometheus metrics
       cli/                Command to create staff users
       prisma/             Shared database provider and lifecycle

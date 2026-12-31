@@ -73,6 +73,8 @@ services:
       TRUST_PROXY_HOPS: 1
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASS}@db:5432/${POSTGRES_DB}
       RABBITMQ_URL: amqp://api:${RABBITMQ_API_PASS}@rabbitmq:5672
+      # Optional: queue depths and upload latency on the System page
+      PROMETHEUS_URL: http://prometheus:9090
       GCS_BUCKET: ${GCS_BUCKET:?Set GCS_BUCKET in .env}
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/v1/health"]

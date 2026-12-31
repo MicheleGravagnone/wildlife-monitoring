@@ -4,6 +4,8 @@ import { config } from 'dotenv';
 
 config({ path: ['.env', '../../.env'], quiet: true });
 
+const TOTAL_BYTES_TTL_MS = 5 * 60_000;
+
 export type SignedImageUrl = {
   url: string;
   expiresAt: string;
@@ -14,6 +16,7 @@ export class StorageService {
   private readonly bucketName: string;
   private readonly storage: Storage;
   private readonly publicEndpoint?: string;
+  private totalBytes?: { value: Promise<number>; expires: number };
 
   constructor() {
     const bucketName = process.env.GCS_BUCKET;
@@ -30,9 +33,47 @@ export class StorageService {
         apiEndpoint: emulatorHost,
         projectId: 'wildlife-local',
       });
+      // With STORAGE_EMULATOR_HOST set the library drops this path, so
+      // listing objects gets a 404
+      this.storage.baseUrl = `${emulatorHost.replace(/\/+$/, '')}/storage/v1`;
     } else {
       this.storage = new Storage();
     }
+  }
+
+  /** Rejects when the bucket can't be listed */
+  async checkAccess(): Promise<void> {
+    await this.storage
+      .bucket(this.bucketName)
+      .getFiles({ maxResults: 1, autoPaginate: false });
+  }
+
+  /**
+   * Bytes used by capture images. It lists every object, so the result is
+   * reused for a few minutes, including by requests that arrive mid-listing
+   */
+  getTotalBytes(): Promise<number> {
+    if (this.totalBytes && Date.now() < this.totalBytes.expires) {
+      return this.totalBytes.value;
+    }
+    const value = this.sumBytes();
+    const entry = { value, expires: Date.now() + TOTAL_BYTES_TTL_MS };
+    this.totalBytes = entry;
+    // A failed listing is not cached
+    value.catch(() => {
+      if (this.totalBytes === entry) this.totalBytes = undefined;
+    });
+    return value;
+  }
+
+  private async sumBytes(): Promise<number> {
+    const [files] = await this.storage
+      .bucket(this.bucketName)
+      .getFiles({ prefix: 'captures/' });
+    return files.reduce(
+      (sum, file) => sum + Number(file.metadata.size ?? 0),
+      0,
+    );
   }
 
   async uploadImage(
