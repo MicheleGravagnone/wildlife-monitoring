@@ -60,6 +60,10 @@ export class RabbitmqService implements OnModuleInit, OnModuleDestroy {
     await this.connection?.close();
   }
 
+  isConnected(): boolean {
+    return this.connection?.isConnected() ?? false;
+  }
+
   async publishCapture(message: CaptureMessage): Promise<void> {
     if (!this.channel) throw new Error('RabbitMQ channel is not initialized');
     await this.channel.publish(

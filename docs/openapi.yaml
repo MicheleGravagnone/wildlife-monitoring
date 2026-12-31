@@ -813,12 +813,16 @@ paths:
     get:
       tags: [system]
       operationId: getPipelineStatus
-      x-status: planned
+      x-status: implemented
       summary: Capture pipeline status
       description: |
         Feeds the System page: queue depths and consumers, hourly throughput,
         inference latency, storage use and the active model version. Poll it
         every 10 s while the page is open.
+
+        Queue depths and upload latency come from Prometheus. Without it,
+        `queues` is empty and `ingestLatencyP95Ms` is `null`. Storage use is
+        cached for 5 minutes. `prefetchCount` is always `null`.
       security:
         - sessionCookie: []
       responses:
@@ -1528,7 +1532,7 @@ components:
             broker: { type: string, enum: [up, down] }
             objectStorage: { type: string, enum: [up, down] }
         queues:
-          description: '`captures.raw`, `detections.classified` and `captures.dlq`.'
+          description: '`captures.raw`, `detections.classified`, `captures.raw.dlq` and `detections.classified.dlq`.'
           type: array
           items: { $ref: '#/components/schemas/QueueStatus' }
         hourlyClassified:
