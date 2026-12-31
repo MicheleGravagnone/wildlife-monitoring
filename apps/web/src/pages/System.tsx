@@ -406,7 +406,7 @@ export function System() {
             }
             sub={
               p?.inferenceLatency.p95 != null
-                ? `The slowest 1 in 20 take ${p.inferenceLatency.p95.toFixed(1)} s (median p50, p95 · ${p.inferenceLatency.samples} photos)`
+                ? `The slowest 1 in 20 take ${p.inferenceLatency.p95.toFixed(1)} s (${p.inferenceLatency.p50 != null ? `median ${p.inferenceLatency.p50.toFixed(1)} s · ` : ''}${p.inferenceLatency.samples} photos)`
                 : 'No photos in the last 24 hours'
             }
           />
