@@ -17,8 +17,30 @@ describe('Deployment HTTP API', () => {
       .get('/api/v1/deployments')
       .set('Cookie', cookie)
       .expect(200);
-    expect(list.body).toContainEqual(record);
+    expect(list.body.items).toContainEqual(record);
     expect(new Date(record.createdAt).toISOString()).toBe(record.createdAt);
+  });
+
+  it('filters the list by sensor', async () => {
+    const { cookie } = await api.createSession();
+    const record = await api.createDeployment();
+    await api.createDeployment();
+    const list = (sensorId: string) =>
+      api
+        .http()
+        .get('/api/v1/deployments')
+        .query({ sensorId })
+        .set('Cookie', cookie);
+
+    const found = await list(record.sensorId).expect(200);
+
+    expect(found.body).toEqual({
+      items: [record],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    });
+    await list('invalid-id').expect(400);
   });
 
   it('rejects malformed IDs', async () => {

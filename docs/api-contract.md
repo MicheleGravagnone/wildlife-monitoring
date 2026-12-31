@@ -22,11 +22,11 @@ Resource routes are versioned in the URI under `/api/v1` (for example `GET /api/
 
 The API exposes the following endpoints:
 
-- `GET /api/v1/sensors`: lists physical Sensors; user authentication required.
+- `GET /api/v1/sensors`: lists physical Sensors, newest first, one page at a time (`page`, default 1; `pageSize`, default 50, at most 200) as `{ items, page, pageSize, total }`; user authentication required.
 - `GET /api/v1/sensors/:id`: returns a physical Sensor; user authentication required.
 - `GET /api/v1/detections`: lists detections using the public or authenticated response view, depending on the caller's session. Filters: `from` (inclusive) and `to` (exclusive) as ISO 8601 UTC, `q`, repeatable `species` and `timeOfDay`, `parkName`. Staff also get `deploymentId`, `sensorId`, repeatable `classificationStatus` and `minConfidence`; visitors' copies of these are ignored and they always see `IDENTIFIED` only. `sort` is `newest` (default), `oldest`, `species` or `confidence` (staff only; visitors get `newest`). Ties are broken by `capturedAt` and `id`, and `total` counts the filtered set. Staff `q` also matches a sensor `deviceId` and a whole detection `id` or `eventId`. Unknown parameters, bad values and `from` not earlier than `to` return `400`.
 - `GET /api/v1/detections/:id`: returns a detection using the appropriate response view. Records excluded from the public view return `404` to unauthenticated callers.
-- `GET /api/v1/deployments`: lists Deployments; user authentication required.
+- `GET /api/v1/deployments`: lists Deployments, most recently installed first, paginated like the sensor list. `sensorId` limits it to one sensor's installation history; user authentication required.
 - `GET /api/v1/deployments/:id`: returns a Deployment; user authentication required.
 - `POST /api/v1/deployments`: registers a new immutable installation for an existing Sensor; provisioning service credentials required.
 - `POST /api/v1/sensors`: registers a new immutable physical Sensor; provisioning service credentials required.

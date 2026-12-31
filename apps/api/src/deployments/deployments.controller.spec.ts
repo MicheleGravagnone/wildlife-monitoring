@@ -19,8 +19,15 @@ describe('DeploymentsController', () => {
   });
 
   it('returns the service list', async () => {
-    service.getAll.mockResolvedValue([deployment]);
-    await expect(controller.getAll()).resolves.toEqual([deployment]);
+    const page = { items: [deployment], page: 1, pageSize: 50, total: 1 };
+    service.getAll.mockResolvedValue(page);
+    await expect(controller.getAll({ page: 1, pageSize: 50 })).resolves.toEqual(
+      page,
+    );
+    expect(service.getAll).toHaveBeenCalledExactlyOnceWith({
+      page: 1,
+      pageSize: 50,
+    });
   });
 
   it('looks up the requested record', async () => {

@@ -17,9 +17,46 @@ describe('Sensor HTTP API', () => {
       .get('/api/v1/sensors')
       .set('Cookie', cookie)
       .expect(200);
-    expect(list.body).toContainEqual(record);
+    // Newest first, so a record just created is on the first page
+    expect(list.body).toMatchObject({ page: 1, pageSize: 50 });
+    expect(list.body.items).toContainEqual(record);
     expect(new Date(record.createdAt).toISOString()).toBe(record.createdAt);
   });
+
+  it('splits the list into pages', async () => {
+    const { cookie } = await api.createSession();
+    await api.createSensor();
+    await api.createSensor();
+    const page = async (number: number) =>
+      (
+        await api
+          .http()
+          .get('/api/v1/sensors')
+          .query({ page: number, pageSize: 1 })
+          .set('Cookie', cookie)
+          .expect(200)
+      ).body;
+
+    const [first, second] = [await page(1), await page(2)];
+
+    expect(first.items).toHaveLength(1);
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0].id).not.toBe(first.items[0].id);
+    expect(first.total).toBeGreaterThanOrEqual(2);
+    await expect(page(first.total + 1)).resolves.toMatchObject({ items: [] });
+  });
+
+  it.each(['page=0', 'pageSize=201', 'name=Camera'])(
+    'rejects the query %s',
+    async (query) => {
+      const { cookie } = await api.createSession();
+      await api
+        .http()
+        .get(`/api/v1/sensors?${query}`)
+        .set('Cookie', cookie)
+        .expect(400);
+    },
+  );
 
   it('serves resources only under the versioned /api/v1 prefix', async () => {
     await api.http().get('/sensors').expect(404);

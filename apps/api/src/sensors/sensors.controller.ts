@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Post,
+  Query,
   Param,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,14 +16,20 @@ import { createSensorSchema } from './dto/create-sensor.dto.js';
 import { RequireServiceToken } from '../auth/require-service-token.decorator.js';
 import { RequireSession } from '../auth/require-session.decorator.js';
 
+import type { Page } from '../pagination.js';
+import { listSensorsQuerySchema } from './dto/list-sensors-query.dto.js';
+import type { ListSensorsQueryDto } from './dto/list-sensors-query.dto.js';
+
 @Controller('sensors')
 export class SensorsController {
   constructor(private readonly sensorService: SensorsService) {}
 
   @Get()
   @RequireSession()
-  getAll(): Promise<Sensor[]> {
-    return this.sensorService.getAll();
+  getAll(
+    @Query({ schema: listSensorsQuerySchema }) dto: ListSensorsQueryDto,
+  ): Promise<Page<Sensor>> {
+    return this.sensorService.getAll(dto);
   }
 
   @Get(':id')

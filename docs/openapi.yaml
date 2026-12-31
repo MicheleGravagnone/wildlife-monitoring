@@ -535,7 +535,6 @@ paths:
       tags: [sensors]
       operationId: listSensors
       x-status: implemented
-      x-planned-changes: Pagination and the page envelope are planned. Today it returns a bare array.
       summary: List sensors
       security:
         - sessionCookie: []
@@ -694,7 +693,6 @@ paths:
       tags: [deployments]
       operationId: listDeployments
       x-status: implemented
-      x-planned-changes: The `sensorId` filter, pagination and the page envelope are planned. Today it returns a bare array.
       summary: List deployments
       description: Filter by `sensorId` to show a sensor's installation history.
       security:

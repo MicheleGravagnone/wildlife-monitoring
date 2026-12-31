@@ -4,13 +4,26 @@ import type { CreateDeploymentDto } from './dto/create-deployment.dto.js';
 import type { Deployment } from '../generated/prisma/client.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { pageWindow, type Page } from '../pagination.js';
+import type { ListDeploymentsQueryDto } from './dto/list-deployments-query.dto.js';
 
 @Injectable()
 export class DeploymentsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  getAll(): Promise<Deployment[]> {
-    return this.prisma.deployment.findMany();
+  async getAll(query: ListDeploymentsQueryDto): Promise<Page<Deployment>> {
+    // One filter for both queries, so `total` matches the items. An undefined
+    // `sensorId` means no filter
+    const where = { sensorId: query.sensorId };
+    const [items, total] = await Promise.all([
+      this.prisma.deployment.findMany({
+        where,
+        orderBy: [{ installedAt: 'desc' }, { id: 'desc' }],
+        ...pageWindow(query),
+      }),
+      this.prisma.deployment.count({ where }),
+    ]);
+    return { items, page: query.page, pageSize: query.pageSize, total };
   }
 
   getOne(id: UUID): Promise<Deployment | null> {
