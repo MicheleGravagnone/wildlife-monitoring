@@ -1,3 +1,4 @@
+import { detectionInput } from '../support/fixtures.js';
 import { randomUUID } from 'node:crypto';
 import { useTestApp, bearer, INGESTION_TOKEN } from '../support/test-app.js';
 
@@ -372,5 +373,20 @@ describe('Detection HTTP API', () => {
       .get(`/api/v1/detections/${id}/image`)
       .set('Cookie', cookie)
       .expect(status);
+  });
+
+  it('returns 422 for a capture older than its deployment', async () => {
+    const { deploymentId } = await api.createDetection();
+    await api
+      .http()
+      .post('/api/v1/detections')
+      .set('Authorization', bearer(INGESTION_TOKEN))
+      .send({
+        ...detectionInput,
+        eventId: randomUUID(),
+        deploymentId,
+        capturedAt: '2020-01-01T00:00:00.000Z',
+      })
+      .expect(422);
   });
 });

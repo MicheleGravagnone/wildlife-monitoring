@@ -4,6 +4,7 @@ import {
   Logger,
   BadRequestException,
   ConflictException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { RabbitmqService } from '../rabbitmq/rabbitmq.service.js';
 import { DETECTIONS_CLASSIFIED_QUEUE } from '../rabbitmq/rabbitmq.constants.js';
@@ -67,7 +68,8 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
     } catch (err) {
       if (
         err instanceof BadRequestException ||
-        err instanceof ConflictException
+        err instanceof ConflictException ||
+        err instanceof UnprocessableEntityException
       ) {
         this.logger.warn(
           `Rejected detection ${parsed.data.eventId}: ${err.message}`,

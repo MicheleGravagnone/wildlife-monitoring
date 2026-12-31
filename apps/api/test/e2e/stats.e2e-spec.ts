@@ -95,12 +95,12 @@ describe('Statistics HTTP API', () => {
   it('counts only identified detections in the summary', async () => {
     // A window no other test writes to
     const range = {
-      from: '2001-03-01T00:00:00.000Z',
-      to: '2001-03-02T00:00:00.000Z',
+      from: '2041-03-01T00:00:00.000Z',
+      to: '2041-03-02T00:00:00.000Z',
     };
     const times = {
-      capturedAt: '2001-03-01T10:00:00.000Z',
-      classifiedAt: '2001-03-01T10:00:01.000Z',
+      capturedAt: '2041-03-01T10:00:00.000Z',
+      classifiedAt: '2041-03-01T10:00:01.000Z',
     };
     await api.createDetection({ ...times, speciesLabel: newSpecies() });
     await api.createDetection({

@@ -1,4 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
@@ -22,6 +26,7 @@ describe('DetectionsService', () => {
     aggregate: vi.fn(),
   };
   const captures = { findUnique: vi.fn() };
+  const deployments = { findUnique: vi.fn() };
   const storage = { getSignedImageUrl: vi.fn() };
   let service: DetectionsService;
 
@@ -31,6 +36,7 @@ describe('DetectionsService', () => {
       {
         detection: delegate,
         capture: captures,
+        deployment: deployments,
       } as unknown as PrismaService,
       storage as unknown as StorageService,
     );
@@ -233,6 +239,26 @@ describe('DetectionsService', () => {
 
     await expect(service.getImageUrl(recordId)).resolves.toBeNull();
     expect(storage.getSignedImageUrl).not.toHaveBeenCalled();
+  });
+
+  it('rejects a capture older than its deployment', async () => {
+    deployments.findUnique.mockResolvedValue({
+      installedAt: new Date(Date.parse(detectionInput.capturedAt) + 1),
+    });
+    await expect(service.create(detectionInput)).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+    expect(delegate.create).not.toHaveBeenCalled();
+  });
+
+  it('accepts a capture taken at the moment of installation', async () => {
+    deployments.findUnique.mockResolvedValue({
+      installedAt: new Date(detectionInput.capturedAt),
+    });
+    delegate.create.mockResolvedValue(detection);
+    await expect(service.create(detectionInput)).resolves.toMatchObject({
+      created: true,
+    });
   });
 
   it('returns the persisted record and flags it as newly created', async () => {

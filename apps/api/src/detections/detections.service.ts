@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  UnprocessableEntityException,
   Injectable,
   BadRequestException,
 } from '@nestjs/common';
@@ -175,6 +176,19 @@ export class DetectionsService {
       where: { eventId: dto.eventId },
       select: { id: true },
     });
+    // An unknown deployment is left to the foreign key below, which answers 400
+    const deployment = await this.prisma.deployment.findUnique({
+      where: { id: dto.deploymentId },
+      select: { installedAt: true },
+    });
+    if (
+      deployment &&
+      Date.parse(dto.capturedAt) < deployment.installedAt.getTime()
+    ) {
+      throw new UnprocessableEntityException(
+        'Capture time precedes the deployment installation',
+      );
+    }
     try {
       const detection = await this.prisma.detection.create({
         data: {
