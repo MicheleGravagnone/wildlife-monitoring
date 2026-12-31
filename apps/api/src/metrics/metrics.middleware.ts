@@ -9,7 +9,9 @@ export class MetricsMiddleware implements NestMiddleware {
   constructor(private readonly metrics: MetricsService) {}
 
   use(req: Request, res: Response, next: NextFunction): void {
-    if (req.originalUrl.split('?')[0] === '/metrics') {
+    // A stream stays open for hours, which would distort request latency
+    const url = req.originalUrl.split('?')[0]!;
+    if (url === '/metrics' || url.endsWith('/detections/stream')) {
       next();
       return;
     }

@@ -1,3 +1,4 @@
+import type { DetectionStreamService } from './detection-stream.service.js';
 import { HttpStatus, NotFoundException } from '@nestjs/common';
 import { DetectionsController } from './detections.controller.js';
 import { DetectionsService } from './detections.service.js';
@@ -28,6 +29,7 @@ describe('DetectionsController', () => {
     vi.resetAllMocks();
     controller = new DetectionsController(
       service as unknown as DetectionsService,
+      {} as DetectionStreamService,
     );
   });
 

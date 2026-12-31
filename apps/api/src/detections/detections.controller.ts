@@ -7,11 +7,18 @@ import {
   NotFoundException,
   Param,
   Res,
+  Req,
+  Headers,
   HttpStatus,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { DetectionStreamService } from './detection-stream.service.js';
+import {
+  readSessionToken,
+  type AuthenticatedRequest,
+} from '../auth/authenticated-request.js';
 import { DetectionsService } from './detections.service.js';
 import type { DetectionPage } from './detections.service.js';
 import type { SignedImageUrl } from '../storage/storage.service.js';
@@ -35,7 +42,10 @@ import type {
 
 @Controller('detections')
 export class DetectionsController {
-  constructor(private readonly detectionsService: DetectionsService) {}
+  constructor(
+    private readonly detectionsService: DetectionsService,
+    private readonly stream: DetectionStreamService,
+  ) {}
 
   @Get()
   @UseGuards(OptionalSessionGuard)
@@ -49,6 +59,18 @@ export class DetectionsController {
     return user
       ? this.detectionsService.getAllAuthenticated(dto)
       : this.detectionsService.getAllPublic(dto);
+  }
+
+  // Declared before `:id`, which would otherwise take "stream" as an id
+  @Get('stream')
+  @RequireSession()
+  async openStream(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Headers('last-event-id') lastEventId?: string,
+  ): Promise<void> {
+    // The guard has already accepted this token
+    await this.stream.open(res, readSessionToken(req)!, lastEventId);
   }
 
   @Get(':id')

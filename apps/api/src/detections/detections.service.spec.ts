@@ -1,3 +1,4 @@
+import type { DetectionStreamService } from './detection-stream.service.js';
 import {
   BadRequestException,
   ConflictException,
@@ -28,6 +29,7 @@ describe('DetectionsService', () => {
   const captures = { findUnique: vi.fn() };
   const deployments = { findUnique: vi.fn() };
   const storage = { getSignedImageUrl: vi.fn() };
+  const stream = { publish: vi.fn() };
   let service: DetectionsService;
 
   beforeEach(() => {
@@ -39,6 +41,7 @@ describe('DetectionsService', () => {
         deployment: deployments,
       } as unknown as PrismaService,
       storage as unknown as StorageService,
+      stream as unknown as DetectionStreamService,
     );
   });
 
@@ -267,6 +270,7 @@ describe('DetectionsService', () => {
       detection,
       created: true,
     });
+    expect(stream.publish).toHaveBeenCalledExactlyOnceWith(detection.id);
     expect(delegate.create).toHaveBeenCalledWith({
       data: { ...detectionInput, imageKey: null, captureId: null },
     });
