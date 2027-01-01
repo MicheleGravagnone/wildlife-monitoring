@@ -13,6 +13,11 @@ enum ClassificationStatus {
   NO_ANIMAL  @map("no_animal")
 }
 
+enum PowerSource {
+  BATTERY @map("battery")
+  SOLAR   @map("solar")
+}
+
 enum Role {
   DEVELOPER     @map("developer")
   ADMINISTRATOR @map("administrator")
@@ -24,6 +29,27 @@ model Sensor {
   name        String
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   deployments Deployment[]
+  heartbeats  Heartbeat[]
+}
+
+// Immutable telemetry. receivedAt is the server's clock, sentAt the camera's
+model Heartbeat {
+  id                 String      @id @default(uuid()) @db.Uuid
+  sensorId           String      @db.Uuid
+  sentAt             DateTime    @db.Timestamptz(3)
+  receivedAt         DateTime    @default(now()) @db.Timestamptz(3)
+  batteryPercent     Float
+  batteryVoltage     Float
+  rssi               Int?
+  firmwareVersion    String
+  temperatureC       Float?
+  storageUsedPercent Float?
+  uptimeSeconds      Int
+  powerSource        PowerSource
+  uploadRetries24h   Int         @default(0)
+  sensor             Sensor      @relation(fields: [sensorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([sensorId, receivedAt])
 }
 
 model Capture {
