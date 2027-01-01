@@ -12,6 +12,7 @@ import { DeadLettersModule } from './dead-letters/dead-letters.module.js';
 import { MetricsModule } from './metrics/metrics.module.js';
 import { StatsModule } from './stats/stats.module.js';
 import { PipelineModule } from './pipeline/pipeline.module.js';
+import { HeartbeatsModule } from './heartbeats/heartbeats.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { PipelineModule } from './pipeline/pipeline.module.js';
     DeadLettersModule,
     StatsModule,
     PipelineModule,
+    HeartbeatsModule,
   ],
 })
 export class AppModule {}
