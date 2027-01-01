@@ -68,6 +68,9 @@ export function useTestApp() {
       }
       if (prisma && deviceIds.length) {
         await prisma.$transaction([
+          prisma.heartbeat.deleteMany({
+            where: { sensor: { deviceId: { in: deviceIds } } },
+          }),
           prisma.detection.deleteMany({
             where: { deployment: { sensor: { deviceId: { in: deviceIds } } } },
           }),
