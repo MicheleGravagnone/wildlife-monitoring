@@ -27,6 +27,8 @@ MODEL_NAME = os.getenv("SPECIESNET_MODEL", DEFAULT_MODEL)
 MODEL_COUNTRY = os.getenv("SPECIESNET_COUNTRY", "POL")
 PREFETCH_COUNT = max(1, int(os.getenv("AI_PREFETCH_COUNT", "1")))
 RECONNECT_DELAY = max(1, int(os.getenv("RABBITMQ_RECONNECT_DELAY", "5")))
+# Pause before a failed capture goes back, so its retries are not spent at once
+REQUEUE_DELAY = 2
 _shutdown = False
 
 
@@ -171,6 +173,12 @@ def classify_capture(
     }
 
 
+def _retry_later(channel, delivery_tag: int) -> None:
+    # A reject counts toward x-delivery-limit; a nack with requeue does not
+    time.sleep(REQUEUE_DELAY)
+    channel.basic_reject(delivery_tag=delivery_tag, requeue=True)
+
+
 def on_capture(model: SpeciesNet, storage):
     def handle_message(channel, method, properties, body: bytes) -> None:
         try:
@@ -208,10 +216,10 @@ def on_capture(model: SpeciesNet, storage):
                 capture["eventId"],
                 exc,
             )
-            channel.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+            _retry_later(channel, method.delivery_tag)
         except Exception as exc:  # noqa: BLE001 - unexpected model errors should be retried and dead-lettered
             LOG.exception("Unexpected error processing capture %s: %s", capture["eventId"], exc)
-            channel.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+            _retry_later(channel, method.delivery_tag)
 
     return handle_message
 
