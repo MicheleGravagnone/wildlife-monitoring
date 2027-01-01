@@ -33,6 +33,10 @@ export interface SensorHealthView {
   capturesToday: number;
 }
 
+export interface SensorHealthDetailView extends SensorHealthView {
+  batterySeries: (number | null)[];
+}
+
 // Every public field is listed, so a new column is never exposed by accident
 function toHeartbeatView(h: Heartbeat): HeartbeatView {
   return {

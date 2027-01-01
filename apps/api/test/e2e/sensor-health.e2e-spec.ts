@@ -114,7 +114,55 @@ describe('Sensor health HTTP API', () => {
     await get({ page: 1 }).expect(400);
   });
 
+  const detail = (id: string, cookie: string) =>
+    api.http().get(`/api/v1/sensors/${id}/health`).set('Cookie', cookie);
+
+  it('adds the battery series for one sensor', async () => {
+    const sensor = await api.createSensor();
+    const other = await api.createSensor();
+    await send(sensor.deviceId, 70);
+    await send(other.deviceId, 10);
+    const { cookie } = await api.createSession();
+
+    const { body } = await detail(sensor.id, cookie).expect(200);
+
+    expect(body).toMatchObject({
+      sensor,
+      status: 'online',
+      lastHeartbeat: { batteryPercent: 70 },
+    });
+    expect(body.batterySeries).toStrictEqual([
+      ...Array.from({ length: 24 }, () => null),
+      70,
+    ]);
+  });
+
+  it('shows a sensor that has never reported', async () => {
+    const sensor = await api.createSensor();
+    const { cookie } = await api.createSession();
+
+    const { body } = await detail(sensor.id, cookie).expect(200);
+
+    expect(body).toMatchObject({
+      status: 'unknown',
+      deployment: null,
+      lastHeartbeat: null,
+    });
+    expect(body.batterySeries).toStrictEqual(
+      Array.from({ length: 25 }, () => null),
+    );
+  });
+
+  it('returns 404 for a missing sensor and 400 for a bad ID', async () => {
+    const { cookie } = await api.createSession();
+
+    await detail('00000000-0000-4000-8000-000000000000', cookie).expect(404);
+    await detail('invalid-id', cookie).expect(400);
+  });
+
   it('requires a session', async () => {
+    const id = '00000000-0000-4000-8000-000000000000';
     await api.http().get('/api/v1/sensors/health').expect(401);
+    await api.http().get(`/api/v1/sensors/${id}/health`).expect(401);
   });
 });
