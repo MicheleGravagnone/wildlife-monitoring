@@ -28,7 +28,7 @@ describe('deriveHealth', () => {
     expect(deriveHealth([reading(29.9)], now).status).toBe('online');
     expect(deriveHealth([reading(30)], now)).toStrictEqual({
       status: 'offline',
-      alerts: [{ code: 'NO_HEARTBEAT', since: now }],
+      alerts: [{ code: 'NO_HEARTBEAT', since: ago(30) }],
     });
   });
 
@@ -37,7 +37,7 @@ describe('deriveHealth', () => {
       [reading(45, { batteryPercent: 3, rssi: -95 })],
       now,
     );
-    expect(alerts).toStrictEqual([{ code: 'NO_HEARTBEAT', since: ago(15) }]);
+    expect(alerts).toStrictEqual([{ code: 'NO_HEARTBEAT', since: ago(45) }]);
   });
 
   it.each([

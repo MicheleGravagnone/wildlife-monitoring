@@ -59,12 +59,12 @@ export function deriveHealth(
   const latest = history.at(-1);
   if (!latest) return { status: 'unknown', alerts: [] };
 
-  const offlineSince = latest.receivedAt.getTime() + OFFLINE_AFTER_MS;
-  if (now.getTime() >= offlineSince) {
-    // Its other readings are stale, so they raise no alerts
+  if (now.getTime() - latest.receivedAt.getTime() >= OFFLINE_AFTER_MS) {
+    // Its other readings are stale, so they raise no alerts. The silence
+    // dates from when the sensor was last heard
     return {
       status: 'offline',
-      alerts: [{ code: 'NO_HEARTBEAT', since: new Date(offlineSince) }],
+      alerts: [{ code: 'NO_HEARTBEAT', since: latest.receivedAt }],
     };
   }
 
