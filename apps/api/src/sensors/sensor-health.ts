@@ -7,7 +7,14 @@ const SERIES_POINTS = 25;
 /** How far back the caller has to load heartbeats to fill the battery series */
 export const HISTORY_MS = SERIES_POINTS * HOUR_MS;
 
-export type SensorStatus = 'online' | 'attention' | 'offline' | 'unknown';
+/** Most urgent first: the order the health list is sorted in */
+export const SENSOR_STATUSES = [
+  'offline',
+  'attention',
+  'unknown',
+  'online',
+] as const;
+export type SensorStatus = (typeof SENSOR_STATUSES)[number];
 
 export type Reading = Pick<
   Heartbeat,
