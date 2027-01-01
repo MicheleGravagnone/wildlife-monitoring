@@ -24,6 +24,9 @@ The API exposes the following endpoints:
 
 - `GET /api/v1/sensors`: lists physical Sensors, newest first, one page at a time (`page`, default 1; `pageSize`, default 50, at most 200) as `{ items, page, pageSize, total }`; user authentication required.
 - `GET /api/v1/sensors/:id`: returns a physical Sensor; user authentication required.
+- `GET /api/v1/sensors/health`: each sensor with its latest deployment, status, alerts, latest heartbeat and captures since midnight in Warsaw, unhealthy first. Repeatable `status` filter; user authentication required.
+- `GET /api/v1/sensors/:id/health`: the same for one sensor, with `batterySeries`, the last battery reading in each of the past 25 hours; user authentication required.
+- `POST /api/v1/heartbeats`: stores an immutable telemetry reading for the sensor with that `deviceId` and returns `204`, or `422` for an unknown one; ingestion service credentials required. ESP32 firmware support is not agreed yet.
 - `GET /api/v1/detections`: lists detections using the public or authenticated response view, depending on the caller's session. Filters: `from` (inclusive) and `to` (exclusive) as ISO 8601 UTC, `q`, repeatable `species` and `timeOfDay`, `parkName`. Staff also get `deploymentId`, `sensorId`, repeatable `classificationStatus` and `minConfidence`; visitors' copies of these are ignored and they always see `IDENTIFIED` only. `sort` is `newest` (default), `oldest`, `species` or `confidence` (staff only; visitors get `newest`). Ties are broken by `capturedAt` and `id`, and `total` counts the filtered set. Staff `q` also matches a sensor `deviceId` and a whole detection `id` or `eventId`. Unknown parameters, bad values and `from` not earlier than `to` return `400`.
 - `GET /api/v1/detections/:id`: returns a detection using the appropriate response view. Records excluded from the public view return `404` to unauthenticated callers.
 - `GET /api/v1/deployments`: lists Deployments, most recently installed first, paginated like the sensor list. `sensorId` limits it to one sensor's installation history; user authentication required.
@@ -41,13 +44,13 @@ The API exposes the following endpoints:
 
 There are no `PUT`, `PATCH`, or `DELETE` endpoints for sensors, deployments, or detections.
 
-Operations marked `x-status: planned` in [openapi.yaml](openapi.yaml) are not implemented yet: sensor health and heartbeats (`/sensors/health`, `/sensors/{id}/health`, `/heartbeats`). `GET /system/dead-letters` is implemented and requires a session.
+Every operation in [openapi.yaml](openapi.yaml) is implemented. `GET /system/dead-letters` requires a session.
 
 ## Asynchronous messaging contract (RabbitMQ / AMQP)
 
 The backend interacts with the external AI inference worker using RabbitMQ.
 
-The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. `POST /api/v1/captures` publishes these jobs, and the API consumes the classified results, linking each detection to the capture with the same `eventId`. The four `POST` routes above require `Authorization: Bearer <token>`: `PROVISIONING_TOKEN` for sensors and deployments, `INGESTION_TOKEN` for captures and detections. A missing, malformed or wrong token returns `401`. The sensor, deployment and detection image `GET` routes require a session and return `401` without one; service tokens don't open them. The detection list and detail routes are public, and their separate public view is not implemented yet.
+The AI worker is implemented in `services/ai`: it downloads each capture from the configured Google Cloud Storage bucket, runs the Google SpeciesNet ensemble, and publishes the classified message using the contract below. `POST /api/v1/captures` publishes these jobs, and the API consumes the classified results, linking each detection to the capture with the same `eventId`. The five `POST` routes for sensors, deployments, captures, detections and heartbeats require `Authorization: Bearer <token>`: `PROVISIONING_TOKEN` for sensors and deployments, `INGESTION_TOKEN` for captures, detections and heartbeats. A missing, malformed or wrong token returns `401`. The sensor, deployment and detection image `GET` routes require a session and return `401` without one; service tokens don't open them. The detection list and detail routes are public, and visitors get the public view.
 
 Users sign in with `POST /api/v1/auth/login` (`{ email, password }`), which sets the HTTP-only `wm_session` cookie for 7 days and returns the user. `POST /api/v1/auth/logout` revokes the session and always returns `204`. `GET /api/v1/auth/me` returns the signed-in user or `401`. Login allows 5 attempts per minute per client address, then returns `429` with `Retry-After`.
 

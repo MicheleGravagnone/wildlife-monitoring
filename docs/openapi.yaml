@@ -580,7 +580,7 @@ paths:
     get:
       tags: [sensors]
       operationId: listSensorHealth
-      x-status: planned
+      x-status: implemented
       summary: Health of every sensor
       description: |
         One entry per sensor, joining its current deployment, latest
@@ -618,7 +618,7 @@ paths:
     get:
       tags: [sensors]
       operationId: getSensorHealth
-      x-status: planned
+      x-status: implemented
       summary: Health of one sensor
       description: The card data plus a 24-hour battery series for the detail drawer.
       security:
@@ -639,14 +639,14 @@ paths:
     post:
       tags: [ingestion]
       operationId: createHeartbeat
-      x-status: planned
-      x-unconfirmed: Depends on ESP32 firmware support, which is not agreed yet.
+      x-status: implemented
+      x-unconfirmed: The route exists, but ESP32 firmware support is not agreed yet.
       summary: Report sensor telemetry
       description: |
-        **Unconfirmed.** This route depends on ESP32 firmware support, which
-        is not agreed yet. Until heartbeats exist, sensor health reports
-        status `unknown`, `lastHeartbeat: null` and no alerts. The Sensors
-        page must render that state.
+        **Unconfirmed.** ESP32 firmware support is not agreed yet. A sensor
+        that has never sent a heartbeat has status `unknown`,
+        `lastHeartbeat: null` and no alerts. The Sensors page must render that
+        state.
 
         Sent by each ESP32 periodically, for example every 5 minutes. Stored as an
         immutable record. A sensor counts as `offline` after 30 minutes
@@ -1303,7 +1303,7 @@ components:
       description: |
         Derived by the server.
         - `unknown`: the sensor has never sent a heartbeat. This is the state
-          of every sensor until the firmware sends heartbeats.
+          of every sensor until its firmware sends heartbeats.
         - `offline`: no heartbeat for 30 minutes.
         - `attention`: battery below 20 % or RSSI below −85 dBm.
         - `online`: otherwise.
@@ -1322,8 +1322,15 @@ components:
               LOW_STORAGE,
               UPLOAD_RETRIES,
             ]
-          description: The frontend turns codes into prose, using the latest heartbeat for numbers.
-        since: { type: string, format: date-time }
+          description: |
+            The frontend turns codes into prose, using the latest heartbeat for
+            numbers. `LOW_BATTERY` is below 20 %, `WEAK_SIGNAL` below -85 dBm,
+            `LOW_STORAGE` 90 % or more, and `UPLOAD_RETRIES` more than 3 in 24 h.
+            An `offline` sensor has only `NO_HEARTBEAT`.
+        since:
+          type: string
+          format: date-time
+          description: For `NO_HEARTBEAT`, the last heartbeat. Otherwise the start of the current unbroken run of bad readings, at most 24 h ago.
 
     SensorHealth:
       type: object
@@ -1410,7 +1417,7 @@ components:
         ]
       properties:
         deviceId: { type: string, minLength: 1 }
-        sentAt: { type: string, format: date-time }
+        sentAt: { type: string, format: date-time, description: UTC, ending in `Z`. }
         batteryPercent: { type: number, minimum: 0, maximum: 100 }
         batteryVoltage: { type: number, minimum: 0 }
         rssi: { type: [integer, 'null'] }

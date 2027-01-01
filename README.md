@@ -41,7 +41,7 @@ make setup   # create .env, start PostgreSQL, RabbitMQ and the GCS emulator, ins
 make dev     # API on :3000 and frontend on :5173, with hot reload
 ```
 
-Swagger UI is at <http://localhost:3000/api/docs>. The frontend runs on a built-in mock API for the endpoints the backend doesn't serve yet. `make obs-up` adds Prometheus, Loki and Grafana (<http://localhost:3001>). Run `make` to list every target. Full instructions are in [Getting started](docs/getting-started.md).
+Swagger UI is at <http://localhost:3000/api/docs>. By default the frontend runs on a built-in mock API; set `VITE_API_MOCKS=false` to use the real one. `make obs-up` adds Prometheus, Loki and Grafana (<http://localhost:3001>). Run `make` to list every target. Full instructions are in [Getting started](docs/getting-started.md).
 
 ## Status
 
@@ -53,17 +53,14 @@ Swagger UI is at <http://localhost:3000/api/docs>. The frontend runs on a built-
 - The full capture pipeline: `POST /captures` stores the photo in Cloud Storage and queues it in RabbitMQ, the AI worker classifies it with SpeciesNet, and the API stores the result. Staff get short-lived signed URLs for photos.
 - Public statistics endpoints: headline totals, figures per species and per park, and daily and hourly activity.
 - A live detection stream (Server-Sent Events) for signed-in users.
+- Camera health: sensors report heartbeats, and staff see each one's status, alerts and battery history. The ESP32 firmware side is not agreed yet.
 - A pipeline status view for staff: component health, queue depths, throughput, latency and storage use.
 - A React frontend built against the API contract in [docs/openapi.yaml](docs/openapi.yaml).
 - Observability: a Prometheus `/metrics` endpoint on the API, plus Prometheus, Loki, Alloy and Grafana.
 - A production deployment on Google Cloud, defined in Terraform: HTTPS load balancer, a private VM running Docker Compose, secrets in Secret Manager, and a database backup to Cloud Storage every 6 hours. CI publishes the images to GitHub Container Registry.
 - Unit tests, database-backed HTTP tests, and CI.
 
-**Planned**
-
-- Sensor health and heartbeats. These are the operations marked `x-status: planned` in [docs/openapi.yaml](docs/openapi.yaml), and the frontend answers them with its mock API for now.
-
-[API contract and status](docs/api-contract.md) lists which routes are implemented and which are planned.
+[API contract and status](docs/api-contract.md) describes the routes.
 
 ## Documentation
 

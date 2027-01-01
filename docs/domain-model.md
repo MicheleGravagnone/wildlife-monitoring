@@ -29,7 +29,7 @@ A Sensor represents one physical camera and PIR-equipped ESP32. Its unique `devi
 | `name`      | string    | Yes         | Human-readable device name.                                            |
 | `createdAt` | timestamp | Generated   | When the backend registered the device.                                |
 
-All Sensor fields require user authentication to read. Mutable values such as battery level, connectivity or last-seen time are not Sensor fields.
+All Sensor fields require user authentication to read. Mutable values such as battery level, connectivity or last-seen time are not Sensor fields. They come from heartbeats: immutable telemetry records that belong to a Sensor. Health status and alerts are derived from them when read, and are not stored.
 
 ### Deployment
 

@@ -30,7 +30,7 @@ apps/
   web/                    React frontend (workspace @wildlife-monitor/web)
     src/
       api/                Types mirroring docs/openapi.yaml, fetch client, query hooks
-      mocks/              Mock API for endpoints the backend doesn't serve yet
+      mocks/              Mock API, so the frontend runs without a backend
       shell/              App frame, navigation island, page transitions
       pages/              Overview, Journal, Sensors, System, LIVE
       components/         Bubbles, drawers, dropdowns and other shared UI
