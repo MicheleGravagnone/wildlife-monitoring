@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pika
 import pytest
@@ -290,7 +290,7 @@ class TestOnCapture:
         channel.basic_ack.assert_called_once_with(delivery_tag=7)
         channel.basic_nack.assert_not_called()
 
-    def test_nacks_with_requeue_on_transient_failure(self) -> None:
+    def test_rejects_with_requeue_after_a_pause_on_failure(self) -> None:
         storage = MagicMock()
         storage.bucket.return_value.blob.return_value.download_to_file.side_effect = OSError("temporary network glitch")
         model = MagicMock()
@@ -299,7 +299,9 @@ class TestOnCapture:
         properties = SimpleNamespace(correlation_id=None)
 
         handler = worker.on_capture(model, storage)
-        handler(channel, method, properties, json.dumps(VALID_CAPTURE).encode("utf-8"))
+        with patch.object(worker.time, "sleep") as sleep:
+            handler(channel, method, properties, json.dumps(VALID_CAPTURE).encode("utf-8"))
 
-        channel.basic_nack.assert_called_once_with(delivery_tag=9, requeue=True)
+        channel.basic_reject.assert_called_once_with(delivery_tag=9, requeue=True)
+        sleep.assert_called_once_with(worker.REQUEUE_DELAY)
         channel.basic_ack.assert_not_called()
