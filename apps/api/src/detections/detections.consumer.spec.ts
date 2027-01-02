@@ -10,9 +10,11 @@ import { RabbitmqService } from '../rabbitmq/rabbitmq.service.js';
 import {
   DetectionsConsumer,
   MAX_ATTEMPTS,
+  MAX_OUTAGE_DELAY_MS,
   REQUEUE_DELAY_MS,
 } from './detections.consumer.js';
 import { DetectionsService } from './detections.service.js';
+import { Prisma } from '../generated/prisma/client.js';
 import { detection, detectionInput } from '../../test/support/fixtures.js';
 
 function message(body: string): ConsumeMessage {
@@ -145,6 +147,49 @@ describe('DetectionsConsumer', () => {
     await consumer.handleMessage(validMessage, confirmChannel);
     expect(channel.nack).toHaveBeenCalledTimes(MAX_ATTEMPTS);
     expect(channel.nack).toHaveBeenLastCalledWith(validMessage, false, false);
+  });
+
+  const unreachable = new Prisma.PrismaClientKnownRequestError('unreachable', {
+    code: 'P1001',
+    clientVersion: 'test',
+  });
+
+  // Handles the message once and checks it is requeued after exactly `delay`
+  async function expectRequeueAfter(delay: number) {
+    channel.nack.mockClear();
+    const handled = consumer.handleMessage(validMessage, confirmChannel);
+    await vi.advanceTimersByTimeAsync(delay - 1);
+    expect(channel.nack).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await handled;
+    expect(channel.nack).toHaveBeenCalledExactlyOnceWith(
+      validMessage,
+      false,
+      true,
+    );
+  }
+
+  it('backs off and never gives up while the database is unavailable', async () => {
+    vi.useFakeTimers();
+    service.create.mockRejectedValue(unreachable);
+
+    const delays = [2_000, 4_000, 8_000, 16_000];
+    const capped = Array<number>(MAX_ATTEMPTS).fill(MAX_OUTAGE_DELAY_MS);
+    for (const delay of [...delays, ...capped]) {
+      await expectRequeueAfter(delay);
+    }
+  });
+
+  it('starts the backoff again once the message succeeds', async () => {
+    vi.useFakeTimers();
+    service.create.mockRejectedValue(unreachable);
+    await expectRequeueAfter(REQUEUE_DELAY_MS);
+    await expectRequeueAfter(REQUEUE_DELAY_MS * 2);
+
+    service.create.mockResolvedValueOnce({ detection, created: true });
+    await consumer.handleMessage(validMessage, confirmChannel);
+
+    await expectRequeueAfter(REQUEUE_DELAY_MS);
   });
 
   it('forgets earlier failures once the message succeeds', async () => {
