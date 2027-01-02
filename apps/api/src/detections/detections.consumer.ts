@@ -11,12 +11,15 @@ import { DETECTIONS_CLASSIFIED_QUEUE } from '../rabbitmq/rabbitmq.constants.js';
 import type { ConfirmChannel, ConsumeMessage } from 'amqplib';
 import { createDetectionSchema } from './dto/create-detection.dto.js';
 import { DetectionsService } from './detections.service.js';
+import { isDatabaseOutage } from './is-database-outage.js';
 
 // A nack with requeue=true never counts toward x-delivery-limit, so without
 // our own cap a persistent error would redeliver the message forever.
 export const MAX_ATTEMPTS = 5;
 // Pause before each requeue, so a database outage is not a hot loop
 export const REQUEUE_DELAY_MS = 2_000;
+// During an outage the pause doubles from REQUEUE_DELAY_MS up to this
+export const MAX_OUTAGE_DELAY_MS = 30_000;
 
 @Injectable()
 export class DetectionsConsumer implements OnApplicationBootstrap {
@@ -24,6 +27,8 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
   // Failed attempts per eventId. Memory only: a restart gives a message a
   // fresh set of attempts, which is harmless. Entries leave on ack or give-up.
   private readonly failures = new Map<string, number>();
+  // Requeues per eventId caused by an outage. Only sets the backoff, never a cap
+  private readonly outages = new Map<string, number>();
 
   constructor(
     private readonly service: DetectionsService,
@@ -61,7 +66,7 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
     try {
       const { created } = await this.service.create(parsed.data);
       channel.ack(msg);
-      this.failures.delete(parsed.data.eventId);
+      this.forget(parsed.data.eventId);
       this.logger.log(
         `Processed detection ${parsed.data.eventId} (${created ? 'created' : 'duplicate replay'})`,
       );
@@ -75,12 +80,39 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
           `Rejected detection ${parsed.data.eventId}: ${err.message}`,
         );
         channel.nack(msg, false, false);
-        this.failures.delete(parsed.data.eventId);
+        this.forget(parsed.data.eventId);
+      } else if (isDatabaseOutage(err)) {
+        await this.requeueAfterOutage(msg, channel, parsed.data.eventId, err);
       } else {
         await this.retryOrGiveUp(msg, channel, parsed.data.eventId, err);
       }
       return;
     }
+  }
+
+  private forget(eventId: string): void {
+    this.failures.delete(eventId);
+    this.outages.delete(eventId);
+  }
+
+  // The message is fine and the database is not, so no attempt is counted
+  private async requeueAfterOutage(
+    msg: ConsumeMessage,
+    channel: ConfirmChannel,
+    eventId: string,
+    err: unknown,
+  ): Promise<void> {
+    const requeues = this.outages.get(eventId) ?? 0;
+    const delay = Math.min(
+      REQUEUE_DELAY_MS * 2 ** requeues,
+      MAX_OUTAGE_DELAY_MS,
+    );
+    this.outages.set(eventId, requeues + 1);
+    this.logger.warn(
+      `Database unavailable for detection ${eventId}, requeueing in ${delay} ms: ${String(err)}`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    channel.nack(msg, false, true);
   }
 
   private async retryOrGiveUp(
@@ -91,7 +123,7 @@ export class DetectionsConsumer implements OnApplicationBootstrap {
   ): Promise<void> {
     const attempts = (this.failures.get(eventId) ?? 0) + 1;
     if (attempts >= MAX_ATTEMPTS) {
-      this.failures.delete(eventId);
+      this.forget(eventId);
       this.logger.error(
         `Giving up on detection ${eventId} after ${attempts} attempts, dead-lettering: ${String(err)}`,
       );
